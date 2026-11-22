@@ -4,20 +4,21 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
-  MapPin, CalendarDays, Users, FileText, ArrowRight, ArrowUp, ArrowDown, Zap, ChartColumn, LayoutGrid,
-  Check, Clock, Bell, MapPinPlus, Crosshair, BookOpen, X,
+  MapPin, CalendarDays, Users, FileText, ArrowRight, ArrowUp, ArrowDown, ChartColumn, LayoutGrid,
+  Check, Clock, MapPinPlus, Crosshair, BookOpen, X, ListTodo, Phone, CircleCheck,
 } from 'lucide-react'
 import { supabase } from '../supabase'
 import { assignmentMemberId, assignmentsForDate, getSiteDates, isPic } from '../utils/siteDays'
 import { buildJobIndex, isActiveSite, memberDayStatus } from '../utils/memberDay'
 import { buildActions } from '../utils/dashboardActions'
+import { buildMyTodos, loadTicks, saveTicks, TIMECARD_LOOKBACK } from '../utils/myTodos'
 import { PinnedFeedCard } from '../components/FeedWidgets'
 import { Skyline } from '../components/SceneArt'
 import TasksStrip from '../components/TasksStrip'
 import './DashboardHome.css'
 
 // The dashboard: greeting banner, four stat cards, this week's sites on a satellite map,
-// today's sites, recent activity, this month's progress, manpower this week, quick access.
+// today's sites, my to-do today, this month's progress, manpower this week, quick access.
 // Classes are prefixed dh-.
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -55,24 +56,7 @@ function getGreeting() {
   const h = new Date().getHours()
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
-function when(ts) {
-  const d = new Date(ts)
-  const time = d.toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', hour12: false })
-  const day = isoOf(d), today = isoOf(new Date())
-  if (day === today) return `Today, ${time}`
-  if (day === addDays(today, -1)) return `Yesterday, ${time}`
-  return `${fmt(day)}, ${time}`
-}
-// Pick an icon and colour for a notification from its wording
-function notifLook(msg = '') {
-  const m = msg.toLowerCase()
-  if (/approved|completed|submitted/.test(m)) return { Icon: Check, bg: C.green }
-  if (/report/.test(m)) return { Icon: FileText, bg: C.blue }
-  if (/timecard|clock/.test(m)) return { Icon: Clock, bg: C.green }
-  if (/pic|assign|crew|member|team|leave/.test(m)) return { Icon: Users, bg: C.violet }
-  if (/status|moved|date|schedul|postpon|site/.test(m)) return { Icon: CalendarDays, bg: C.orange }
-  return { Icon: Bell, bg: C.navy }
-}
+const TODO_ICON = { timecard: Clock, report: FileText, approve: FileText, close: Check, call: Phone, update: MapPin, task: ListTodo }
 
 function useWidth() {
   const ref = useRef(null)
@@ -140,18 +124,30 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
   const today = isoOf(new Date())
   const [tip, setTip] = useState(null)
   const [showActions, setShowActions] = useState(false)
-  const [notifs, setNotifs] = useState(null)
+  const [timecardDates, setTimecardDates] = useState(null)
+  const tickScope = `${memberId}:${today}`
+  const [tickState, setTickState] = useState(() => ({ scope: tickScope, set: loadTicks(memberId, today) }))
+  const ticks = tickState.scope === tickScope ? tickState.set : loadTicks(memberId, today)
   const [dueTasks, setDueTasks] = useState([])
   const showTip = (e, body) => setTip({ x: e.clientX, y: e.clientY, body })
   const hideTip = () => setTip(null)
 
+  // My timecards for the last week, to spot days not keyed in. Refreshes when the window gets focus back.
   useEffect(() => {
+    if (!memberId) return undefined
     let cancelled = false
-    let q = supabase.from('notifications').select('id, message, actor, created_at').order('created_at', { ascending: false }).limit(6)
-    if (memberId) q = q.or(`recipient_id.is.null,recipient_id.eq.${memberId}`)
-    q.then(({ data }) => { if (!cancelled) setNotifs(data || []) })
-    return () => { cancelled = true }
-  }, [memberId])
+    const load = () => supabase.from('timecards').select('work_date').eq('member_id', memberId).gte('work_date', addDays(today, -TIMECARD_LOOKBACK))
+      .then(({ data, error }) => { if (!cancelled) setTimecardDates(error ? null : new Set((data || []).map(r => String(r.work_date).slice(0, 10)))) })
+    load()
+    window.addEventListener('focus', load)
+    return () => { cancelled = true; window.removeEventListener('focus', load) }
+  }, [memberId, today])
+  const toggleTick = key => {
+    const next = new Set(ticks)
+    if (next.has(key)) next.delete(key); else next.add(key)
+    saveTicks(memberId, today, next)
+    setTickState({ scope: tickScope, set: next })
+  }
 
   useEffect(() => {
     if (!showActions) return undefined
@@ -185,6 +181,11 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
     [dueTasks, sites, leaves, memberById, today, isZairul], // eslint-disable-line react-hooks/exhaustive-deps -- callbacks are recreated each render
   )
   const urgent = actions.filter(a => a.sev === 'red').length
+  const todos = useMemo(() => {
+    const list = buildMyTodos({ sites, leaves, jobIndex, memberId, today, timecardDates, isZairul, dueTasks, onUpdate })
+    return [...list.filter(t => !ticks.has(t.key)), ...list.filter(t => ticks.has(t.key)).map(t => ({ ...t, done: true }))]
+  }, [sites, leaves, jobIndex, memberId, today, timecardDates, isZairul, dueTasks, ticks]) // eslint-disable-line react-hooks/exhaustive-deps -- onUpdate is recreated each render
+  const todosLeft = todos.filter(t => !t.done).length
 
   // ── stat cards ──
   const monday = mondayOf(today)
@@ -368,25 +369,34 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
             )}
         </div>
 
-        <div className="dh-card">
-          <div className="ch"><Zap className="hi" style={{ color: C.orange }} /><h2>Recent activity</h2><Link className="more" to="/feed">Feed <ArrowRight /></Link></div>
-          {notifs === null
-            ? <p className="dh-empty">Loading…</p>
-            : notifs.length === 0
-              ? <p className="dh-empty">Nothing new yet.</p>
-              : (
-                <ul className="dh-act">
-                  {notifs.map(n => {
-                    const { Icon, bg } = notifLook(n.message)
-                    return (
-                      <li key={n.id}>
-                        <span className="ai" style={{ background: bg }}><Icon /></span>
-                        <div><b>{n.message}</b><small>{n.actor && n.actor !== 'System' ? `${n.actor} · ` : ''}{when(n.created_at)}</small></div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
+        <div className="dh-card dh-todocard">
+          <div className="ch">
+            <ListTodo className="hi" style={{ color: C.orange }} /><h2>My to-do today</h2>
+            {todosLeft > 0 && <span className="dh-left">{todosLeft} left</span>}
+          </div>
+          {todos.length === 0
+            ? <p className="dh-empty dh-allclear"><CircleCheck />All done. Nothing on your list today.</p>
+            : (
+              <ul className="dh-todo">
+                {todos.map(t => {
+                  const TIcon = TODO_ICON[t.kind] || Check
+                  const go = t.done ? null
+                    : t.href ? <a className="go" href={t.href}>{t.go}</a>
+                      : t.link ? <Link className="go" to={t.link}>{t.go}</Link>
+                        : <button className="go" onClick={() => t.run?.()}>{t.go}</button>
+                  return (
+                    <li key={t.key} className={`${t.sev}${t.done ? ' done' : ''}`}>
+                      {t.tickable
+                        ? <button className="tk" onClick={() => toggleTick(t.key)} title={t.done ? 'Mark not done' : 'Mark done'} aria-pressed={!!t.done}>{t.done && <Check />}</button>
+                        : <span className="ti"><TIcon /></span>}
+                      <div className="tx"><b>{t.title}{t.sev === 'red' && !t.done && <em>Overdue</em>}</b><small>{t.sub}</small></div>
+                      {go}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          <Link className="dh-todo-foot" to="/feed">Recent activity is in Feed <ArrowRight /></Link>
         </div>
       </section>
 
