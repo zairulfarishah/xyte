@@ -443,6 +443,7 @@ select.unit{width:auto;padding:3px 6px}
       <div class="blk">
         <div class="lbl">Show on plan</div>
         <div class="row">
+          <label class="chk"><input type="checkbox" id="showIds" checked>PT ID</label>
           <label class="chk"><input type="checkbox" id="showLbl" checked>Distance labels</label>
           <label class="chk"><input type="checkbox" id="lblStag" checked>Stagger labels</label>
           <label class="chk"><input type="checkbox" id="showNorth">North arrow</label>
@@ -1159,6 +1160,11 @@ const DIRACI = {up:2, down:1, left:4, right:42};   // DXF colour index: yellow, 
 // A cable's readings grouped by the gridline (and direction) they were measured from, in run order.
 function chainRefs(c){ const out=[]; c.segs.forEach(s=>{ const dir=segDir(s); let g=out.find(x=>x.from===s.r.from&&x.dir===dir);
   if(!g) out.push(g={from:s.r.from, dir, offs:[]}); const d=Math.round(s.d); if(!g.offs.includes(d)) g.offs.push(d); }); return out; }
+// Offsets for one reference: a single value, or "min – max" when the PT drifts panel to panel.
+function offRange(offs){ const v=[...offs].sort((a,b)=>a-b); return v[0]===v[v.length-1] ? String(v[0]) : `${v[0]} - ${v[v.length-1]}`; }
+// Panels a cable passes through (scanned + assumed), from its start and end gridlines.
+function chainBays(c){ const n=c.o==='H'?S.grid.xNames:S.grid.yNames, i=n.indexOf(c.from), j=n.indexOf(c.to);
+  return (i<0||j<0) ? c.segs.length : Math.max(c.segs.length, Math.abs(j-i)); }
 function trimNum(v){ let s=v.toFixed(3); s=s.replace(/0+$/,''); if(s.endsWith('.')) s=s.slice(0,-1); if(/\.\d$/.test(s)) s+='0'; return s; }
 function showVal(mm){ return S.unit==='mm' ? String(Math.round(mm)) : trimNum(mm/1000); }
 function recompute(){ GEO=geo(); const r=segments(); SEGS=r.segs; BAD=r.bad; CH=buildChains(SEGS); }
@@ -1246,6 +1252,18 @@ function render(g, V, Wpx, Hpx, screen){
     for(let i=1;i<c.w.length;i++){ g.strokeStyle=ptCol(c,c.w[i]); g.setLineDash(c.w[i].dash?[7*u,5*u]:[]); line(g,P(c.w[i-1].X,c.w[i-1].Y),P(c.w[i].X,c.w[i].Y)); }
     g.setLineDash([]); [c.w[0],c.w[c.w.length-1]].forEach(p=>{ const q=P(p.X,p.Y); g.fillStyle=ptCol(c,p); g.beginPath(); g.arc(q.x,q.y,3.2*u,0,7); g.fill(); }); });
   const lp=110*V.s;
+  // PT ID tag at the start of each cable (matches the PT schedule)
+  if(S.showIds!==false && (lp>=5 || !screen)){
+    const fs=Math.min(Math.max(screen?9:7*u, 120*V.s), screen?13:12*u);
+    CH.forEach(c=>{ const p=c.w[0], q=P(p.X,p.Y), t=c.name, rot=c.o==='V'?-Math.PI/2:0;
+      g.save(); g.translate(q.x,q.y); if(rot) g.rotate(rot);
+      g.font=`700 ${fs}px "IBM Plex Mono", ui-monospace, monospace`; const w=g.measureText(t).width+fs*0.8, h=fs*1.45, x=fs*0.6, y=fs*0.5;
+      // sits just past the start point, below an H cable / right of a V cable, so it clears the distance labels
+      g.fillStyle='#fff'; g.strokeStyle='#1f2933'; g.lineWidth=Math.max(1,0.9*(screen?1:u)); g.setLineDash([]);
+      g.fillRect(x,y,w,h); g.strokeRect(x,y,w,h);
+      g.fillStyle='#1f2933'; g.textAlign='left'; g.textBaseline='middle'; g.fillText(t,x+fs*0.4,y+h/2+0.5);
+      g.restore(); });
+  }
   if(S.showLabels && (lp>=7 || !screen)){
     SEGS.forEach(s=>{ const p=labelPos(s), q=P(p.X,p.Y), px=Math.max(lp, screen?0:8*u), off=px*0.75, col=s.outside?'#e04a1c':DIRCOL[segDir(s)];
       if(s.o==='H') text(g,showVal(s.d),q.x,q.y-off,px,col,'center',0);
@@ -1570,6 +1588,7 @@ $('#quickAdd').onclick=()=>{
 $('#tol').onchange=e=>{ S.tol=Math.max(0,parseFloat(e.target.value)||0); persistAll(); };
 $('#buffer').onchange=e=>{ S.buffer=Math.max(0,parseFloat(e.target.value)||0); persistAll(); };
 $('#showLbl').onchange=e=>{ S.showLabels=e.target.checked; persistAll(); };
+$('#showIds').onchange=e=>{ S.showIds=e.target.checked; persistAll(); };
 $('#lblStag').onchange=e=>{ S.lblStagger=e.target.checked; persistAll(); };
 $('#showNorth').onchange=e=>{ S.showNorth=e.target.checked; persistAll(); };
 $('#north').onchange=e=>{ S.north=((parseFloat(e.target.value)||0)%360+360)%360; persistAll(); };
@@ -1727,7 +1746,7 @@ function renderStatus(){
   $('#fileLabel').textContent = S.isSample ? 'Example job' : (S.job||'Untitled job');
   renderGridSum(); renderLevels();
   $('#tol').value=S.tol; $('#buffer').value=S.buffer; $('#unit').value=S.unit;
-  $('#showLbl').checked=S.showLabels; $('#lblStag').checked=S.lblStagger!==false;
+  $('#showLbl').checked=S.showLabels; $('#showIds').checked=S.showIds!==false; $('#lblStag').checked=S.lblStagger!==false;
   $('#showNorth').checked=!!S.showNorth; $('#northF').hidden=!S.showNorth; if(document.activeElement!==$('#north')) $('#north').value=S.north||0; renderRevs(); renderLogo(); $('#showBuf').checked=S.showBuffer; $('#showCols').checked=S.showCols; $('#showGD').checked=S.showGridDims!==false;
   $('#showCnt').checked=S.showCount!==false; $('#assumeNA').checked=S.assumeNA!==false; renderCols(); $('#jobName').value=S.job; renderAp(); $('#dragBg').classList.toggle('on',dragBg);
   $('#undo').disabled=!undoStack.length;
@@ -2120,7 +2139,7 @@ function dxf(levelName){
   const cols=[['PT ID',1300],['FROM GRID',2000],['OFFSET mm',2600],['RUNS GRID',2100],['LENGTH mm',1600]], TW=cols.reduce((a,c)=>a+c[1],0), RH=420;
   TXT('PT-SCHEDULE',{X:tx,Y:ty+250},300,`PT SCHEDULE - ${levelName.toUpperCase()}`);
   const rows=[...CH].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{ const rf=chainRefs(c), one=rf.length===1;
-    return [c.name, rf.map(g=>`${g.from} ${DIRWORD[g.dir].toUpperCase()}`).join(', '), rf.map(g=>(one?'':g.from+': ')+g.offs.join('/')).join('  '), `${c.from} to ${c.to}${c.assumed?' *':''}`, Math.round(c.len)]; });
+    return [c.name, rf.map(g=>`${g.from} ${DIRWORD[g.dir].toUpperCase()}`).join(', '), rf.map(g=>(one?'':g.from+': ')+offRange(g.offs).replace(' - ','-')).join('  '), `${c.from} to ${c.to}${c.assumed?' *':''}`, Math.round(c.len)]; });
   const all=[cols.map(c=>c[0]),...rows];
   all.forEach((row,i)=>{ const y=ty-i*RH; LINE('PT-SCHEDULE',{X:tx,Y:y},{X:tx+TW,Y:y}); let x=tx; row.forEach((v,j)=>{ TXT('PT-SCHEDULE',{X:x+90,Y:y-RH+120},170,v); x+=cols[j][1]; }); });
   const yb=ty-all.length*RH; LINE('PT-SCHEDULE',{X:tx,Y:yb},{X:tx+TW,Y:yb});
@@ -2169,7 +2188,7 @@ function csv(rowsByLevel){
   const out=[]; const add=r=>out.push(r.map(q).join(','));
   add(['READINGS']); add(['Level','Panel','Measured from gridline','Direction','PT runs','Distance_'+(S.unit==='m'?'m':'mm')]);
   rowsByLevel.forEach(L=>L.readings.forEach(r=>add(r)));
-  add([]); add(['PT SCHEDULE']); add(['Level','PT','From gridline','Direction','Offset mm','Runs','Assumed part','Start X mm','Start Y mm','End X mm','End Y mm','Length mm','Panels']);
+  add([]); add(['PT SCHEDULE']); add(['Level','PT','From gridline','Direction','Offset mm','Runs','Assumed part','Start X mm','Start Y mm','End X mm','End Y mm','Length mm','Panels scanned','Panels total']);
   rowsByLevel.forEach(L=>L.chains.forEach(r=>add(r)));
   add([]); add(['PANEL STATUS']); add(['Level','Panel','Status']);
   rowsByLevel.forEach(L=>L.panels.forEach(r=>add(r)));
@@ -2182,7 +2201,7 @@ function levelRows(L){
   const rDir=r=>{ const s=SEGS.find(s=>s.r===r); return s?DIRWORD[segDir(s)]:''; };
   return { readings:S.readings.flatMap(r=>r.offs.map(d=>[L.name, panelLabel(r).replace(/–/g,'-'), r.from, rDir(r), r.fromAxis==='y'?`${r.xa}-${r.xb}`:`${r.ya}-${r.yb}`, showVal(d)])),
     chains:CH.map(c=>{ const a=c.w[0], b=c.w[c.w.length-1], rf=chainRefs(c), one=rf.length===1;
-      return [L.name,c.name,rf.map(g=>g.from).join(' / '),rf.map(g=>DIRWORD[g.dir]).join(' / '),rf.map(g=>(one?'':g.from+': ')+g.offs.join('/')).join('  '),`${c.from} to ${c.to}`,c.assumed?'yes':'',Math.round(a.X),Math.round(a.Y),Math.round(b.X),Math.round(b.Y),Math.round(c.len),c.segs.length]; }),
+      return [L.name,c.name,rf.map(g=>g.from).join(' / '),rf.map(g=>DIRWORD[g.dir]).join(' / '),rf.map(g=>(one?'':g.from+': ')+g.offs.join('/')).join('  '),`${c.from} to ${c.to}`,c.assumed?'yes':'',Math.round(a.X),Math.round(a.Y),Math.round(b.X),Math.round(b.Y),Math.round(c.len),c.segs.length,chainBays(c)]; }),
     panels:allPanels().map(p=>[L.name, panelLabel(p).replace(/–/g,'-'), STAT_TXT[effStatus(p)]]),
     areas:S.areas.map(A=>{ const c=centroid(A.pts), p=panelAt(c.X,c.Y), B=bbox(A.pts);
       return [L.name, noPT(A)?'No PT found':'No access', p?panelLabel(p).replace(/–/g,'-'):'', A.rect?'Box':`${A.pts.length} corners`, Math.round(B.x1-B.x0), Math.round(B.y1-B.y0),
@@ -2316,24 +2335,36 @@ async function buildPDF(){
   // schedule pages
   await forEachLevel(async L=>{
     if(!CH.length) return;
-    const rows=[...CH].sort((a,b)=>a.name.localeCompare(b.name)); const cols=[['PT ID',24],['Measured from',40],['Offset (mm)',44],['Runs between grids',44],['Length (m)',24],['Panels',18]];
+    const rows=[...CH].sort((a,b)=>a.name.localeCompare(b.name));
+    // one line per reference gridline, so "measured from" and its offset always sit side by side
+    const cols=[['PT ID',22],['Measured from',34],['Offset (mm)',32],['Runs between grids',38],['Length (m)',22],['Scanned',18]], LH=5.2;
     let i=0; while(i<rows.length){
       doc.addPage('a3','landscape'); pages.push(L.name+' schedule');
       doc.setDrawColor(40); doc.setLineWidth(0.5); doc.rect(M,M,PW-2*M,PH-2*M);
       let x=M+8, y=M+12; doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(20); doc.text(`PT schedule - ${L.name}`,x,y);
-      doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(90); doc.text(`${R.project||S.job||''}${R.date?'  |  '+R.date:''}`,x,y+5.5); y+=14;
+      doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(90); doc.text(`${R.project||S.job||''}${R.date?'  |  '+R.date:''}`,x,y+5.5);
+      doc.setFontSize(8); doc.setTextColor(110);
+      doc.text('Each row is one PT cable; the PT ID matches the tag on the plan. Offset is the distance from the "measured from" gridline to the PT, in the direction shown.', x, y+10.5);
+      doc.text('Where the offset differs between panels, the range (smallest - largest) is shown. Scanned = panels where the PT was located / panels the cable runs through.', x, y+14.5);
+      y+=24;
       const colGap=8, tableW=cols.reduce((a,c)=>a+c[1],0); let colX=x;
       while(i<rows.length && colX+tableW<=PW-M-4){
         let yy=y; doc.setFillColor(238,240,241); doc.rect(colX,yy-4.5,tableW,6.5,'F'); doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(30);
-        let cx=colX; cols.forEach(([h,w])=>{ doc.text(h,cx+1.5,yy); cx+=w; }); yy+=6.5; doc.setFont('helvetica','normal');
-        while(i<rows.length && yy<PH-M-8){ const c=rows[i], rf=chainRefs(c), one=rf.length===1;
-          const vals=[c.name,null,rf.map(g=>(one?'':g.from+': ')+g.offs.join(' / ')).join('   '),`${c.from} to ${c.to}${c.assumed?' *':''}`,(c.len/1000).toFixed(2),String(c.segs.length)];
-          cx=colX; vals.forEach((v,j)=>{ const w=cols[j][1];
-            if(v===null){ // colour chip + "A Up" for each gridline this cable was measured from
-              let px=cx+1.5; rf.forEach((g,k)=>{ const t=`${g.from} ${DIRWORD[g.dir]}${k<rf.length-1?',':''}`;
-                doc.setFillColor(...hexRGB(DIRCOL[g.dir])); doc.rect(px,yy-2.4,2.6,2.6,'F'); doc.setTextColor(30); doc.text(t,px+3.6,yy); px+=3.6+doc.getTextWidth(t)+2; });
-            } else doc.text(doc.splitTextToSize(String(v),w-2.5)[0],cx+1.5,yy);
-            cx+=w; }); doc.setDrawColor(220); doc.setLineWidth(0.15); doc.line(colX,yy+1.6,colX+tableW,yy+1.6); yy+=5.4; i++; }
+        let cx=colX; cols.forEach(([h,w])=>{ doc.text(h,cx+1.5,yy); cx+=w; }); yy+=6.5;
+        while(i<rows.length){ const c=rows[i], rf=chainRefs(c), rh=LH*rf.length+0.4;
+          if(yy+rh>PH-M-8) break;
+          const xs=[]; cols.reduce((a,[,w])=>{ xs.push(a); return a+w; }, colX);
+          doc.setFont('helvetica','bold'); doc.setTextColor(20); doc.text(c.name, xs[0]+1.5, yy);
+          doc.setFont('helvetica','normal'); doc.setTextColor(30);
+          rf.forEach((g,k)=>{ const ly=yy+k*LH;
+            doc.setFillColor(...hexRGB(DIRCOL[g.dir])); doc.rect(xs[1]+1.5,ly-2.4,2.6,2.6,'F');
+            doc.text(`${g.from} ${DIRWORD[g.dir]}`, xs[1]+5.1, ly);
+            doc.text(offRange(g.offs), xs[2]+1.5, ly); });
+          doc.text(`${c.from} to ${c.to}${c.assumed?' *':''}`, xs[3]+1.5, yy);
+          doc.text((c.len/1000).toFixed(2), xs[4]+1.5, yy);
+          doc.text(`${c.segs.length} / ${chainBays(c)}`, xs[5]+1.5, yy);
+          const yl=yy+LH*(rf.length-1)+1.6; doc.setDrawColor(220); doc.setLineWidth(0.15); doc.line(colX,yl,colX+tableW,yl);
+          yy=yl+LH-1.6; i++; }
         colX+=tableW+colGap;
       }
       if(rows.some(r=>r.assumed)){ doc.setFontSize(7.5); doc.setTextColor(110); doc.text('* part of the run is assumed through a no-access panel', M+8, PH-M-4); }
