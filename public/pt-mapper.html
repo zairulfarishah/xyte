@@ -2034,9 +2034,10 @@ function renderPlan(maxPx){
 function legendItems(){ const it=[['line','PT cable (GPR located)']];
   if(CH.some(c=>c.w.some(p=>p.dash))) it.push(['dash','PT assumed through no-access panel']);
   if(S.showBuffer&&S.buffer>0) it.push(['band',`No-drill zone ±${S.buffer} mm`]);
-  const pc=panelCounts(); if(pc.nopt) it.push(['nopt','Scanned, no PT found']); if(pc.noaccess) it.push(['noacc','No access, not scanned']);
-  if(S.areas.some(a=>!noPT(a))) it.push(['area','No-access area, not scanned']);
-  if(S.areas.some(noPT)) it.push(['areaNopt','Area scanned, no PT found']);
+  // whole panels and drawn areas share one entry each: the meaning is the same
+  const pc=panelCounts();
+  if(pc.nopt || S.areas.some(noPT)) it.push(['nopt','Scanned, no PT found']);
+  if(pc.noaccess || S.areas.some(a=>!noPT(a))) it.push(['noacc','No access, not scanned']);
   const used=new Set(SEGS.map(segDir)), dirs=['up','down','left','right'].filter(d=>used.has(d));
   if(dirs.length) it.splice(0,1,...dirs.map(d=>['dir:'+d,DIRLBL[d]]));
   return it; }
