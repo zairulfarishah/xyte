@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeftRight, Boxes, ChevronDown, FileSpreadsheet, Tags, MapPin, Package, Plus, QrCode, Wrench,
+  AlertTriangle, ArrowLeftRight, ArrowUp, Boxes, CalendarClock, ChevronDown, ChevronRight, FileSpreadsheet, Tags, MapPin, Package, Plus, QrCode,
+  Warehouse, Wrench,
 } from 'lucide-react'
-import { Button, Card, ErrorState, LoadingState, Page, PageHeader, StatCard, Tabs } from '../components/ui'
+import { Button, Card, ErrorState, LoadingState, Page, PageHeader, Tabs } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { cachedPage, rememberPage } from '../utils/pageCache'
 import { toast } from '../utils/toast'
@@ -53,6 +54,7 @@ export default function Inventory() {
   const [labels, setLabels] = useState(null)
   const [scan, setScan] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
+  const [listInit, setListInit] = useState(null)
   const addRef = useRef(null)
 
   const apply = useCallback(d => {
@@ -89,7 +91,10 @@ export default function Inventory() {
     form: f => setForm(f),
     labels: items => setLabels(items),
     warn: msg => toast(msg, { tone: 'warn' }),
-  }), [])
+    tab: key => setTab(key),
+    // Open the Equipment list pre-filtered, e.g. { q: 'GPR SIR-4000', status: 'store' }
+    list: init => { setListInit({ ...init, n: Date.now() }); setTab('equipment') },
+  }), [setTab])
 
   const stats = useMemo(() => {
     if (!data) return null
@@ -98,6 +103,9 @@ export default function Inventory() {
     const byId = new Map(data.items.map(i => [i.id, i]))
     return {
       store: data.items.filter(i => i.status === 'store').length,
+      newStore: data.moves.filter(m => m.item_id && ['in', 'return', 'repair_in', 'found'].includes(m.kind) && m.created_at?.slice(0, 10) === today).length,
+      atSite: data.items.filter(i => i.status === 'site').length,
+      repair: data.items.filter(i => i.status === 'repair').length,
       out: out.length,
       outSites: new Set(out.map(i => i.site_id).filter(Boolean)).size,
       late: data.items.filter(i => isOverdue(i, today)).length,
@@ -121,7 +129,7 @@ export default function Inventory() {
     <Page className={data ? 'iv iv-lock' : 'iv'}>
       <PageHeader
         title="Inventory"
-        subtitle={data ? <><b>{data.items.filter(i => i.status !== 'retired').length}</b> equipment · <b>{data.consumables.length}</b> consumables</> : 'Equipment, maintenance and consumables'}
+        subtitle="Live overview of sites, stock and equipment status"
         actions={data && (
           <>
             <Button icon={QrCode} onClick={() => setScan(true)}>Scan</Button>
@@ -149,18 +157,19 @@ export default function Inventory() {
 
       {data && (
         <>
-          <div className="x-stats iv-stats">
-            <StatCard icon={Package} tone="success" value={stats.store} label="In store" onClick={() => setTab('board')} />
-            <StatCard icon={MapPin} tone="info" value={stats.out} label={stats.late ? `Out · ${stats.late} overdue` : `Out at ${stats.outSites} site${stats.outSites === 1 ? '' : 's'}`} onClick={() => setTab('board')} />
-            <StatCard icon={Wrench} tone={stats.due || stats.faults ? 'warning' : 'neutral'} value={stats.due + stats.faults} label={`Service due · ${stats.faults} fault${stats.faults === 1 ? '' : 's'}`} onClick={() => setTab('maintenance')} />
-            <StatCard icon={AlertTriangle} tone={stats.low ? 'danger' : 'neutral'} value={stats.low} label="Low stock" onClick={() => setTab('consumables')} />
+          <div className="iv-tops">
+            <Kpi tone="blue" icon={Warehouse} value={stats.store} label="In store" extra={stats.newStore > 0 && <span className="iv-top-up" title="Returned to store today"><ArrowUp size={12} />{stats.newStore}</span>} onClick={() => setTab('board')} />
+            <Kpi tone="purple" icon={MapPin} value={stats.atSite} label={stats.late ? `At sites · ${stats.late} overdue` : 'At sites'} onClick={() => ui.list({ status: 'site' })} />
+            <Kpi tone="orange" icon={Wrench} value={stats.repair} label="Under repair" onClick={() => setTab('maintenance')} />
+            <Kpi tone="yellow" icon={CalendarClock} value={stats.due} label="Maintenance due" onClick={() => setTab('maintenance')} />
+            <Kpi tone="red" icon={AlertTriangle} value={stats.low} label="Low stock" onClick={() => setTab('consumables')} />
           </div>
 
           <Card className="iv-main">
             <Tabs active={tab} onChange={setTab} className="iv-tabs" tabs={[
               { key: 'board', label: 'Board' },
               { key: 'equipment', label: 'Equipment', count: data.items.filter(i => i.status !== 'retired').length },
-              { key: 'consumables', label: 'Consumables', count: stats.low || undefined },
+              { key: 'consumables', label: 'Consumables', count: data.consumables.length },
               { key: 'maintenance', label: 'Maintenance', count: stats.due + stats.faults || undefined },
               { key: 'bookings', label: 'Bookings', count: data.bookings.length || undefined },
               { key: 'log', label: 'Movement log' },
@@ -169,7 +178,7 @@ export default function Inventory() {
             ]} />
             <div className="iv-body">
             {tab === 'board' && <Board data={data} ui={ui} />}
-            {tab === 'equipment' && <Register data={data} ui={ui} />}
+            {tab === 'equipment' && <Register key={listInit?.n || 0} data={data} ui={ui} init={listInit} />}
             {tab === 'consumables' && <Consumables data={data} ui={ui} />}
             {tab === 'maintenance' && <Maintenance data={data} ui={ui} />}
             {tab === 'bookings' && <Bookings data={data} ui={ui} onChanged={reload} />}
@@ -187,6 +196,16 @@ export default function Inventory() {
       {labels && <QrLabels items={labels} onClose={() => setLabels(null)} />}
       {scan && <QrScanner onResult={onScan} onClose={() => setScan(false)} />}
     </Page>
+  )
+}
+
+function Kpi({ tone, icon: Icon, value, label, extra, onClick }) {
+  return (
+    <button type="button" className={`iv-top ${tone}`} onClick={onClick}>
+      <span className="iv-top-ic"><Icon size={20} /></span>
+      <span className="iv-top-txt"><b>{value}{extra}</b><small>{label}</small></span>
+      <ChevronRight size={16} className="iv-top-go" />
+    </button>
   )
 }
 

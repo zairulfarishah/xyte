@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Boxes, Minus, Pencil, Plus, QrCode, SlidersHorizontal } from 'lucide-react'
 import { Button, EmptyState, FilterBar, SearchInput, Select, StatusBadge } from '../../components/ui'
+import { Thumb } from './Board'
 import {
   ITEM_STATUS, catLabel, catOptions, fmtDate, isLow, isOverdue, planState, rm, todayIso,
 } from './invModel'
@@ -8,10 +9,10 @@ import {
 const PAGE = 60
 
 // Equipment register — every item as a table; click a row for the detail panel
-export function Register({ data, ui }) {
-  const [q, setQ] = useState('')
+export function Register({ data, ui, init }) {
+  const [q, setQ] = useState(init?.q || '')
   const [cat, setCat] = useState('')
-  const [status, setStatus] = useState('active')
+  const [status, setStatus] = useState(init?.status || 'active')
   const [site, setSite] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const [sel, setSel] = useState(new Set())
@@ -64,7 +65,7 @@ export function Register({ data, ui }) {
                 return (
                   <tr key={i.id} className="x-click" onClick={() => ui.drawer(i.id)}>
                     <td onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${i.tag}`} checked={sel.has(i.id)} onChange={() => toggle(i.id)} /></td>
-                    <td><span className="x-t">{i.name}</span><span className="x-m">{i.tag}{i.serial_no ? ` · SN ${i.serial_no}` : ''}</span></td>
+                    <td><div className="ivb-cell"><Thumb src={i.photo_url} category={i.category} size="sm" /><div><span className="x-t">{i.name}</span><span className="x-m">{i.tag}{i.serial_no ? ` · SN ${i.serial_no}` : ''}</span></div></div></td>
                     <td>{isOverdue(i, today) ? <StatusBadge tone="danger">Overdue return</StatusBadge> : <StatusBadge map={ITEM_STATUS} value={i.status} />}</td>
                     <td><span className="x-t">{i.status === 'site' ? data.siteMap.get(i.site_id)?.site_name || 'Site' : i.status === 'issued' ? member(i.holder_id) : i.status === 'store' ? (i.store_spot || 'Store') : '—'}</span>
                       {(i.status === 'site') && <span className="x-m">{member(i.holder_id)}{i.due_back ? ` · back ${fmtDate(i.due_back)}` : ''}</span>}</td>
@@ -88,7 +89,10 @@ export function Consumables({ data, ui }) {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')
   const [lowOnly, setLowOnly] = useState(false)
-  const rows = data.consumables.filter(c => (!cat || catLabel(c.category) === cat) && (!lowOnly || isLow(c)) && (!q || `${c.code || ''} ${c.name}`.toLowerCase().includes(q.toLowerCase())))
+  // Sorted by ID (code) like the equipment register; items without a code go last
+  const rows = data.consumables
+    .filter(c => (!cat || catLabel(c.category) === cat) && (!lowOnly || isLow(c)) && (!q || `${c.code || ''} ${c.name}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => (!a.code) - (!b.code) || String(a.code || '').localeCompare(String(b.code || ''), undefined, { numeric: true, sensitivity: 'base' }) || a.name.localeCompare(b.name))
 
   // Used per site over the loaded log (last 300 movements)
   const usedBySite = useMemo(() => {
@@ -107,7 +111,7 @@ export function Consumables({ data, ui }) {
     <div className="iv-cons">
       <div>
         <FilterBar>
-          <SearchInput value={q} onChange={setQ} placeholder="Search consumables…" />
+          <SearchInput value={q} onChange={setQ} placeholder="Search Product ID, description…" />
           <Select value={cat} onChange={setCat} active={!!cat} options={[{ value: '', label: 'All categories' }, ...catOptions()]} />
           <button type="button" className={`iv-chipbtn${lowOnly ? ' on' : ''}`} onClick={() => setLowOnly(v => !v)}>Low stock only</button>
         </FilterBar>
@@ -126,7 +130,7 @@ export function Consumables({ data, ui }) {
                   const pct = Math.min(1, Number(c.qty) / Math.max(1, Number(c.reorder_level || 0) * 2))
                   return (
                     <tr key={c.id}>
-                      <td><span className="x-t">{c.name}</span><span className="x-m">{c.code ? `${c.code} · ` : ''}{catLabel(c.category)}{c.store_spot ? ` · ${c.store_spot}` : ''}{c.supplier ? ` · ${c.supplier}` : ''}</span></td>
+                      <td><div className="ivb-cell"><Thumb src={c.photo_url} category={c.category} size="sm" /><div><span className="x-t">{c.name}</span><span className="x-m">{c.code ? `${c.code} · ` : ''}{catLabel(c.category)}{c.store_spot ? ` · ${c.store_spot}` : ''}{c.supplier ? ` · ${c.supplier}` : ''}</span></div></div></td>
                       <td>
                         <div className="iv-stock"><b>{Number(c.qty)} {c.unit}</b>{low && <StatusBadge tone="danger">Low</StatusBadge>}</div>
                         <div className="iv-bar"><i style={{ width: `${pct * 100}%`, background: low ? 'var(--x-danger)' : pct < 0.75 ? 'var(--x-warning)' : 'var(--x-success)' }} /></div>

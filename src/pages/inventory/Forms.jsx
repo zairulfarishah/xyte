@@ -207,6 +207,10 @@ export function ConsumableForm({ consumable, data, isAdmin, onClose, onSaved }) 
     <Modal title={consumable ? `Edit ${consumable.name}` : 'Add consumable'} onClose={onClose}
       footer={sure ? del : <>{del}<FormFoot error={error} busy={busy} onCancel={onClose} /></>}>
       <form id="iv-form" onSubmit={submit} className="iv-form">
+        <div className="iv-photo-row">
+          <div className="iv-photo">{f.photo_url ? <img src={f.photo_url} alt="" /> : <ImagePlus />}</div>
+          <FileButton label={f.photo_url ? 'Change photo' : 'Add photo'} folder="consumables" onUploaded={url => set('photo_url')(url)} />
+        </div>
         <div className="iv-g2">
           {consumable
             ? <Text label="Product ID" value={f.code} onChange={v => set('code')(v.toUpperCase())} />

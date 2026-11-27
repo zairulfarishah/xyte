@@ -198,6 +198,7 @@ const must = ({ error, data }) => {
   if (error) {
     if (/registered_on|column .*condition/i.test(error.message)) throw new Error('Equipment needs a database update — run sql/migrate-inventory-categories.sql in Supabase.')
     if (/inv_categories/i.test(error.message)) throw new Error('Categories need a database update — run sql/migrate-inventory-categories.sql in Supabase.')
+    if (/photo_url/i.test(error.message)) throw new Error('Consumable photos need a database update — run sql/migrate-inventory-photos.sql in Supabase.')
     if (/inv_consumables.*code|column .*code/i.test(error.message)) throw new Error('Consumable codes need a database update — run sql/migrate-inventory-codes.sql in Supabase.')
     throw error
   }
@@ -320,6 +321,8 @@ export async function saveConsumable(form, id) {
     name: form.name.trim(), category: form.category, unit: form.unit || 'pc',
     reorder_level: num(form.reorder_level) || 0, unit_cost: num(form.unit_cost), supplier: form.supplier || null,
     store_spot: form.store_spot || null, notes: form.notes || null,
+    // Only sent when there is a photo, so saving still works before migrate-inventory-photos.sql is run
+    ...(form.photo_url ? { photo_url: form.photo_url } : {}),
   }
   if (id) return must(await supabase.from('inv_consumables').update(row).eq('id', id).select().single())
   return must(await supabase.from('inv_consumables').insert({ ...row, qty: num(form.qty) || 0 }).select().single())
