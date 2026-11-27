@@ -7,8 +7,9 @@ import { ADMIN_EMAIL } from '../../utils/admin'
 
 export const BUCKET = 'inventory'
 
-// Categories come from the inv_categories table (sql/migrate-inventory-categories.sql), one list
-// for equipment and stock, following the Xradar stockcard Excel. Items store the category name.
+// Categories come from the inv_categories table, one list for equipment and stock, set by you in
+// Inventory → Add → Categories. Items store the category name. DEFAULT_CATEGORIES is only a
+// fallback before sql/migrate-inventory-categories.sql has been run.
 // code = middle part of the Product ID (X-EQ-GPR-001 → EQ); meter = 'h' | 'km' when it has one.
 export const DEFAULT_CATEGORIES = [
   { name: 'Scanning Equipment', code: 'EQ' },
@@ -63,11 +64,6 @@ export async function saveCategory(form, id, oldName) {
 export async function deleteCategory(id) {
   must(await supabase.from('inv_categories').delete().eq('id', id))
   setCategories(catList.filter(c => c.id !== id))
-}
-// Categories the import needs that aren't in the list yet
-export async function ensureCategories(list) {
-  const missing = list.filter(c => c.name && !catList.some(x => x.name === c.name))
-  for (const c of missing) await saveCategory({ name: c.name, code: c.code }, null)
 }
 
 
@@ -220,6 +216,11 @@ export async function saveItem(form, id, byId) {
   return must(await supabase.from('inv_items').insert({ ...row, created_by: byId || null }).select().single())
 }
 
+// Its stock moves (use / restock log) go with it (on delete cascade)
+export async function deleteConsumable(id) {
+  must(await supabase.from('inv_consumables').delete().eq('id', id))
+}
+
 export async function deleteItem(id) {
   must(await supabase.from('inv_items').delete().eq('id', id))
 }
@@ -328,19 +329,18 @@ export async function saveConsumable(form, id) {
 // remarks, location, unit, qty, reorder, cost, kind: 'item' | 'stock', cat }.
 // Equipment with QTY n > 1 becomes n items tagged CODE-1 … CODE-n. Opening stock is logged as a restock.
 export async function importStock(rows, byId) {
-  // Categories from the sheet that aren't in the list yet are added, with the Product ID code
-  await ensureCategories([...new Map(rows.map(r => [r.cat, { name: r.cat, code: r.code.split('-')[1] || null }])).values()])
+  // Only your own categories are used; the import never adds new ones
   const note = r => [r.condition && `Condition: ${r.condition}`, r.remarks].filter(Boolean).join(' · ') || null
   const condition = r => (r.condition ? r.condition.replace(/^\w/, ch => ch.toUpperCase()) : null)
   const items = rows.filter(r => r.kind === 'item').flatMap(r => {
     const n = Math.max(1, Math.round(r.qty ?? 1))
     return Array.from({ length: n }, (_, k) => ({
-      tag: n > 1 ? `${r.code}-${k + 1}` : r.code, name: r.name, category: r.cat, serial_no: n > 1 ? null : (r.serial || null),
+      tag: n > 1 ? `${r.code}-${k + 1}` : r.code, name: r.name, category: r.cat || null, serial_no: n > 1 ? null : (r.serial || null),
       store_spot: r.location || null, purchase_price: r.cost ?? null, notes: r.remarks || null, condition: condition(r), status: 'store', created_by: byId || null,
     }))
   })
   const stock = rows.filter(r => r.kind === 'stock').map(r => ({
-    code: r.code, name: r.name, category: r.cat, unit: !r.unit || /^each$/i.test(r.unit) ? 'pc' : r.unit.toLowerCase(),
+    code: r.code, name: r.name, category: r.cat || null, unit: !r.unit || /^each$/i.test(r.unit) ? 'pc' : r.unit.toLowerCase(),
     qty: Math.max(0, r.qty ?? 0), reorder_level: Math.max(0, r.reorder ?? 0), unit_cost: r.cost ?? null,
     store_spot: r.location || null, notes: note(r),
   }))

@@ -4,7 +4,7 @@ import { ImagePlus, Paperclip } from 'lucide-react'
 import { Button, Field, Modal } from '../../components/ui'
 import { toast } from '../../utils/toast'
 import {
-  PLAN_KINDS, addDays, bookingClashes, catLabel, catOf, catOptions, categories, changeStock, closeRepair, deleteCategory, fmtDate,
+  PLAN_KINDS, addDays, bookingClashes, catLabel, catOf, catOptions, categories, changeStock, closeRepair, deleteCategory, deleteConsumable, fmtDate,
   calibrationPlan, codePrefix, hasMeter, isPpe, saveCalibration, saveCategory, isCertKind, logService, meterUnit, nextTag, usedCodes, reportFault, saveBookings, saveConsumable, saveItem,
   savePlan, siteLabel, todayIso, uploadFile,
 } from './invModel'
@@ -67,7 +67,7 @@ const Pick = ({ label, value, onChange, options, hint }) => (
 )
 
 // ── Item ────────────────────────────────────────────────────
-const EMPTY_ITEM = { tag: '', name: '', category: 'Scanning Equipment', brand: '', model: '', serial_no: '', condition: '', photo_url: '', registered_on: '', purchase_price: '', store_spot: '', meter: '', size: '', notes: '' }
+const EMPTY_ITEM = { tag: '', name: '', category: '', brand: '', model: '', serial_no: '', condition: '', photo_url: '', registered_on: '', purchase_price: '', store_spot: '', meter: '', size: '', notes: '' }
 const CAL_EVERY = [{ value: '', label: 'Once only' }, { value: '6', label: 'Every 6 months' }, { value: '12', label: 'Every 12 months' }, { value: '24', label: 'Every 2 years' }]
 const CONDITIONS = ['Good', 'Fair', 'Needs repair']
 
@@ -75,7 +75,7 @@ export function ItemForm({ item, data, memberId, onClose, onSaved }) {
   const [f, setF] = useState(() => {
     const cal = item && calibrationPlan(data.plans, item.id)
     const calFields = { cal_due: cal?.next_due || '', cal_every: cal?.every_days ? String(Math.round(cal.every_days / 30.44)) : '' }
-    return item ? { ...Object.fromEntries(Object.keys(EMPTY_ITEM).map(k => [k, item[k] ?? ''])), category: catLabel(item.category), ...calFields } : { ...EMPTY_ITEM, ...calFields }
+    return item ? { ...Object.fromEntries(Object.keys(EMPTY_ITEM).map(k => [k, item[k] ?? ''])), category: catLabel(item.category), ...calFields } : { ...EMPTY_ITEM, category: categories()[0]?.name || '', qty: '1', ...calFields }
   })
   const set = k => v => setF(p => ({ ...p, [k]: v }))
   const { busy, error, setError, run } = useSave(onSaved)
@@ -117,14 +117,27 @@ export function ItemForm({ item, data, memberId, onClose, onSaved }) {
     const tag = f.tag.trim().toUpperCase()
     const clash = data.items.find(i => i.tag === tag && i.id !== item?.id) || data.consumables.find(c => c.code === tag)
     if (clash) return setError(`${tag} is already used by ${clash.name}.`)
+    // Adding several: each unit is its own piece of equipment, numbered on from the Product ID
+    const count = item ? 1 : Math.round(Number(f.qty) || 1)
+    if (count < 1 || count > 100) return setError('Quantity must be between 1 and 100.')
+    const tags = [tag]
+    if (count > 1) {
+      const series = tag.replace(/-[0-9]+$/, '')
+      if (series === tag) return setError(`End the Product ID with a number, e.g. ${tag}-001, so the ${count} units can be numbered.`)
+      const used = usedCodes(data)
+      while (tags.length < count) tags.push(nextTag([...used, ...tags], series))
+    }
     run(async () => {
-      const saved = await saveItem(f, item?.id, memberId)
-      await saveCalibration(saved, f.cal_due, f.cal_every, data.plans)
-    }, item ? 'Item updated' : `${f.tag.toUpperCase()} added`)
+      for (const t of tags) {
+        const saved = await saveItem({ ...f, tag: t, serial_no: count > 1 ? '' : f.serial_no }, item?.id, memberId)
+        await saveCalibration(saved, f.cal_due, f.cal_every, data.plans)
+      }
+    }, item ? 'Item updated' : count > 1 ? `${count} added: ${tags[0]} to ${tags[count - 1]}` : `${tag} added`)
   }
+  const many = !item && Number(f.qty) > 1
 
   return (
-    <Modal title={item ? `Edit ${item.tag}` : 'Add equipment'} size="lg" onClose={onClose} footer={<FormFoot error={error} busy={busy} onCancel={onClose} label={item ? 'Save' : 'Add item'} />}>
+    <Modal title={item ? `Edit ${item.tag}` : 'Add equipment'} size="lg" onClose={onClose} footer={<FormFoot error={error} busy={busy} onCancel={onClose} label={item ? 'Save' : many ? `Add ${Math.round(Number(f.qty))} items` : 'Add item'} />}>
       <form id="iv-form" onSubmit={submit} className="iv-form">
         <div className="iv-photo-row">
           <div className="iv-photo">{f.photo_url ? <img src={f.photo_url} alt="" /> : <ImagePlus />}</div>
@@ -136,7 +149,10 @@ export function ItemForm({ item, data, memberId, onClose, onSaved }) {
           <NameSuggest label="Description" value={f.name} onChange={set('name')} onPick={pickName} options={nameOptions} placeholder="Start typing, e.g. GSSI"
             hint={sameName ? `Same name as ${sameName.tags.join(', ')}. Fine if this is another unit.` : 'Pick from the list if it is already in Inventory'} />
           <CategoryPick value={f.category} onChange={set('category')} />
-          <Text label="Serial no." value={f.serial_no} onChange={set('serial_no')} />
+          {!item && <Text label="Quantity" type="number" min="1" max="100" step="1" value={f.qty} onChange={set('qty')}
+            hint={many ? `Adds ${Math.round(Number(f.qty))} units, each with its own Product ID and QR label` : 'More than 1 adds each unit separately'} />}
+          <Text label="Serial no." value={many ? '' : f.serial_no} onChange={set('serial_no')} disabled={many}
+            hint={many ? 'Add each unit’s serial later with Edit' : undefined} />
           <Pick label="Condition" value={f.condition} onChange={set('condition')}
             options={[{ value: '', label: 'Not checked' }, ...[...CONDITIONS, ...(f.condition && !CONDITIONS.includes(f.condition) ? [f.condition] : [])].map(c => ({ value: c, label: c }))]} />
           <NameSuggest label="Location in store" heading="Locations in use" value={f.store_spot} onChange={set('store_spot')} onPick={o => set('store_spot')(o.name)}
@@ -157,8 +173,9 @@ export function ItemForm({ item, data, memberId, onClose, onSaved }) {
 }
 
 // ── Consumable ──────────────────────────────────────────────
-export function ConsumableForm({ consumable, data, onClose, onSaved }) {
-  const [f, setF] = useState(() => ({ code: '', name: '', category: 'Consumable', unit: 'pc', qty: '', reorder_level: '', unit_cost: '', supplier: '', store_spot: '', notes: '', ...(consumable || {}), ...(consumable ? { category: catLabel(consumable.category) } : {}) }))
+export function ConsumableForm({ consumable, data, isAdmin, onClose, onSaved }) {
+  const [sure, setSure] = useState(false)
+  const [f, setF] = useState(() => ({ code: '', name: '', category: categories()[0]?.name || '', unit: 'pc', qty: '', reorder_level: '', unit_cost: '', supplier: '', store_spot: '', notes: '', ...(consumable || {}), ...(consumable ? { category: catLabel(consumable.category) } : {}) }))
   const set = k => v => setF(p => ({ ...p, [k]: v ?? '' }))
   const { busy, error, setError, run } = useSave(onSaved)
   const prefix = consumable ? '' : codePrefix(f.code || '')
@@ -174,8 +191,17 @@ export function ConsumableForm({ consumable, data, onClose, onSaved }) {
     if (clash) return setError(`${code} is already used by ${clash.name}.`)
     run(() => saveConsumable(f, consumable?.id), consumable ? 'Saved' : `${f.name} added`)
   }
+  const usedTimes = consumable ? data.moves.filter(m => m.consumable_id === consumable.id).length : 0
+  const del = consumable && isAdmin && (sure
+    ? <>
+        <span className="iv-ferr" role="alert" style={{ marginRight: 'auto' }}>{error || `Delete ${consumable.name} for good?${usedTimes ? ' Its used / restock records go too.' : ''}`}</span>
+        <Button variant="danger" disabled={busy} onClick={() => run(() => deleteConsumable(consumable.id), `${consumable.name} deleted`)}>Yes, delete</Button>
+        <Button disabled={busy} onClick={() => setSure(false)}>Keep</Button>
+      </>
+    : <Button variant="danger-outline" icon={Trash2} disabled={busy} style={{ marginRight: 'auto' }} onClick={() => setSure(true)}>Delete</Button>)
   return (
-    <Modal title={consumable ? `Edit ${consumable.name}` : 'Add consumable'} onClose={onClose} footer={<FormFoot error={error} busy={busy} onCancel={onClose} />}>
+    <Modal title={consumable ? `Edit ${consumable.name}` : 'Add consumable'} onClose={onClose}
+      footer={sure ? del : <>{del}<FormFoot error={error} busy={busy} onCancel={onClose} /></>}>
       <form id="iv-form" onSubmit={submit} className="iv-form">
         <div className="iv-g2">
           <Text label="Product ID" value={f.code} onChange={v => set('code')(v.toUpperCase())} placeholder={`X-${catOf(f.category)?.code || 'CF'}-SPR-007`} autoFocus={!consumable}

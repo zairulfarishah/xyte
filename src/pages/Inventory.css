@@ -4,6 +4,26 @@
 .iv-stats { margin-bottom: 16px; }
 .iv-main { overflow: visible; }
 .iv-tabs { padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+
+/* Desktop / tablet: title, stats, tabs and each tab's filter row stay put; only the list scrolls.
+   --iv-top is the app top bar's height, measured in Inventory.jsx. Phones keep normal page scroll. */
+@media (min-width: 769px) {
+  .iv.iv-lock { box-sizing: border-box; height: calc(100dvh - var(--iv-top, 76px)); padding-bottom: 16px; display: flex; flex-direction: column; overflow: hidden; }
+  .iv-lock > .x-ph, .iv-lock > .iv-stats, .iv-lock > .iv-warn { flex: none; }
+  .iv-lock .iv-main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .iv-lock .iv-tabs { flex: none; margin-bottom: 0; }
+  .iv-lock .iv-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .iv-lock .iv-body .x-filters { position: sticky; top: 0; z-index: 5; background: #fff; }
+
+  /* Board: the board fills the space and each column scrolls on its own, heading kept in view */
+  .iv-lock .iv-body:has(> .iv-board-wrap) { overflow: hidden; display: flex; flex-direction: column; }
+  .iv-lock .iv-board-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .iv-lock .iv-board-wrap > .x-filters { flex: none; }
+  .iv-lock .iv-board { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .iv-lock .iv-lane { min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .iv-lock .iv-lane header { position: sticky; top: 0; z-index: 2; margin: -10px -10px 6px; padding: 12px 14px 6px; background: inherit; border-radius: var(--x-r-lg) var(--x-r-lg) 0 0; }
+  .iv-lock .iv-lane-sub { margin-top: 0; }
+}
 .iv-mut { color: var(--x-ink-3); font-size: 12.5px; }
 .iv-hint { color: var(--x-ink-3); font-size: 12.5px; margin: 0; }
 .iv-hint-inline { color: var(--x-ink-3); font-size: 12px; margin-left: auto; }

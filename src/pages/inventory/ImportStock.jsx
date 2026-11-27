@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FileSpreadsheet } from 'lucide-react'
 import { Modal } from '../../components/ui'
 import { toast } from '../../utils/toast'
-import { catOptions, categories, importStock, rm } from './invModel'
+import { catOptions, importStock, rm } from './invModel'
 import { FormFoot } from './Forms'
 import { parseStockcard } from './stockcard'
 
@@ -95,7 +95,8 @@ export default function ImportStock({ data, memberId, onClose, onSaved }) {
                         </td>
                         <td>
                           <select className="x-select iv-imp-sel" value={r.cat} disabled={dup} onChange={e => patch(i, { cat: e.target.value })}>
-                            {catOptions(r.cat).map(o => <option key={o.value} value={o.value}>{o.label}{categories().some(c => c.name === o.value) ? '' : ' (new)'}</option>)}
+                            <option value="">No category</option>
+                            {catOptions().map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                           </select>
                         </td>
                         <td className="x-num">{r.qty ?? '—'}{r.kind === 'stock' && r.reorder ? <span className="x-m">reorder ≤ {r.reorder}</span> : null}</td>

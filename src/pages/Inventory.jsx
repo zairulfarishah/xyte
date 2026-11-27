@@ -33,6 +33,17 @@ export default function Inventory() {
   const [data, setData] = useState(() => cachedPage('inventory') || null)
   const [loading, setLoading] = useState(() => !cachedPage('inventory'))
   const [error, setError] = useState(null)
+
+  // Height of the app top bar, so the locked page fills exactly the rest of the screen
+  useEffect(() => {
+    const measure = () => {
+      const main = document.querySelector('main.xt-main')
+      if (main) document.documentElement.style.setProperty('--iv-top', `${Math.max(0, main.getBoundingClientRect().top + window.scrollY)}px`)
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
   const [tab, setTab] = useTabParam(TAB_KEYS, 'board')
   const [params, setParams] = useSearchParams()
 
@@ -107,7 +118,7 @@ export default function Inventory() {
   const drawerItem = data && (drawerId ? data.items.find(i => i.id === drawerId) : wantTag ? data.items.find(i => i.tag === wantTag) : null)
 
   return (
-    <Page className="iv">
+    <Page className={data ? 'iv iv-lock' : 'iv'}>
       <PageHeader
         title="Inventory"
         subtitle={data ? <><b>{data.items.filter(i => i.status !== 'retired').length}</b> equipment · <b>{data.consumables.length}</b> consumables</> : 'Equipment, maintenance and consumables'}
@@ -156,6 +167,7 @@ export default function Inventory() {
               { key: 'stocktake', label: 'Stock take' },
               { key: 'reports', label: 'Reports' },
             ]} />
+            <div className="iv-body">
             {tab === 'board' && <Board data={data} ui={ui} />}
             {tab === 'equipment' && <Register data={data} ui={ui} />}
             {tab === 'consumables' && <Consumables data={data} ui={ui} />}
@@ -164,24 +176,25 @@ export default function Inventory() {
             {tab === 'log' && <MoveLog data={data} ui={ui} />}
             {tab === 'stocktake' && <StockTake data={data} memberId={memberId} onChanged={reload} />}
             {tab === 'reports' && <Reports data={data} />}
+            </div>
           </Card>
         </>
       )}
 
       {drawerItem && <ItemDrawer item={drawerItem} data={data} memberId={memberId} isAdmin={isZairul} ui={ui} onClose={closeDrawer} onChanged={reload} />}
       {move && data && <MoveModal data={data} memberId={memberId} initial={move} onClose={() => setMove(null)} onSaved={done} />}
-      {form && data && <FormSwitch form={form} data={data} memberId={memberId} onClose={() => setForm(null)} onSaved={done} />}
+      {form && data && <FormSwitch form={form} data={data} memberId={memberId} isAdmin={isZairul} onClose={() => setForm(null)} onSaved={done} />}
       {labels && <QrLabels items={labels} onClose={() => setLabels(null)} />}
       {scan && <QrScanner onResult={onScan} onClose={() => setScan(false)} />}
     </Page>
   )
 }
 
-function FormSwitch({ form, data, memberId, onClose, onSaved }) {
+function FormSwitch({ form, data, memberId, isAdmin, onClose, onSaved }) {
   const common = { data, memberId, onClose, onSaved }
   switch (form.type) {
     case 'item': return <ItemForm {...common} item={form.item} />
-    case 'consumable': return <ConsumableForm {...common} consumable={form.consumable} />
+    case 'consumable': return <ConsumableForm {...common} consumable={form.consumable} isAdmin={isAdmin} />
     case 'stock': return <StockForm {...common} consumable={form.consumable} mode={form.mode} />
     case 'plan': return <PlanForm {...common} item={form.item} plan={form.plan} />
     case 'service': return <ServiceForm {...common} item={form.item} plan={form.plan} />

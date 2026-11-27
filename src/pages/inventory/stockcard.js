@@ -30,14 +30,15 @@ const cellText = v => {
 }
 const numOr = (v, d = null) => { const n = Number(String(v).replace(/[^\d.-]/g, '')); return v === '' || Number.isNaN(n) ? d : n }
 
-// The category exactly as in the sheet (matched to the list ignoring case). A blank one is taken
-// from the Product ID code: X-CF-… → the category with code CF (Consumable).
+// One of your own categories that matches the row: by name (ignoring case), else by the Product ID
+// code you set on a category (X-CF-… → the category with code CF). No match → blank, pick before import.
 export function sheetCategory({ code, category }) {
   const list = categories()
-  const typed = category.trim()
-  if (typed) return list.find(c => c.name.toLowerCase() === typed.toLowerCase())?.name || typed
+  const typed = category.trim().toLowerCase()
+  const byName = typed && list.find(c => c.name.toLowerCase() === typed)
+  if (byName) return byName.name
   const seg = code.toUpperCase().split('-')[1]
-  return list.find(c => c.code && c.code === seg)?.name || 'Equipment'
+  return list.find(c => c.code && c.code === seg)?.name || ''
 }
 
 // Best guess of equipment (tracked one by one) vs stock (counted), from the code and the category
