@@ -306,3 +306,15 @@
   .iv-cat .acts { grid-column: 1 / -1; justify-content: flex-start; }
   .iv-cat.h > span:nth-child(5) { display: none; }
 }
+
+.iv-cond.bad { color: var(--x-danger, #c4261e); font-weight: 600; }
+
+/* ── Name suggestions while typing ── */
+.iv-suggest { position: relative; }
+.iv-suggest-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; margin: 0; padding: 4px; list-style: none;
+  background: #fff; border: 1px solid var(--x-line, #e2e8f0); border-radius: 12px; box-shadow: 0 12px 28px -8px rgba(19,33,61,.25); max-height: 280px; overflow: auto; }
+.iv-suggest-list li { padding: 7px 10px; border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.iv-suggest-list li.h { cursor: default; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--x-ink-3); padding: 4px 10px 2px; }
+.iv-suggest-list li.on { background: #eef3fa; }
+.iv-suggest-list li b { font-weight: 600; font-size: 13.5px; color: var(--x-ink); }
+.iv-suggest-list li small { font-size: 12px; color: var(--x-ink-3); }

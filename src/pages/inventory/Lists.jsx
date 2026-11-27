@@ -56,7 +56,7 @@ export function Register({ data, ui }) {
           <table className="x-dt iv-dt">
             <thead><tr>
               <th style={{ width: 34 }}><input type="checkbox" aria-label="Select all" checked={allSel} onChange={() => setSel(allSel ? new Set() : new Set(rows.map(r => r.id)))} /></th>
-              <th>Item</th><th>Status</th><th>Where</th><th className="iv-hide-sm">Next service / expiry</th><th className="iv-hide-sm">Category</th><th className="iv-hide-md x-num">Value</th>
+              <th>Item</th><th>Status</th><th>Where</th><th className="iv-hide-sm">Next service / expiry</th><th className="iv-hide-sm">Category</th><th className="iv-hide-md">Condition</th>
             </tr></thead>
             <tbody>
               {rows.slice(0, limit).map(i => {
@@ -70,7 +70,7 @@ export function Register({ data, ui }) {
                       {(i.status === 'site') && <span className="x-m">{member(i.holder_id)}{i.due_back ? ` · back ${fmtDate(i.due_back)}` : ''}</span>}</td>
                     <td className="iv-hide-sm">{nd ? <span className={`iv-due ${nd.st.state}`}>{nd.p.title} · {fmtDate(nd.p.next_due)}<small>{nd.st.text}</small></span> : <span className="iv-mut">—</span>}</td>
                     <td className="iv-hide-sm">{catLabel(i.category)}</td>
-                    <td className="iv-hide-md x-num">{i.purchase_price ? rm(i.purchase_price) : '—'}</td>
+                    <td className={`iv-hide-md iv-cond${i.condition === 'Needs repair' ? ' bad' : ''}`}>{i.condition || '—'}</td>
                   </tr>
                 )
               })}

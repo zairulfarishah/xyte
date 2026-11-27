@@ -82,6 +82,35 @@ export function ItemForm({ item, data, memberId, onClose, onSaved }) {
   const prefix = item ? '' : codePrefix(f.tag)
   const suggestion = prefix ? nextTag(usedCodes(data), prefix) : ''
 
+  // Names already used, each with its Product IDs, to pick from while typing
+  const nameOptions = useMemo(() => {
+    const by = new Map()
+    for (const i of data.items) {
+      if (i.id === item?.id || i.status === 'retired') continue
+      const o = by.get(i.name) || { name: i.name, category: catLabel(i.category), tags: [], latest: null }
+      o.tags.push(i.tag)
+      if (!o.latest || String(i.created_at) > String(o.latest.created_at)) o.latest = i
+      by.set(i.name, o)
+    }
+    return [...by.values()].map(o => ({ ...o, tags: o.tags.sort(), sub: `${o.tags.length} in Inventory · ${o.tags.sort().slice(0, 3).join(', ')}${o.tags.length > 3 ? ' …' : ''} · ${o.category}` }))
+  }, [data.items, item?.id])
+  const sameName = nameOptions.find(o => norm(o.name) === norm(f.name))
+  function pickName(o) {
+    setF(p => {
+      const next = { ...p, name: o.name }
+      if (!item) {
+        next.category = o.category
+        // Next number in the same series, e.g. X-EQ-GPR-004 → X-EQ-GPR-005
+        const series = o.tags[o.tags.length - 1]?.replace(/-[0-9]+(-[0-9]+)?$/, '')
+        if (series && (!p.tag || codePrefix(p.tag))) next.tag = nextTag(usedCodes(data), series)
+        // Same location and registered date as the last one added (only fills empty boxes)
+        if (!p.store_spot && o.latest?.store_spot) next.store_spot = o.latest.store_spot
+        if (!p.registered_on && o.latest?.registered_on) next.registered_on = o.latest.registered_on
+      }
+      return next
+    })
+  }
+
   function submit(e) {
     e.preventDefault()
     if (!f.tag.trim() || !f.name.trim()) return setError('Product ID and description are needed.')
@@ -104,12 +133,14 @@ export function ItemForm({ item, data, memberId, onClose, onSaved }) {
         <div className="iv-g2">
           <Text label="Product ID" value={f.tag} onChange={v => set('tag')(v.toUpperCase())} placeholder={`X-${catOf(f.category)?.code || 'EQ'}-GPR-012`} autoFocus={!item}
             hint={suggestion ? <>Next free: <button type="button" className="iv-link" onClick={() => set('tag')(suggestion)}>{suggestion}</button></> : 'Type the start, e.g. X-EQ-GPR, to get the next number. Printed on the QR label.'} />
-          <Text label="Description" value={f.name} onChange={set('name')} placeholder="GSSI SIR 4000" />
+          <NameSuggest label="Description" value={f.name} onChange={set('name')} onPick={pickName} options={nameOptions} placeholder="Start typing, e.g. GSSI"
+            hint={sameName ? `Same name as ${sameName.tags.join(', ')}. Fine if this is another unit.` : 'Pick from the list if it is already in Inventory'} />
           <CategoryPick value={f.category} onChange={set('category')} />
           <Text label="Serial no." value={f.serial_no} onChange={set('serial_no')} />
           <Pick label="Condition" value={f.condition} onChange={set('condition')}
             options={[{ value: '', label: 'Not checked' }, ...[...CONDITIONS, ...(f.condition && !CONDITIONS.includes(f.condition) ? [f.condition] : [])].map(c => ({ value: c, label: c }))]} />
-          <Text label="Location in store" value={f.store_spot} onChange={set('store_spot')} placeholder="A-R03-B01-L01" />
+          <NameSuggest label="Location in store" heading="Locations in use" value={f.store_spot} onChange={set('store_spot')} onPick={o => set('store_spot')(o.name)}
+            options={locationOptions(data)} placeholder="Start typing, e.g. A-R03" />
           <Text label="Registered to Xradar" type="date" value={f.registered_on} onChange={set('registered_on')} hint="Leave blank if not sure" />
           <Text label="Calibration due" type="date" value={f.cal_due} onChange={set('cal_due')} hint={f.cal_due ? 'You get a reminder 2 weeks before' : 'Leave blank if it has none'} />
           {f.cal_due && <Pick label="Calibrate" value={f.cal_every} onChange={set('cal_every')} options={CAL_EVERY} hint="After each one, log it in Maintenance and the next date moves on" />}
@@ -132,6 +163,9 @@ export function ConsumableForm({ consumable, data, onClose, onSaved }) {
   const { busy, error, setError, run } = useSave(onSaved)
   const prefix = consumable ? '' : codePrefix(f.code || '')
   const suggestion = prefix ? nextTag(usedCodes(data), prefix) : ''
+  const nameOptions = data.consumables.filter(c => c.id !== consumable?.id)
+    .map(c => ({ name: c.name, c, sub: [c.code, `${Number(c.qty)} ${c.unit} in stock`, catLabel(c.category)].filter(Boolean).join(' · ') }))
+  const same = !consumable && data.consumables.find(c => norm(c.name) === norm(f.name))
   function submit(e) {
     e.preventDefault()
     if (!f.name.trim()) return setError('Name is needed.')
@@ -146,14 +180,17 @@ export function ConsumableForm({ consumable, data, onClose, onSaved }) {
         <div className="iv-g2">
           <Text label="Product ID" value={f.code} onChange={v => set('code')(v.toUpperCase())} placeholder={`X-${catOf(f.category)?.code || 'CF'}-SPR-007`} autoFocus={!consumable}
             hint={suggestion ? <>Next free: <button type="button" className="iv-link" onClick={() => set('code')(suggestion)}>{suggestion}</button></> : 'Optional. Type the start, e.g. X-CF-SPR'} />
-          <Text label="Name" value={f.name} onChange={set('name')} placeholder="Spray paint (green)" />
+          <NameSuggest label="Name" value={f.name} onChange={set('name')} options={nameOptions} placeholder="Start typing, e.g. spray"
+            onPick={o => setF(p => ({ ...p, name: o.name, category: catLabel(o.c.category), unit: o.c.unit || p.unit, store_spot: p.store_spot || o.c.store_spot || '' }))}
+            hint={same ? `Already in stock (${Number(same.qty)} ${same.unit}). To add more, use Restock on it instead.` : 'Pick from the list if it is already in stock'} />
           <CategoryPick value={f.category} onChange={set('category')} />
           <Text label="Unit" value={f.unit} onChange={set('unit')} placeholder="pc / m / pair / litre" />
           {!consumable && <Text label="Quantity now" type="number" step="0.01" value={f.qty} onChange={set('qty')} />}
           <Text label="Reorder when at or below" type="number" step="0.01" value={f.reorder_level} onChange={set('reorder_level')} />
           <Text label="Cost per unit (RM)" type="number" step="0.01" value={f.unit_cost} onChange={set('unit_cost')} hint="Used for job cost per site" />
           <Text label="Supplier" value={f.supplier} onChange={set('supplier')} />
-          <Text label="Location in store" value={f.store_spot} onChange={set('store_spot')} placeholder="A-R07-B02-L02" />
+          <NameSuggest label="Location in store" heading="Locations in use" value={f.store_spot} onChange={set('store_spot')} onPick={o => set('store_spot')(o.name)}
+            options={locationOptions(data)} placeholder="Start typing, e.g. A-R07" />
         </div>
         {consumable && <p className="iv-hint">To change the quantity use Restock or Adjust, so the change is logged.</p>}
       </form>
@@ -502,5 +539,64 @@ export function CategoryManager({ data, onClose, onSaved }) {
       </div>
       <Button size="sm" icon={Plus} style={{ marginTop: 10 }} onClick={() => setRows(list => [...list, { name: '', code: '', meter: '', dirty: true }])}>Add category</Button>
     </Modal>
+  )
+}
+
+// ── Name with suggestions ───────────────────────────────────
+// Typing shows names already in Inventory (closest first), so the same thing isn't
+// added under a slightly different name. options: [{ name, sub }]; onPick(option).
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+// Store locations already used, with what is kept there
+function locationOptions(data) {
+  const by = new Map()
+  for (const r of [...data.items.filter(i => i.status !== 'retired'), ...data.consumables]) {
+    const spot = String(r.store_spot || '').trim()
+    if (!spot) continue
+    const list = by.get(spot) || []
+    list.push(r.name); by.set(spot, list)
+  }
+  return [...by].map(([name, list]) => ({ name, sub: `${list.length} here · ${[...new Set(list)].slice(0, 2).join(', ')}${new Set(list).size > 2 ? ' …' : ''}` }))
+}
+
+export function NameSuggest({ label, value, onChange, onPick, options, placeholder, hint, autoFocus, heading = 'Already in Inventory' }) {
+  const [open, setOpen] = useState(false)
+  const [hi, setHi] = useState(0)
+  const q = norm(value)
+  const matches = !q ? [] : options
+    .map(o => { const n = norm(o.name); const at = n.indexOf(q); const words = q.split(' ').every(w => n.includes(w)); return { o, rank: at === 0 ? 0 : at > 0 ? 1 : words ? 2 : 9 } })
+    .filter(m => m.rank < 9 && norm(m.o.name) !== q)
+    .sort((a, b) => a.rank - b.rank || a.o.name.localeCompare(b.o.name))
+    .slice(0, 8).map(m => m.o)
+  const show = open && matches.length > 0
+
+  function pick(o) { onPick(o); setOpen(false) }
+  function key(e) {
+    if (!show) return
+    if (e.key === 'ArrowDown') { e.preventDefault(); setHi(h => Math.min(matches.length - 1, h + 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(h => Math.max(0, h - 1)) }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(matches[Math.min(hi, matches.length - 1)]) }
+    else if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) }
+  }
+
+  return (
+    <Field label={label} hint={hint}>
+      <div className="iv-suggest">
+        <input className="x-control" value={value ?? ''} placeholder={placeholder} autoFocus={autoFocus} autoComplete="off"
+          role="combobox" aria-expanded={show} aria-autocomplete="list"
+          onChange={e => { onChange(e.target.value); setOpen(true); setHi(0) }}
+          onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={key} />
+        {show && (
+          <ul className="iv-suggest-list" role="listbox">
+            <li className="h">{heading}</li>
+            {matches.map((o, i) => (
+              <li key={o.name} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''}
+                onMouseDown={e => { e.preventDefault(); pick(o) }} onMouseEnter={() => setHi(i)}>
+                <b>{o.name}</b>{o.sub && <small>{o.sub}</small>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Field>
   )
 }
