@@ -144,8 +144,12 @@ export function ItemForm({ item, data, memberId, onClose, onSaved }) {
           <FileButton label={f.photo_url ? 'Change photo' : 'Add photo'} folder="items" onUploaded={url => set('photo_url')(url)} />
         </div>
         <div className="iv-g2">
-          <Text label="Product ID" value={f.tag} onChange={v => set('tag')(v.toUpperCase())} placeholder={`X-${catOf(f.category)?.code || 'EQ'}-GPR-012`} autoFocus={!item}
-            hint={suggestion ? <>Next free: <button type="button" className="iv-link" onClick={() => set('tag')(suggestion)}>{suggestion}</button></> : 'Type the start, e.g. X-EQ-GPR, to get the next number. Printed on the QR label.'} />
+          {item
+            ? <Text label="Product ID" value={f.tag} onChange={v => set('tag')(v.toUpperCase())} hint="Printed on the QR label." />
+            : <NameSuggest label="Product ID" heading="Product IDs in use" value={f.tag} onChange={v => set('tag')(v.toUpperCase())} options={seriesOptions(data)} showAll autoFocus
+                placeholder={`X-${catOf(f.category)?.code || 'EQ'}-GPR-012`}
+                onPick={o => setF(p => ({ ...p, tag: o.next, category: catLabel(data.items.find(i => i.tag.startsWith(`${o.name}-`))?.category) || p.category }))}
+                hint={suggestion ? <>Next free: <button type="button" className="iv-link" onClick={() => set('tag')(suggestion)}>{suggestion}</button></> : 'Pick a series to get its next number, or type a new one. Printed on the QR label.'} />}
           <NameSuggest label="Description" value={f.name} onChange={set('name')} onPick={pickName} options={nameOptions} placeholder="Start typing, e.g. GSSI"
             hint={sameName ? `Same name as ${sameName.tags.join(', ')}. Fine if this is another unit.` : 'Pick from the list if it is already in Inventory'} />
           <CategoryPick value={f.category} onChange={set('category')} />
@@ -156,12 +160,12 @@ export function ItemForm({ item, data, memberId, onClose, onSaved }) {
           <Pick label="Condition" value={f.condition} onChange={set('condition')}
             options={[{ value: '', label: 'Not checked' }, ...[...CONDITIONS, ...(f.condition && !CONDITIONS.includes(f.condition) ? [f.condition] : [])].map(c => ({ value: c, label: c }))]} />
           <NameSuggest label="Location in store" heading="Locations in use" value={f.store_spot} onChange={set('store_spot')} onPick={o => set('store_spot')(o.name)}
-            options={locationOptions(data)} placeholder="Start typing, e.g. A-R03" />
+            options={locationOptions(data)} placeholder="Start typing, e.g. A-R03" showAll />
           <Text label="Registered to Xradar" type="date" value={f.registered_on} onChange={set('registered_on')} hint="Leave blank if not sure" />
           <Text label="Calibration due" type="date" value={f.cal_due} onChange={set('cal_due')} hint={f.cal_due ? 'You get a reminder 2 weeks before' : 'Leave blank if it has none'} />
           {f.cal_due && <Pick label="Calibrate" value={f.cal_every} onChange={set('cal_every')} options={CAL_EVERY} hint="After each one, log it in Maintenance and the next date moves on" />}
           {hasMeter(f) && <Text label={`Meter now (${meterUnit(f)})`} type="number" step="0.1" value={f.meter} onChange={set('meter')} hint={meterUnit(f) === 'km' ? 'Odometer reading' : 'Hour meter reading'} />}
-          {isPpe(f) && <Text label="Size" value={f.size} onChange={set('size')} placeholder="L / 42" />}
+          {isPpe(f) && <NameSuggest label="Size" heading="Sizes in use" value={f.size} onChange={set('size')} options={usedValues(data.items.map(i => i.size))} showAll placeholder="L / 42" />}
         </div>
         <Field label="Remarks"><textarea className="x-control" rows={2} value={f.notes} placeholder="e.g. Main GPR unit" onChange={e => set('notes')(e.target.value)} /></Field>
         <div className="iv-g2">
@@ -204,19 +208,23 @@ export function ConsumableForm({ consumable, data, isAdmin, onClose, onSaved }) 
       footer={sure ? del : <>{del}<FormFoot error={error} busy={busy} onCancel={onClose} /></>}>
       <form id="iv-form" onSubmit={submit} className="iv-form">
         <div className="iv-g2">
-          <Text label="Product ID" value={f.code} onChange={v => set('code')(v.toUpperCase())} placeholder={`X-${catOf(f.category)?.code || 'CF'}-SPR-007`} autoFocus={!consumable}
-            hint={suggestion ? <>Next free: <button type="button" className="iv-link" onClick={() => set('code')(suggestion)}>{suggestion}</button></> : 'Optional. Type the start, e.g. X-CF-SPR'} />
+          {consumable
+            ? <Text label="Product ID" value={f.code} onChange={v => set('code')(v.toUpperCase())} />
+            : <NameSuggest label="Product ID" heading="Product IDs in use" value={f.code} onChange={v => set('code')(v.toUpperCase())} options={seriesOptions(data)} showAll autoFocus
+                placeholder={`X-${catOf(f.category)?.code || 'CF'}-SPR-007`}
+                onPick={o => setF(p => ({ ...p, code: o.next, category: catLabel(data.consumables.find(c => String(c.code || '').startsWith(`${o.name}-`))?.category) || p.category }))}
+                hint={suggestion ? <>Next free: <button type="button" className="iv-link" onClick={() => set('code')(suggestion)}>{suggestion}</button></> : 'Optional. Pick a series to get its next number, or type a new one'} />}
           <NameSuggest label="Name" value={f.name} onChange={set('name')} options={nameOptions} placeholder="Start typing, e.g. spray"
             onPick={o => setF(p => ({ ...p, name: o.name, category: catLabel(o.c.category), unit: o.c.unit || p.unit, store_spot: p.store_spot || o.c.store_spot || '' }))}
             hint={same ? `Already in stock (${Number(same.qty)} ${same.unit}). To add more, use Restock on it instead.` : 'Pick from the list if it is already in stock'} />
           <CategoryPick value={f.category} onChange={set('category')} />
-          <Text label="Unit" value={f.unit} onChange={set('unit')} placeholder="pc / m / pair / litre" />
+          <NameSuggest label="Unit" heading="Units in use" value={f.unit} onChange={set('unit')} options={usedValues(data.consumables.map(c => c.unit))} showAll placeholder="pc / m / pair / litre" />
           {!consumable && <Text label="Quantity now" type="number" step="0.01" value={f.qty} onChange={set('qty')} />}
           <Text label="Reorder when at or below" type="number" step="0.01" value={f.reorder_level} onChange={set('reorder_level')} />
           <Text label="Cost per unit (RM)" type="number" step="0.01" value={f.unit_cost} onChange={set('unit_cost')} hint="Used for job cost per site" />
-          <Text label="Supplier" value={f.supplier} onChange={set('supplier')} />
+          <NameSuggest label="Supplier" heading="Suppliers used" value={f.supplier} onChange={set('supplier')} options={usedValues(data.consumables.map(c => c.supplier))} showAll />
           <NameSuggest label="Location in store" heading="Locations in use" value={f.store_spot} onChange={set('store_spot')} onPick={o => set('store_spot')(o.name)}
-            options={locationOptions(data)} placeholder="Start typing, e.g. A-R07" />
+            options={locationOptions(data)} placeholder="Start typing, e.g. A-R07" showAll />
         </div>
         {consumable && <p className="iv-hint">To change the quantity use Restock or Adjust, so the change is logged.</p>}
       </form>
@@ -252,7 +260,7 @@ export function StockForm({ consumable, mode, data, memberId, onClose, onSaved }
 }
 
 // ── Plan (maintenance / certificate) ────────────────────────
-export function PlanForm({ plan, item, onClose, onSaved }) {
+export function PlanForm({ plan, item, data, onClose, onSaved }) {
   const [f, setF] = useState(() => ({ item_id: item.id, title: '', kind: 'service', every_days: '', every_meter: '', last_done: '', last_meter: '', next_due: '', doc_url: '', ...(plan || {}) }))
   const set = k => v => setF(p => ({ ...p, [k]: v }))
   const { busy, error, setError, run } = useSave(onSaved)
@@ -268,7 +276,7 @@ export function PlanForm({ plan, item, onClose, onSaved }) {
       <form id="iv-form" onSubmit={submit} className="iv-form">
         <div className="iv-g2">
           <Pick label="Type" value={f.kind} onChange={v => setF(p => ({ ...p, kind: v, title: p.title || PLAN_KINDS.find(k => k.key === v)?.label }))} options={PLAN_KINDS.map(k => ({ value: k.key, label: k.label }))} />
-          <Text label="Name" value={f.title} onChange={set('title')} placeholder={cert ? 'Annual calibration' : 'Oil & filter change'} autoFocus />
+          <NameSuggest label="Name" heading="Plans in use" value={f.title} onChange={set('title')} options={usedValues(data.plans.map(p => p.title))} showAll placeholder={cert ? 'Annual calibration' : 'Oil & filter change'} autoFocus />
           <Text label="Repeat every (days)" type="number" value={f.every_days} onChange={set('every_days')} hint="90 = 3 months, 365 = yearly" />
           {hasMeter(item) && !cert && <Text label={`or every (${meterUnit(item)})`} type="number" value={f.every_meter} onChange={set('every_meter')} hint={`Meter now: ${item.meter ?? '—'} ${meterUnit(item)}`} />}
           <Text label="Last done" type="date" value={f.last_done} onChange={v => setF(p => ({ ...p, last_done: v, next_due: p.every_days && v ? addDays(v, Number(p.every_days)) : p.next_due }))} />
@@ -285,7 +293,7 @@ export function PlanForm({ plan, item, onClose, onSaved }) {
 }
 
 // ── Service record (completes a plan when given one) ────────
-export function ServiceForm({ item, plan, memberId, onClose, onSaved }) {
+export function ServiceForm({ item, plan, data, memberId, onClose, onSaved }) {
   const cert = plan && isCertKind(plan.kind)
   const [f, setF] = useState({ title: plan?.title || '', kind: cert ? 'calibration' : 'service', done_on: todayIso(), cost: '', vendor: '', meter_at: item.meter ?? '', note: '', doc_url: '', next_due: '' })
   const set = k => v => setF(p => ({ ...p, [k]: v }))
@@ -300,10 +308,10 @@ export function ServiceForm({ item, plan, memberId, onClose, onSaved }) {
     <Modal title={`${cert ? 'Renew' : 'Log service'} · ${item.tag}`} onClose={onClose} footer={<FormFoot error={error} busy={busy} onCancel={onClose} label={cert ? 'Save renewal' : 'Save'} />}>
       <form id="iv-form" onSubmit={submit} className="iv-form">
         <div className="iv-g2">
-          <Text label="What was done" value={f.title} onChange={set('title')} autoFocus={!plan} />
+          <NameSuggest label="What was done" heading="Done before" value={f.title} onChange={set('title')} options={usedValues(data.logs.filter(l => !['fault', 'repair'].includes(l.kind)).map(l => l.title))} showAll autoFocus={!plan} />
           <Text label="Date" type="date" value={f.done_on} onChange={set('done_on')} />
           <Text label="Cost (RM)" type="number" step="0.01" value={f.cost} onChange={set('cost')} />
-          <Text label="Done by / vendor" value={f.vendor} onChange={set('vendor')} />
+          <NameSuggest label="Done by / vendor" heading="Vendors used" value={f.vendor} onChange={set('vendor')} options={usedValues(data.logs.map(l => l.vendor))} showAll />
           {hasMeter(item) && <Text label={`Meter reading (${meterUnit(item)})`} type="number" step="0.1" value={f.meter_at} onChange={set('meter_at')} />}
           {plan && <Text label={cert ? 'New expiry date' : 'Next due'} type="date" value={f.next_due || autoNext} onChange={set('next_due')} hint={autoNext ? `Worked out from "every ${plan.every_days} days"` : ''} />}
         </div>
@@ -318,7 +326,7 @@ export function ServiceForm({ item, plan, memberId, onClose, onSaved }) {
 }
 
 // ── Fault / send to repair ──────────────────────────────────
-export function FaultForm({ item, memberId, toRepair: initialRepair = false, onClose, onSaved }) {
+export function FaultForm({ item, data, memberId, toRepair: initialRepair = false, onClose, onSaved }) {
   const [title, setTitle] = useState('')
   const [note, setNote] = useState('')
   const [vendor, setVendor] = useState('')
@@ -333,10 +341,10 @@ export function FaultForm({ item, memberId, toRepair: initialRepair = false, onC
   return (
     <Modal title={`${toRepair ? 'Send to repair' : 'Report fault'} · ${item.tag}`} onClose={onClose} footer={<FormFoot error={error} busy={busy} onCancel={onClose} label={toRepair ? 'Send to repair' : 'Report'} />}>
       <form id="iv-form" onSubmit={submit} className="iv-form">
-        <Text label="What is wrong" value={title} onChange={setTitle} placeholder="Motor sparking, no power" autoFocus />
+        <NameSuggest label="What is wrong" heading="Reported before" value={title} onChange={setTitle} options={usedValues(data.logs.filter(l => ['fault', 'repair'].includes(l.kind)).map(l => l.title))} placeholder="Motor sparking, no power" autoFocus />
         <Field label="Details"><textarea className="x-control" rows={2} value={note} onChange={e => setNote(e.target.value)} /></Field>
         <label className="iv-check"><input type="checkbox" checked={toRepair} onChange={e => setToRepair(e.target.checked)} /> Take it out of use and send to repair</label>
-        {toRepair && <Text label="Repair vendor" value={vendor} onChange={setVendor} placeholder="Workshop name" />}
+        {toRepair && <NameSuggest label="Repair vendor" heading="Vendors used" value={vendor} onChange={setVendor} options={usedValues(data.logs.map(l => l.vendor))} showAll placeholder="Workshop name" />}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <FileButton label={photo ? 'Change photo' : 'Add photo'} folder="faults" onUploaded={setPhoto} />
           {photo && <img src={photo} alt="" className="iv-thumb" />}
@@ -346,7 +354,7 @@ export function FaultForm({ item, memberId, toRepair: initialRepair = false, onC
   )
 }
 
-export function CloseRepairForm({ log, item, memberId, onClose, onSaved }) {
+export function CloseRepairForm({ log, item, data, memberId, onClose, onSaved }) {
   const [cost, setCost] = useState('')
   const [vendor, setVendor] = useState(log.vendor || '')
   const [note, setNote] = useState('')
@@ -356,7 +364,7 @@ export function CloseRepairForm({ log, item, memberId, onClose, onSaved }) {
       <form id="iv-form" className="iv-form" onSubmit={e => { e.preventDefault(); run(() => closeRepair(log, { cost, vendor, note, byId: memberId, item }), 'Repair closed') }}>
         <p className="iv-hint">{log.title}</p>
         <Text label="Repair cost (RM)" type="number" step="0.01" value={cost} onChange={setCost} autoFocus />
-        <Text label="Vendor" value={vendor} onChange={setVendor} />
+        <NameSuggest label="Vendor" heading="Vendors used" value={vendor} onChange={setVendor} options={usedValues(data.logs.map(l => l.vendor))} showAll />
         <Text label="What was fixed" value={note} onChange={setNote} />
       </form>
     </Modal>
@@ -549,18 +557,41 @@ function locationOptions(data) {
   return [...by].map(([name, list]) => ({ name, sub: `${list.length} here · ${[...new Set(list)].slice(0, 2).join(', ')}${new Set(list).size > 2 ? ' …' : ''}` }))
 }
 
-export function NameSuggest({ label, value, onChange, onPick, options, placeholder, hint, autoFocus, heading = 'Already in Inventory' }) {
+// Distinct values already typed somewhere, most used first: [{ name, sub }]
+function usedValues(values, what = 'Used') {
+  const count = new Map()
+  for (const v of values) { const s = String(v || '').trim(); if (s) count.set(s, (count.get(s) || 0) + 1) }
+  return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, n]) => ({ name, sub: `${what} ${n}×` }))
+}
+
+// Product ID series in use (X-EQ-BAT-003 → X-EQ-BAT), each with its next free number
+function seriesOptions(data) {
+  const used = usedCodes(data)
+  const by = new Map()
+  for (const c of used) {
+    const s = String(c || '').toUpperCase().replace(/-[0-9]+$/, '')
+    if (s && s !== String(c).toUpperCase()) by.set(s, (by.get(s) || 0) + 1)
+  }
+  return [...by].map(([name, n]) => ({ name, next: nextTag(used, name), sub: `${n} in use · next free ${nextTag(used, name)}` }))
+}
+
+// Text box that suggests from options. onPick defaults to filling the box with the picked name.
+// showAll: also list options when the box is empty (for short lists like units or vendors).
+export function NameSuggest({ label, value, onChange, onPick, options, placeholder, hint, autoFocus, heading = 'Already in Inventory', showAll, disabled }) {
   const [open, setOpen] = useState(false)
   const [hi, setHi] = useState(0)
   const q = norm(value)
-  const matches = !q ? [] : options
+  const choose = onPick || (o => onChange(o.name))
+  // With showAll, an empty box or one that already holds a listed value shows the whole list
+  const listAll = showAll && (!q || options.some(o => norm(o.name) === q))
+  const matches = listAll ? options.filter(o => norm(o.name) !== q).slice(0, 8) : !q ? [] : options
     .map(o => { const n = norm(o.name); const at = n.indexOf(q); const words = q.split(' ').every(w => n.includes(w)); return { o, rank: at === 0 ? 0 : at > 0 ? 1 : words ? 2 : 9 } })
     .filter(m => m.rank < 9 && norm(m.o.name) !== q)
     .sort((a, b) => a.rank - b.rank || a.o.name.localeCompare(b.o.name))
     .slice(0, 8).map(m => m.o)
   const show = open && matches.length > 0
 
-  function pick(o) { onPick(o); setOpen(false) }
+  function pick(o) { choose(o); setOpen(false) }
   function key(e) {
     if (!show) return
     if (e.key === 'ArrowDown') { e.preventDefault(); setHi(h => Math.min(matches.length - 1, h + 1)) }
@@ -572,7 +603,7 @@ export function NameSuggest({ label, value, onChange, onPick, options, placehold
   return (
     <Field label={label} hint={hint}>
       <div className="iv-suggest">
-        <input className="x-control" value={value ?? ''} placeholder={placeholder} autoFocus={autoFocus} autoComplete="off"
+        <input className="x-control" value={value ?? ''} placeholder={placeholder} autoFocus={autoFocus} autoComplete="off" disabled={disabled}
           role="combobox" aria-expanded={show} aria-autocomplete="list"
           onChange={e => { onChange(e.target.value); setOpen(true); setHi(0) }}
           onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={key} />
