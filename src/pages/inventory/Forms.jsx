@@ -5,7 +5,7 @@ import { Button, Field, Modal } from '../../components/ui'
 import { toast } from '../../utils/toast'
 import {
   PLAN_KINDS, addDays, bookingClashes, catLabel, catOf, catOptions, categories, changeStock, closeRepair, deleteCategory, fmtDate,
-  calibrationPlan, codePrefix, hasMeter, isPpe, saveCalibration, saveCategory, isCertKind, logService, meterUnit, nextTag, usedCodes, reportFault, saveBookings, saveConsumable, saveItem, saveKit,
+  calibrationPlan, codePrefix, hasMeter, isPpe, saveCalibration, saveCategory, isCertKind, logService, meterUnit, nextTag, usedCodes, reportFault, saveBookings, saveConsumable, saveItem,
   savePlan, siteLabel, todayIso, uploadFile,
 } from './invModel'
 
@@ -332,41 +332,6 @@ export function CloseRepairForm({ log, item, memberId, onClose, onSaved }) {
         <Text label="Repair cost (RM)" type="number" step="0.01" value={cost} onChange={setCost} autoFocus />
         <Text label="Vendor" value={vendor} onChange={setVendor} />
         <Text label="What was fixed" value={note} onChange={setNote} />
-      </form>
-    </Modal>
-  )
-}
-
-// ── Kit ─────────────────────────────────────────────────────
-export function KitForm({ kit, data, onClose, onSaved }) {
-  const [name, setName] = useState(kit?.name || '')
-  const [notes, setNotes] = useState(kit?.notes || '')
-  const [ids, setIds] = useState(() => new Set(data.items.filter(i => kit && i.kit_id === kit.id).map(i => i.id)))
-  const [q, setQ] = useState('')
-  const { busy, error, setError, run } = useSave(onSaved)
-  const list = data.items.filter(i => i.status !== 'retired' && (!q || `${i.tag} ${i.name}`.toLowerCase().includes(q.toLowerCase())))
-  function toggle(id) { setIds(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n }) }
-  function submit(e) {
-    e.preventDefault()
-    if (!name.trim()) return setError('Name the kit.')
-    if (!ids.size) return setError('Pick at least one item.')
-    run(() => saveKit({ name: name.trim(), notes, itemIds: [...ids] }, kit?.id), 'Kit saved')
-  }
-  return (
-    <Modal title={kit ? `Edit kit · ${kit.name}` : 'New kit'} onClose={onClose} footer={<FormFoot error={error} busy={busy} onCancel={onClose} label={`Save kit (${ids.size})`} />}>
-      <form id="iv-form" onSubmit={submit} className="iv-form">
-        <Text label="Kit name" value={name} onChange={setName} placeholder="Coring kit A" autoFocus />
-        <Text label="Notes" value={notes} onChange={setNotes} />
-        <input className="x-control" placeholder="Search items…" value={q} onChange={e => setQ(e.target.value)} />
-        <div className="iv-picklist">
-          {list.map(i => (
-            <label key={i.id} className="iv-check">
-              <input type="checkbox" checked={ids.has(i.id)} onChange={() => toggle(i.id)} />
-              <b>{i.tag}</b> {i.name}
-              {i.kit_id && i.kit_id !== kit?.id && <small>in {data.kits.find(k => k.id === i.kit_id)?.name}</small>}
-            </label>
-          ))}
-        </div>
       </form>
     </Modal>
   )

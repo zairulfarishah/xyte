@@ -33,14 +33,13 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
   const canPick = i => (mode === 'out' ? ['store', 'site', 'issued'].includes(i.status) : isOut(i))
   const wrongState = picked.filter(i => !canPick(i))
 
-  // Search results: items, and kits (adds every item of the kit that can move)
+  // Search results: items, and consumables used at the site
   const results = useMemo(() => {
     const s = q.trim().toLowerCase()
     if (!s) return []
     const items = data.items.filter(i => canPick(i) && !ids.has(i.id) && `${i.tag} ${i.name} ${i.serial_no || ''}`.toLowerCase().includes(s)).slice(0, 8)
-    const kits = mode === 'out' ? data.kits.filter(k => k.name.toLowerCase().includes(s)).slice(0, 3) : []
     const cons = mode === 'out' && target === 'site' ? data.consumables.filter(c => c.name.toLowerCase().includes(s) && !lines.some(l => l.id === c.id)).slice(0, 5) : []
-    return [...kits.map(k => ({ type: 'kit', k })), ...items.map(i => ({ type: 'item', i })), ...cons.map(c => ({ type: 'cons', c }))]
+    return [...items.map(i => ({ type: 'item', i })), ...cons.map(c => ({ type: 'cons', c }))]
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, data, ids, mode, target, lines])
 
@@ -56,13 +55,6 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
   }, [data])
 
   function add(id) { setIds(p => new Set(p).add(id)); setQ('') }
-  function addKit(kit) {
-    const kitItems = data.items.filter(i => i.kit_id === kit.id)
-    const ok = kitItems.filter(canPick)
-    setIds(p => { const n = new Set(p); ok.forEach(i => n.add(i.id)); return n })
-    if (ok.length < kitItems.length) toast(`${kitItems.length - ok.length} item(s) of ${kit.name} are not in store`, { tone: 'warn' })
-    setQ('')
-  }
   function remove(id) { setIds(p => { const n = new Set(p); n.delete(id); return n }) }
   function onScan(tag) {
     const item = data.items.find(i => i.tag === tag)
@@ -156,14 +148,12 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
 
           <div className="iv-add">
             <div className="iv-add-in">
-              <input className="x-control" placeholder={mode === 'out' ? 'Search item, kit or consumable…' : 'Search items that are out…'} value={q} onChange={e => setQ(e.target.value)} />
+              <input className="x-control" placeholder={mode === 'out' ? 'Search item or consumable…' : 'Search items that are out…'} value={q} onChange={e => setQ(e.target.value)} />
               <button type="button" className="x-btn x-btn-secondary" onClick={() => setScan(true)}><QrCode />Scan</button>
             </div>
             {results.length > 0 && (
               <div className="iv-results">
-                {results.map(r => r.type === 'kit'
-                  ? <button key={`k${r.k.id}`} type="button" onClick={() => addKit(r.k)}><span className="iv-kit">KIT</span>{r.k.name}<small>{data.items.filter(i => i.kit_id === r.k.id).length} items</small></button>
-                  : r.type === 'item'
+                {results.map(r => r.type === 'item'
                     ? <button key={r.i.id} type="button" onClick={() => add(r.i.id)}><b>{r.i.tag}</b>{r.i.name}<small>{isOut(r.i) ? `at ${data.siteMap.get(r.i.site_id)?.site_name || 'person'}` : r.i.store_spot || ''}</small></button>
                     : <button key={`c${r.c.id}`} type="button" onClick={() => { setLines(p => [...p, { id: r.c.id, qty: 1 }]); setQ('') }}><Package size={14} />{r.c.name}<small>{r.c.qty} {r.c.unit} left</small></button>)}
               </div>

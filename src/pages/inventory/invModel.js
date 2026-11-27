@@ -156,9 +156,8 @@ const SITE_COLS = 'id, site_name, location, scheduled_date, end_date, site_statu
 
 export async function loadInventory() {
   const today = todayIso()
-  const [items, kits, cons, plans, logs, bookings, moves, sites, members, cats] = await Promise.all([
+  const [items, cons, plans, logs, bookings, moves, sites, members, cats] = await Promise.all([
     supabase.from('inv_items').select('*').order('tag'),
-    supabase.from('inv_kits').select('*').order('name'),
     supabase.from('inv_consumables').select('*').order('name'),
     supabase.from('inv_plans').select('*').eq('active', true),
     supabase.from('inv_service_logs').select('*').order('done_on', { ascending: false }).limit(400),
@@ -168,7 +167,7 @@ export async function loadInventory() {
     supabase.from('team_members').select('id, full_name, short_name, avatar_url, email, is_hidden').order('full_name'),
     supabase.from('inv_categories').select('*').order('sort').order('name'),
   ])
-  const firstError = [items, kits, cons, plans, logs, bookings, moves, sites, members].find(r => r.error)?.error
+  const firstError = [items, cons, plans, logs, bookings, moves, sites, members].find(r => r.error)?.error
   if (firstError) throw firstError
   // Before sql/migrate-inventory-categories.sql is run the list falls back to the Excel defaults
   setCategories(cats.error ? null : cats.data)
@@ -181,7 +180,7 @@ export async function loadInventory() {
     ;(data || []).forEach(s => siteMap.set(s.id, s))
   }
   return {
-    items: items.data || [], kits: kits.data || [], consumables: cons.data || [], plans: plans.data || [],
+    items: items.data || [], consumables: cons.data || [], plans: plans.data || [],
     logs: logs.data || [], bookings: bookings.data || [], moves: moves.data || [],
     activeSites: sites.data || [], siteMap, members: members.data || [],
     categories: categories(), categoriesReady: !cats.error,
@@ -430,19 +429,6 @@ export async function saveBookings({ itemIds, siteId, start, end, note, byId }) 
 }
 export async function deleteBooking(id) {
   must(await supabase.from('inv_bookings').delete().eq('id', id))
-}
-
-// ── kits ────────────────────────────────────────────────────
-export async function saveKit({ name, notes, itemIds }, id) {
-  const kit = id
-    ? must(await supabase.from('inv_kits').update({ name, notes: notes || null }).eq('id', id).select().single())
-    : must(await supabase.from('inv_kits').insert({ name, notes: notes || null }).select().single())
-  must(await supabase.from('inv_items').update({ kit_id: null }).eq('kit_id', kit.id))
-  if (itemIds.length) must(await supabase.from('inv_items').update({ kit_id: kit.id }).in('id', itemIds))
-  return kit
-}
-export async function deleteKit(id) {
-  must(await supabase.from('inv_kits').delete().eq('id', id))
 }
 
 // ── stock take ──────────────────────────────────────────────

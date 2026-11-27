@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeftRight, Boxes, ChevronDown, FileSpreadsheet, Tags, MapPin, Package, Plus, QrCode, Wrench, Layers,
+  AlertTriangle, ArrowLeftRight, Boxes, ChevronDown, FileSpreadsheet, Tags, MapPin, Package, Plus, QrCode, Wrench,
 } from 'lucide-react'
 import { Button, Card, ErrorState, LoadingState, Page, PageHeader, StatCard, Tabs } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -11,7 +11,7 @@ import { useTabParam } from '../utils/useTabParam'
 import Board from './inventory/Board'
 import { Bookings, Maintenance } from './inventory/Care'
 import {
-  BookingForm, CategoryManager, CloseRepairForm, ConsumableForm, FaultForm, ItemForm, KitForm, PlanForm, ServiceForm, StockForm,
+  BookingForm, CategoryManager, CloseRepairForm, ConsumableForm, FaultForm, ItemForm, PlanForm, ServiceForm, StockForm,
 } from './inventory/Forms'
 import ImportStock from './inventory/ImportStock'
 import ItemDrawer from './inventory/ItemDrawer'
@@ -110,7 +110,7 @@ export default function Inventory() {
     <Page className="iv">
       <PageHeader
         title="Inventory"
-        subtitle={data ? <><b>{data.items.filter(i => i.status !== 'retired').length}</b> equipment · <b>{data.consumables.length}</b> consumables · <b>{data.kits.length}</b> kits</> : 'Equipment, maintenance and consumables'}
+        subtitle={data ? <><b>{data.items.filter(i => i.status !== 'retired').length}</b> equipment · <b>{data.consumables.length}</b> consumables</> : 'Equipment, maintenance and consumables'}
         actions={data && (
           <>
             <Button icon={QrCode} onClick={() => setScan(true)}>Scan</Button>
@@ -120,7 +120,6 @@ export default function Inventory() {
                 <div className="iv-menu" role="menu">
                   <button role="menuitem" onClick={() => { setAddOpen(false); setForm({ type: 'item' }) }}><Package size={15} />Equipment, vehicle or PPE</button>
                   <button role="menuitem" onClick={() => { setAddOpen(false); setForm({ type: 'consumable' }) }}><Boxes size={15} />Consumable</button>
-                  <button role="menuitem" onClick={() => { setAddOpen(false); setForm({ type: 'kit' }) }}><Layers size={15} />Kit (set of items)</button>
                   <button role="menuitem" onClick={() => { setAddOpen(false); setForm({ type: 'import' }) }}><FileSpreadsheet size={15} />Import from Excel</button>
                   <button role="menuitem" onClick={() => { setAddOpen(false); setForm({ type: 'categories' }) }}><Tags size={15} />Categories</button>
                 </div>
@@ -188,7 +187,6 @@ function FormSwitch({ form, data, memberId, onClose, onSaved }) {
     case 'service': return <ServiceForm {...common} item={form.item} plan={form.plan} />
     case 'fault': return <FaultForm {...common} item={form.item} toRepair={form.toRepair} />
     case 'closeRepair': return <CloseRepairForm {...common} log={form.log} item={form.item} />
-    case 'kit': return <KitForm {...common} kit={form.kit} />
     case 'booking': return <BookingForm {...common} itemIds={form.itemIds} />
     case 'import': return <ImportStock {...common} />
     case 'categories': return <CategoryManager {...common} />

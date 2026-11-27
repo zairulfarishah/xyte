@@ -24,7 +24,6 @@ export default function ItemDrawer({ item, data, memberId, isAdmin, ui, onClose,
   const plans = data.plans.filter(p => p.item_id === item.id)
   const openLogs = data.logs.filter(l => l.item_id === item.id && l.status === 'open')
   const bookings = data.bookings.filter(b => b.item_id === item.id)
-  const kit = data.kits.find(k => k.id === item.kit_id)
   const memberName = id => data.members.find(m => m.id === id)?.full_name || '—'
   const siteName = id => data.siteMap.get(id)?.site_name
 
@@ -55,7 +54,7 @@ export default function ItemDrawer({ item, data, memberId, isAdmin, ui, onClose,
               <button className="iv-dr-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
             </div>
             <h2>{item.name}</h2>
-            <p>{[item.brand, item.model].filter(Boolean).join(' ') || item.notes || ''}{kit ? ` · in ${kit.name}` : ''}</p>
+            <p>{[item.brand, item.model].filter(Boolean).join(' ') || item.notes || ''}</p>
           </div>
 
           <div className="iv-dr-where">

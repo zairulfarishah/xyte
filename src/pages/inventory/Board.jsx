@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDownLeft, ChevronDown, ChevronRight, Plus, User, Warehouse, Wrench, AlertOctagon, Building2 } from 'lucide-react'
+import { ArrowDownLeft, Plus, User, Warehouse, Wrench, AlertOctagon, Building2 } from 'lucide-react'
 import { FilterBar, SearchInput, Select } from '../../components/ui'
 import { addDays, catLabel, catOptions, fmtDate, isOut, isOverdue, planState, todayIso } from './invModel'
 
@@ -10,7 +10,6 @@ export default function Board({ data, ui }) {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')
   const [problems, setProblems] = useState(false)
-  const [openKits, setOpenKits] = useState({})
   const [dragId, setDragId] = useState(null)
   const [over, setOver] = useState(null)
   const today = todayIso()
@@ -102,10 +101,6 @@ export default function Board({ data, ui }) {
     )
   }
 
-  // Store: kits first (collapsed), then loose items
-  const storeKits = data.kits.map(k => ({ k, items: store.filter(i => i.kit_id === k.id) })).filter(g => g.items.length)
-  const loose = store.filter(i => !i.kit_id || !storeKits.some(g => g.k.id === i.kit_id))
-
   const people = groupBy(issued, i => i.holder_id)
 
   return (
@@ -120,20 +115,7 @@ export default function Board({ data, ui }) {
       <div className="iv-board">
         <section {...laneProps({ id: 'store', type: 'store' })} className={`iv-lane store ${over === 'store' ? 'over' : ''}`}>
           <header><Warehouse size={16} /><b>Store</b><i>{store.length}</i></header>
-          {storeKits.map(({ k, items }) => (
-            <div key={k.id} className="iv-kitcard">
-              <button type="button" className="iv-kit-h" onClick={() => setOpenKits(p => ({ ...p, [k.id]: !p[k.id] }))}>
-                {openKits[k.id] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                <span className="iv-kit">KIT</span><b>{k.name}</b><small>{items.length}/{data.items.filter(i => i.kit_id === k.id).length} in store</small>
-              </button>
-              {openKits[k.id] && <div className="iv-kit-b">{items.map(card)}</div>}
-              <div className="iv-kit-f">
-                <button type="button" onClick={() => ui.move({ mode: 'out', itemIds: items.map(i => i.id) })}>Check out whole kit</button>
-                <button type="button" onClick={() => ui.form({ type: 'kit', kit: k })}>Edit kit</button>
-              </div>
-            </div>
-          ))}
-          {loose.map(card)}
+          {store.map(card)}
           {store.length === 0 && <p className="iv-empty">Nothing in store{q || cat || problems ? ' matches' : ''}.</p>}
         </section>
 
