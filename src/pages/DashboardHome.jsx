@@ -12,6 +12,7 @@ import { assignmentMemberId, assignmentsForDate, getSiteDates, isPic } from '../
 import { buildJobIndex, isActiveSite, memberDayStatus } from '../utils/memberDay'
 import { buildActions } from '../utils/dashboardActions'
 import { buildMyTodos, loadTicks, saveTicks, TIMECARD_LOOKBACK } from '../utils/myTodos'
+import { timecardGap } from '../utils/timecard'
 import { PinnedFeedCard } from '../components/FeedWidgets'
 import { Skyline } from '../components/SceneArt'
 import TasksStrip from '../components/TasksStrip'
@@ -132,12 +133,16 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
   const showTip = (e, body) => setTip({ x: e.clientX, y: e.clientY, body })
   const hideTip = () => setTip(null)
 
-  // My timecards for the last week, to spot days not keyed in. Refreshes when the window gets focus back.
+  // My timecards for the last week, to spot days not keyed in or with a time in / out still empty.
+  // Map work_date -> '' (done) | 'half' | 'none'. Refreshes when the window gets focus back.
   useEffect(() => {
     if (!memberId) return undefined
     let cancelled = false
-    const load = () => supabase.from('timecards').select('work_date').eq('member_id', memberId).gte('work_date', addDays(today, -TIMECARD_LOOKBACK))
-      .then(({ data, error }) => { if (!cancelled) setTimecardDates(error ? null : new Set((data || []).map(r => String(r.work_date).slice(0, 10)))) })
+    const load = () => supabase.from('timecards').select('work_date, time_in, time_out, segments, remarks').eq('member_id', memberId).gte('work_date', addDays(today, -TIMECARD_LOOKBACK))
+      .then(({ data, error }) => { if (!cancelled) setTimecardDates(error ? null : new Map((data || []).map(r => {
+        const gap = timecardGap(r)
+        return [String(r.work_date).slice(0, 10), gap === 'none' && r.remarks ? '' : gap]
+      }))) })
     load()
     window.addEventListener('focus', load)
     return () => { cancelled = true; window.removeEventListener('focus', load) }

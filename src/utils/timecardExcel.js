@@ -1,4 +1,4 @@
-import { dayHighlightHex, dayInfo, formatTime12, isMissingDay, LEAVE_HIGHLIGHTS } from './timecard'
+import { dayHighlightHex, dayInfo, formatTime12, missingKind, LEAVE_HIGHLIGHTS } from './timecard'
 import { OUTSTATION_HIGHLIGHT } from './outstation'
 import { leaveAbbr, getLeaveSessionLabel } from './teamLeaves'
 
@@ -123,7 +123,8 @@ function addMemberSheet(wb, { member, cardsByDate, leaveOn, summary }, { dates, 
     if (info.kind === 'holiday') notes.push(info.label)
     else if (info.kind === 'off' && !card) notes.push('Off day')
     if (leave) notes.push(`${leaveAbbr(leave.leave_type)} (${getLeaveSessionLabel(leave.leave_session)})`)
-    if (isMissingDay(date, today, card, leave)) notes.push('No time keyed in')
+    const gap = missingKind(date, today, card, leave)
+    if (gap) notes.push(gap === 'half' ? 'Time in or out not keyed in' : 'No time keyed in')
     if (card?.remarks) notes.push(card.remarks)
 
     // Job 1 goes in the first in/out pair, job 2 in the second; a 3rd+ job stacks on the next line.

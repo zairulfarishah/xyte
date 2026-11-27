@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import { sanitize, wrap, drawCell, drawText, embedLogo, drawCompanyHeader, drawFooters } from './mileagePdf'
-import { dayHighlightHex, dayInfo, formatMinutes, formatTime12, isMissingDay } from './timecard'
+import { dayHighlightHex, dayInfo, formatMinutes, formatTime12, missingKind } from './timecard'
 import { leaveAbbr, getLeaveSessionLabel } from './teamLeaves'
 
 const A4W = 595, A4H = 842
@@ -140,7 +140,8 @@ function drawMemberTimecard({ pdf, font, bold, logoImg, entry, dates, from, to, 
     if (info.kind === 'holiday') notes.push(info.label)
     else if (info.kind === 'off' && !card) notes.push('Off day')
     if (leave) notes.push(`${leaveAbbr(leave.leave_type)} (${getLeaveSessionLabel(leave.leave_session)})`)
-    if (isMissingDay(date, today, card, leave)) notes.push('No time keyed in')
+    const gap = missingKind(date, today, card, leave)
+    if (gap) notes.push(gap === 'half' ? 'Time in or out not keyed in' : 'No time keyed in')
     if (card?.remarks) notes.push(card.remarks)
     const remarkLines = wrap(notes.join('; '), COLS[9].w - 10, font, SIZE, Math.max(3, slots.length))
 

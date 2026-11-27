@@ -14,7 +14,8 @@ const telOf = n => String(n || '').replace(/[^\d+]/g, '')
 export const TIMECARD_LOOKBACK = 7
 
 // sev: red (overdue) → amber (needs doing) → blue (today's work) → grey (later today)
-// timecardDates: Set of work_date strings already keyed in, or null when unknown (skip timecard items)
+// timecardDates: Map work_date -> '' (keyed in) | 'half' (time in or out empty) | 'none',
+// or null when unknown (skip timecard items). A date missing from the map has nothing keyed in.
 export function buildMyTodos({ sites, leaves, jobIndex, memberId, today, timecardDates, isZairul, dueTasks = [], onUpdate }) {
   if (!memberId) return []
   const out = []
@@ -24,20 +25,25 @@ export function buildMyTodos({ sites, leaves, jobIndex, memberId, today, timecar
   }
   const siteNames = jobs => [...new Set(jobs.map(j => j.site.site_name))].join(', ')
 
-  // Timecards: past days on site with nothing keyed in, then today
+  // Timecards: past days on site with nothing keyed in or a time in / out still empty, then today
   if (timecardDates) {
+    const gapOn = d => timecardDates.get(d) ?? 'none'
     for (let i = TIMECARD_LOOKBACK; i >= 1; i--) {
       const d = addDays(today, -i)
       const jobs = jobsOn(d)
-      if (jobs.length && !timecardDates.has(d)) out.push({
+      const gap = gapOn(d)
+      if (jobs.length && gap) out.push({
         key: `tc-${d}`, sev: 'red', when: d, kind: 'timecard',
-        title: `Key in timecard — ${fmt(d)}`, sub: `You were at ${siteNames(jobs)} · not keyed in`, go: 'Key in', link: '/timecard',
+        title: `${gap === 'half' ? 'Finish' : 'Key in'} timecard — ${fmt(d)}`,
+        sub: `You were at ${siteNames(jobs)} · ${gap === 'half' ? 'time in or out not keyed in' : 'not keyed in'}`, go: 'Key in', link: '/timecard',
       })
     }
     const todayJobs = jobsOn(today)
-    if (todayJobs.length && !timecardDates.has(today)) out.push({
+    const todayGap = gapOn(today)
+    if (todayJobs.length && todayGap) out.push({
       key: `tc-${today}`, sev: 'grey', when: today, kind: 'timecard',
-      title: 'Key in today\'s timecard', sub: `After you finish at ${siteNames(todayJobs)}`, go: 'Key in', link: '/timecard',
+      title: todayGap === 'half' ? 'Key in today\'s time out' : 'Key in today\'s timecard',
+      sub: `After you finish at ${siteNames(todayJobs)}`, go: 'Key in', link: '/timecard',
     })
   }
 

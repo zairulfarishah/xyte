@@ -45,7 +45,13 @@ async function fullDayLeaveIds(supabase, date) {
   }
 }
 
-const hasTime = card => !!card.time_in || (Array.isArray(card.segments) && card.segments.some(s => s?.time_in))
+// '' all keyed in, 'half' a time in or out still empty, 'none' nothing keyed in
+function gapOf(card) {
+  const slots = (Array.isArray(card.segments) && card.segments.length ? card.segments : [{ time_in: card.time_in, time_out: card.time_out }])
+    .filter(s => s?.time_in || s?.time_out)
+  if (!slots.length) return card.remarks ? '' : 'none'
+  return slots.some(s => !s.time_in || !s.time_out) ? 'half' : ''
+}
 
 export default async function handler(req, res) {
   const dry = req.method === 'GET'
@@ -61,10 +67,12 @@ export default async function handler(req, res) {
 
   const [{ data: members }, { data: cards }, onLeave] = await Promise.all([
     supabase.from('team_members').select('id, full_name'),
-    supabase.from('timecards').select('member_id, time_in, segments').eq('work_date', now.date),
+    supabase.from('timecards').select('member_id, time_in, time_out, segments, remarks').eq('work_date', now.date),
     fullDayLeaveIds(supabase, now.date),
   ])
-  const keyedIn = new Set((cards || []).filter(hasTime).map(c => c.member_id))
+  // Remind anyone with no timecard, or with a time in or out still empty
+  const gapByMember = new Map((cards || []).map(c => [c.member_id, gapOf(c)]))
+  const keyedIn = new Set([...gapByMember].filter(([, g]) => !g).map(([id]) => id))
   const toRemind = (members || []).filter(m => !keyedIn.has(m.id) && !onLeave.has(m.id))
 
   if (dry) {
@@ -78,10 +86,12 @@ export default async function handler(req, res) {
   const { error: logErr } = await supabase.from('reminder_log').insert({ kind: 'timecard', day: now.date })
   if (logErr) return res.status(200).json({ skipped: 'already sent today', date: now.date })
 
-  const message = `Reminder: key in your timecard for today (${now.label}) in Schedule`
+  const messageFor = m => gapByMember.get(m.id) === 'half'
+    ? `Reminder: key in your timecard for today (${now.label}) — your time in or time out is still empty`
+    : `Reminder: key in your timecard for today (${now.label}) in Schedule`
   const { data: notifs, error } = await supabase
     .from('notifications')
-    .insert(toRemind.map(m => ({ message, actor: 'Xyte', recipient_id: m.id, category: 'schedule_reminder' })))
+    .insert(toRemind.map(m => ({ message: messageFor(m), actor: 'Xyte', recipient_id: m.id, category: 'schedule_reminder' })))
     .select('id, message, actor, recipient_id, category, created_at')
   if (error) return res.status(500).json({ error: error.message })
 

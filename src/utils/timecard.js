@@ -105,14 +105,35 @@ export function monthDates(month) {
   })
 }
 
-// A past working day (Mon–Sat, not a public holiday) with no time keyed in
-// and no full-day leave.
-export function isMissingDay(dateStr, today, card, leave) {
-  if (dateStr >= today || card) return false
-  const { kind } = dayInfo(dateStr)
-  if (kind === 'holiday' || kind === 'off') return false
-  return !(leave && leave.leave_session === 'FULL_DAY')
+// Slots of a timecard row (rows saved before slots existed only have time_in / time_out).
+function cardSlots(card) {
+  if (!card) return []
+  if (Array.isArray(card.segments) && card.segments.length) return card.segments
+  return (card.time_in || card.time_out) ? [{ time_in: card.time_in, time_out: card.time_out }] : []
 }
+
+// How complete a day's times are: '' all keyed in, 'none' no time at all,
+// 'half' a slot has a time in but no time out (or the other way round).
+export function timecardGap(card) {
+  const slots = cardSlots(card).filter(s => s?.time_in || s?.time_out)
+  if (!slots.length) return 'none'
+  return slots.some(s => !s.time_in || !s.time_out) ? 'half' : ''
+}
+
+// Why a past working day (Mon–Sat, not a public holiday, no full-day leave) still
+// needs keying in: 'none' (nothing keyed in) or 'half' (start or end missing), else ''.
+// A day saved with only remarks (no times) counts as explained.
+export function missingKind(dateStr, today, card, leave) {
+  if (dateStr >= today) return ''
+  const gap = timecardGap(card)
+  if (gap === 'half') return 'half'
+  if (card && (gap === '' || card.remarks)) return ''
+  const { kind } = dayInfo(dateStr)
+  if (kind === 'holiday' || kind === 'off') return ''
+  return leave && leave.leave_session === 'FULL_DAY' ? '' : 'none'
+}
+
+export const isMissingDay = (dateStr, today, card, leave) => !!missingKind(dateStr, today, card, leave)
 
 // Every date from `from` to `to` inclusive ("YYYY-MM-DD"), capped at a year.
 export function rangeDates(from, to) {

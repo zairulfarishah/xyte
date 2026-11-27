@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { fetchTeamLeaves, getMemberLeaveOnDate, getLeaveSessionLabel, leaveAbbr } from '../utils/teamLeaves'
 import { normalizeDate } from '../utils/siteDays'
-import { dayInfo, formatMinutes, formatTime12, monthDates, isMissingDay } from '../utils/timecard'
+import { dayInfo, formatMinutes, formatTime12, monthDates, isMissingDay, missingKind } from '../utils/timecard'
 
 const NAME_COL = 190
 const DAY_COL = 46
@@ -141,7 +141,7 @@ export default function TeamTimecards({ month, setMonth, onOpenMember }) {
                   isToday={date === today}
                   card={days[date]}
                   leave={getMemberLeaveOnDate(leaves, member.id, date)}
-                  missing={isMissingDay(date, today, days[date], getMemberLeaveOnDate(leaves, member.id, date))}
+                  missing={missingKind(date, today, days[date], getMemberLeaveOnDate(leaves, member.id, date))}
                 />
               ))}
 
@@ -174,16 +174,20 @@ function DayCell({ date, isToday, card, leave, missing }) {
   if (card && card.worked_minutes > 0) {
     content = (
       <>
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>{shortHours(card.worked_minutes)}</div>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: missing ? '#b91c1c' : '#0f172a' }}>{shortHours(card.worked_minutes)}{missing && '!'}</div>
         {card.ot_minutes > 0 && <div style={{ fontSize: 10.5, fontWeight: 800, color: '#ea580c' }}>+{shortHours(card.ot_minutes)}</div>}
       </>
     )
     const slots = card.segments?.length ? card.segments : [{ time_in: card.time_in, time_out: card.time_out }]
     title += ` · ${slots.map(s => `${formatTime12(s.time_in)} – ${formatTime12(s.time_out)}`).join(', ')}`
     title += ` · ${formatMinutes(card.worked_minutes)}${card.ot_minutes ? `, OT ${formatMinutes(card.ot_minutes)}` : ''}`
+    if (missing) title += ' · a time in or out is not keyed in'
+  } else if (card && missing) {
+    content = <div style={{ fontSize: 13, fontWeight: 800, color: '#b91c1c' }}>!</div>
+    title += missing === 'half' ? ' · time in or out not keyed in' : ' · no time keyed in'
   } else if (card) {
     content = <div style={{ fontSize: 11, color: '#94a3b8' }}>…</div>
-    title += ' · time out not keyed in'
+    title += card.remarks ? ` · ${card.remarks}` : ' · time out not keyed in'
   } else if (leave) {
     content = (
       <div style={{ position: 'relative', display: 'inline-block' }}>

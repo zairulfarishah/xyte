@@ -6,7 +6,7 @@ import { useViewport } from '../utils/useViewport'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, Play, Plus, Search, Square, X, Zap } from 'lucide-react'
 import { fetchTeamLeaves, getMemberLeaveOnDate, getLeaveSessionLabel, isOffDay } from '../utils/teamLeaves'
 import { normalizeDate, getSiteDates, assignmentsForDate, assignmentMemberId } from '../utils/siteDays'
-import { calcTimecard, hasOverlap, dayInfo, formatMinutes, formatTime12, monthDates, isMissingDay, toMinutes, HIGHLIGHTS, highlightHex, leaveHighlight } from '../utils/timecard'
+import { calcTimecard, hasOverlap, dayInfo, formatMinutes, formatTime12, monthDates, missingKind, timecardGap, toMinutes, HIGHLIGHTS, highlightHex, leaveHighlight } from '../utils/timecard'
 import { OUTSTATION_HIGHLIGHT } from '../utils/outstation'
 import './MyTimecard.css'
 
@@ -69,6 +69,23 @@ function savedSlots(row) {
 }
 
 const slotHasTime = s => s.time_in || s.time_out
+
+// Rough start of a site's session (minutes from midnight), to put AM above PM.
+const SESSION_START = { AM: 8 * 60, 'Full Day': 8 * 60, PM: 14 * 60 + 30, 'Night Work': 20 * 60 }
+const sessionStart = site => SESSION_START[site?.site_session] ?? 8 * 60
+
+// Fill only the empty ends of the slots already keyed in with office hours,
+// or the whole day when nothing is keyed in.
+function completeSlots(date, segments) {
+  const win = dayInfo(date).window || { start: 8 * 60, end: 17 * 60 + 30 }
+  const timed = segments.filter(slotHasTime)
+  if (!timed.length) return [officeSlot(date, segments[0]?.site_id)]
+  return timed.map(s => ({
+    ...s,
+    time_in: s.time_in || minutesToHHMM(win.start),
+    time_out: s.time_out || minutesToHHMM(win.end),
+  }))
+}
 
 // Teammates who logged the same site on the same day with a different time in / out.
 // Only compares times both sides have keyed in (someone still on site has no time out yet).
@@ -213,22 +230,41 @@ export default function MyTimecard({ month, setMonth, viewId, setViewId }) {
     setTimePrompt(null)
   }
 
-  // Sites the member is assigned to on a date (not cancelled), used to pre-fill the site pick.
+  // Sites the member is assigned to on a date (not cancelled), used to pre-fill the site pick,
+  // in the order of the day: AM, full day, PM, night work.
   // No assignment means the default: Store (site_id '').
-  function suggestedSiteIds(date) {
+  function suggestedSites(date) {
     return sites
       .filter(s => s.site_status !== 'cancelled' && !s.is_hidden &&
         getSiteDates(s).includes(date) &&
         assignmentsForDate(s.site_assignments || [], date).some(a => assignmentMemberId(a) === viewId))
-      .map(s => s.id)
+      .sort((a, b) => sessionStart(a) - sessionStart(b))
   }
+  const suggestedSiteIds = date => suggestedSites(date).map(s => s.id)
 
+  // One slot per assigned site, so a day with site A (AM) and site B (PM) shows both,
+  // AM on top. A saved day keeps its slots; an assigned site it doesn't have yet is
+  // added as an empty slot (today and later, or while the day is still incomplete).
   function dayValues(date) {
     if (drafts[date]) return drafts[date]
     const saved = cards[date]
     const slots = saved ? savedSlots(saved) : []
+    const assigned = suggestedSites(date)
+    let segments
+    if (!slots.length) {
+      segments = assigned.length ? assigned.map(s => ({ ...EMPTY_SLOT, site_id: s.id })) : [{ ...EMPTY_SLOT }]
+    } else {
+      segments = slots
+      if (date >= today || timecardGap(saved) !== '') {
+        for (const s of assigned.filter(s => !slots.some(x => x.site_id === s.id))) {
+          const at = segments.findIndex(x => x.time_in && toMinutes(x.time_in) > sessionStart(s))
+          const slot = { ...EMPTY_SLOT, site_id: s.id }
+          segments = at < 0 ? [...segments, slot] : [...segments.slice(0, at), slot, ...segments.slice(at)]
+        }
+      }
+    }
     return {
-      segments: slots.length > 0 ? slots : [{ ...EMPTY_SLOT, site_id: suggestedSiteIds(date)[0] || '' }],
+      segments,
       remarks: saved?.remarks || '',
       highlight: saved?.highlight || '',
     }
@@ -300,10 +336,14 @@ export default function MyTimecard({ month, setMonth, viewId, setViewId }) {
     changeDay(date, { ...values, segments: [officeSlot(date, values.segments[0]?.site_id)] })
   }
 
-  // Past working days with no time keyed in (and none being typed).
-  const missingDates = loading ? [] : dates.filter(date =>
-    isMissingDay(date, today, cards[date], getMemberLeaveOnDate(leaves, viewId, date)) &&
-    !(drafts[date]?.segments || []).some(slotHasTime))
+  // Why a day still needs keying in ('none' / 'half' / ''), counting times being typed.
+  const missingOf = date => {
+    const draft = drafts[date]
+    const card = draft ? { ...cards[date], segments: draft.segments.filter(slotHasTime), time_in: null, time_out: null, remarks: draft.remarks.trim() } : cards[date]
+    return missingKind(date, today, card, getMemberLeaveOnDate(leaves, viewId, date))
+  }
+  // Past working days with no time keyed in, or a time in / out still empty.
+  const missingDates = loading ? [] : dates.filter(missingOf)
 
   // Fill several missing days with office hours in one save.
   async function fillDays(list) {
@@ -311,7 +351,7 @@ export default function MyTimecard({ month, setMonth, viewId, setViewId }) {
     if (!canEdit || list.length === 0) return
     const rows = list.map(date => {
       const values = dayValues(date)
-      return timecardRow(date, [officeSlot(date, values.segments[0]?.site_id)], values.remarks.trim(), values.highlight)
+      return timecardRow(date, completeSlots(date, values.segments), values.remarks.trim(), values.highlight)
     })
     setSaving('fill')
     setError('')
@@ -351,12 +391,11 @@ export default function MyTimecard({ month, setMonth, viewId, setViewId }) {
 
   const fillList = missingDates.map(date => {
     const leave = getMemberLeaveOnDate(leaves, viewId, date)
-    const win = dayInfo(date).window
-    const siteId = dayValues(date).segments[0]?.site_id
+    const filled = completeSlots(date, dayValues(date).segments)
     return {
       date,
-      hours: `${shortTime(win.start)} – ${shortTime(win.end)}`,
-      site: sites.find(s => s.id === siteId)?.site_name || STORE_LABEL,
+      hours: filled.map(s => `${shortTime(toMinutes(s.time_in))} – ${shortTime(toMinutes(s.time_out))}`).join(', '),
+      site: [...new Set(filled.map(s => sites.find(x => x.id === s.site_id)?.site_name || STORE_LABEL))].join(', '),
       halfLeave: leave ? `${titleCase(leave.leave_type)} · ${getLeaveSessionLabel(leave.leave_session)}` : '',
     }
   })
@@ -435,7 +474,7 @@ export default function MyTimecard({ month, setMonth, viewId, setViewId }) {
               isToday={date === today}
               values={dayValues(date)}
               leave={leave}
-              missing={isMissingDay(date, today, cards[date], leave)}
+              missing={missingOf(date)}
               sites={sites}
               suggested={suggestedSiteIds(date)}
               teamDiff={[...new Set(teamTimeMismatches(dayValues(date).segments, teamByDate[date] || []).flatMap(m => m.others.map(o => nameOf(o.memberId))))]}
@@ -476,21 +515,24 @@ function TodayCard({ date, values, sites, onChange, onNormalDay }) {
   const { segments } = values
   const last = segments[segments.length - 1]
   const anyTime = segments.some(slotHasTime)
-  const clockedIn = !!last.time_in && !last.time_out
+  // The slot being worked now (clocked in, not out), and the next empty one (e.g. the PM site)
+  const openIdx = segments.findIndex(s => s.time_in && !s.time_out)
+  const nextIdx = segments.findIndex(s => !slotHasTime(s))
+  const clockedIn = openIdx >= 0
   const complete = anyTime && !clockedIn
   const now = roundedNow()
-  const site = sites.find(s => s.id === segments[0].site_id)
+  const site = sites.find(s => s.id === segments[clockedIn ? openIdx : nextIdx >= 0 ? nextIdx : 0].site_id)
   const workday = !!dayInfo(date).window
   const { normal, ot } = calcTimecard(date, segments)
   const d = new Date(`${date}T00:00:00`)
 
   const setSegments = next => onChange({ ...values, segments: next })
   function clockIn() {
-    if (!anyTime) setSegments(segments.map((s, i) => i === 0 ? { ...s, time_in: now } : s))
+    if (nextIdx >= 0) setSegments(segments.map((s, i) => i === nextIdx ? { ...s, time_in: now } : s))
     else setSegments([...segments, { ...EMPTY_SLOT, time_in: now, site_id: last.site_id }])
   }
   function clockOut() {
-    setSegments(segments.map((s, i) => i === segments.length - 1 ? { ...s, time_out: now } : s))
+    setSegments(segments.map((s, i) => i === openIdx ? { ...s, time_out: now } : s))
   }
 
   return (
@@ -511,7 +553,7 @@ function TodayCard({ date, values, sites, onChange, onNormalDay }) {
 
       {clockedIn ? (
         <button type="button" className="tc-big out" onClick={clockOut}><Square size={16} fill="currentColor" /> Clock out now <small>{formatTime12(now)}</small></button>
-      ) : !complete ? (
+      ) : !complete || nextIdx >= 0 ? (
         <button type="button" className="tc-big in" onClick={clockIn}><Play size={16} fill="currentColor" /> Clock in now <small>{formatTime12(now)}</small></button>
       ) : (
         <div className="tot">
@@ -520,7 +562,7 @@ function TodayCard({ date, values, sites, onChange, onNormalDay }) {
           <button type="button" className="tc-link" onClick={clockIn}>Clock in again</button>
         </div>
       )}
-      {!anyTime && workday && (
+      {!anyTime && workday && segments.length === 1 && (
         <button type="button" className="tc-quick wide" onClick={onNormalDay}><Check size={14} /> Normal day</button>
       )}
       <p className="hint">Times are rounded to the nearest half hour. Tap a time in the list below to change it.</p>
@@ -547,7 +589,7 @@ function DayRow({ date, isToday, values, leave, missing, sites, suggested, teamD
   if (outstation) badges.push({ text: 'Outstation', color: '#fff', bg: '#6366f1' })
   if (offDay && segments.some(s => s.site_id)) badges.push({ text: 'Site day', color: '#1d4ed8', bg: '#dbeafe' })
   if (leave) badges.push({ text: `${titleCase(leave.leave_type)} · ${getLeaveSessionLabel(leave.leave_session)}`, color: '#b45309', bg: '#fef3c7' })
-  if (missing) badges.push({ text: 'No time keyed in', color: '#b91c1c', bg: '#fef2f2' })
+  if (missing) badges.push({ text: missing === 'half' ? 'Time in or out missing' : 'No time keyed in', color: '#b91c1c', bg: '#fef2f2' })
   if (hasOverlap(segments)) badges.push({ text: 'Times overlap', color: '#b91c1c', bg: '#fef2f2' })
 
   function updateSlot(i, patch) {
@@ -612,8 +654,9 @@ function DayRow({ date, isToday, values, leave, missing, sites, suggested, teamD
   }
 
   // What the times cell shows on a day with nothing keyed in yet.
+  // (A day with two assigned sites shows a Time in / Time out pair for each instead.)
   let emptyTimes = null
-  if (!hasTime) {
+  if (!hasTime && segments.length === 1) {
     if (!canEdit) emptyTimes = <span className="tc-muted">–</span>
     else if (fullLeave) emptyTimes = <>
       <span className="tc-muted">{isOffDay(leave) ? 'Day off' : 'On leave'}</span>
