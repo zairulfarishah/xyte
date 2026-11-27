@@ -53,3 +53,8 @@ export function validateCompletionRequirement(siteStatus, deliveryOrderNumber, c
 
 // Delivery orders only apply to scanning jobs — site visits and meetings never have one
 export const doApplies = siteType => !siteType || siteType === 'site_scanning'
+
+// Reports likewise: only scanning jobs have one. Older site visits / meetings may still be
+// saved as "pending", so read the status through reportStatusOf.
+export const reportApplies = siteType => !siteType || siteType === 'site_scanning'
+export const reportStatusOf = site => reportApplies(site?.site_type) ? site?.report_status : 'not_applicable'

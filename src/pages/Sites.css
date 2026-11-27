@@ -272,6 +272,17 @@
 .ss-navy .ss-ib { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14); color: #e2e8f0; }
 .ss-card img, .ss-tool, .ss-ib { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
 
-/* Outstation site (outside KL / Selangor) — slightly different card colour */
-.ss-navy .ss-card.outst { background: linear-gradient(165deg, #262a5c 0%, #1a1d45 100%); border-color: #3c418a; }
-.ss-outst { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: #6366f1; color: #fff; white-space: nowrap; }
+/* Card colour by kind, so they don't look like a normal scanning job:
+   site visit = green, meeting = purple (same as the Calendar), outstation = rose.
+   The kind shows as a coloured ring, a tinted bottom panel and a coloured type label. */
+.ss-card.t-visit   { --kind: #14b8a6; --kind-bg: #0f766e; --kind-glass: rgba(4,47,46,.78);  --kind-card: #0b3b38; }
+.ss-card.t-meeting { --kind: #a78bfa; --kind-bg: #6d28d9; --kind-glass: rgba(46,16,101,.78); --kind-card: #2b1758; }
+.ss-card.outst     { --out: #f472b6; }
+.ss-card.outst:not(.t-visit):not(.t-meeting) { --kind: #f472b6; --kind-glass: rgba(80,7,36,.76); --kind-card: #4a0d2a; }
+.ss-card.t-visit, .ss-card.t-meeting, .ss-card.outst { outline: 2px solid var(--kind); outline-offset: -2px; }
+.ss-card.t-visit .ss-glass, .ss-card.t-meeting .ss-glass, .ss-card.outst .ss-glass { background: var(--kind-glass); border-color: color-mix(in srgb, var(--kind) 45%, transparent); }
+.ss-card.t-visit .ss-eb, .ss-card.t-meeting .ss-eb { display: inline-block; padding: 2px 8px; border-radius: 99px; background: var(--kind-bg); color: #fff; text-shadow: none; }
+.ss-card.t-visit .ss-bg, .ss-card.t-meeting .ss-bg, .ss-card.outst .ss-bg { background: linear-gradient(135deg, var(--kind-card), #142131); }
+.ss-navy .ss-card.t-visit, .ss-navy .ss-card.t-meeting, .ss-navy .ss-card.outst { background: linear-gradient(165deg, var(--kind-card) 0%, var(--x-navy) 100%); border-color: var(--kind); }
+.ss-navy .ss-card.t-visit .ss-glass, .ss-navy .ss-card.t-meeting .ss-glass, .ss-navy .ss-card.outst .ss-glass { background: none; }
+.ss-outst { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: #be185d; color: #fff; white-space: nowrap; }

@@ -5,6 +5,7 @@ import { cachedPage, rememberPage } from '../utils/pageCache'
 import { notify } from '../utils/notify'
 import { useAuth } from '../context/AuthContext'
 import { todayStr } from '../utils/siteCard'
+import { reportApplies } from '../utils/completionMeta'
 import ReportsBoard from './reports/ReportsBoard'
 
 // Reports: every site's report as a badge on the wall (or a card in the grid).
@@ -34,9 +35,11 @@ export default function Reports() {
       .order('scheduled_date', { ascending: false })
       .then(({ data }) => {
         if (cancelled) return
-        setSites(data || [])
+        // Site visits and meetings never need a report, whatever older rows say
+        const list = (data || []).map(s => reportApplies(s.site_type) ? s : { ...s, report_status: 'not_applicable' })
+        setSites(list)
         setLoading(false)
-        rememberPage('reports', { sites: data || [] })
+        rememberPage('reports', { sites: list })
       })
     return () => { cancelled = true }
   }, [])

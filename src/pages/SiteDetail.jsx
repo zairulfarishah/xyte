@@ -3,8 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { ChevronLeft, ChevronRight, Pencil, MapPin, Upload, X, Users, FileText, LayoutGrid, Grid3x3 } from 'lucide-react'
 import SiteLayouts from './layout/SiteLayouts'
+import SiteInventory from './inventory/SiteInventory'
 import { getSiteHeaderImage } from '../utils/siteHeader'
-import { doApplies, parseCompletionMeta } from '../utils/completionMeta'
+import { doApplies, parseCompletionMeta, reportApplies } from '../utils/completionMeta'
 import { SiteFeedPosts } from '../components/FeedWidgets'
 import { shrinkPhoto } from '../utils/photo'
 import {
@@ -128,7 +129,7 @@ export default function SiteDetail() {
   const completionMeta = parseCompletionMeta(site.notes || '')
   const dateLong = site.scheduled_date ? new Date(site.scheduled_date).toLocaleDateString('en-MY', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Not set'
   const dateShort = site.scheduled_date ? new Date(site.scheduled_date).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set'
-  const showReport = site.site_type === 'site_scanning' || site.site_type === 'site_visit'
+  const showReport = reportApplies(site.site_type)
 
   return (
     <Page className="sd">
@@ -195,12 +196,12 @@ export default function SiteDetail() {
                     { label: 'Site type',       value: TYPE_LABELS[site.site_type] || 'Site Scanning' },
                     { label: 'Scheduled date',  value: dateLong },
                     { label: 'Site duration',   value: `${site.site_duration_days} day(s)` },
-                    { label: 'Report duration', value: site.report_duration_days > 0 ? `${site.report_duration_days} day(s)` : 'N/A' },
+                    showReport && { label: 'Report duration', value: site.report_duration_days > 0 ? `${site.report_duration_days} day(s)` : 'N/A' },
                     { label: 'Client company',  value: site.client_company_name || 'Not set' },
                     { label: 'Location',        value: site.location },
                     { label: 'Coordinates',     value: site.latitude && site.longitude ? `${Number(site.latitude).toFixed(4)}, ${Number(site.longitude).toFixed(4)}` : 'Not set' },
-                    { label: 'Delivery order',  value: doApplies(site.site_type) ? (completionMeta.deliveryOrderNumber || 'N/A') : 'Not applicable' },
-                  ].map(({ label, value }) => (
+                    doApplies(site.site_type) && { label: 'Delivery order', value: completionMeta.deliveryOrderNumber || 'N/A' },
+                  ].filter(Boolean).map(({ label, value }) => (
                     <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
                   ))}
                 </dl>
@@ -272,11 +273,13 @@ export default function SiteDetail() {
               <div><dt>Scheduled date</dt><dd>{dateShort}</dd></div>
               <div><dt>Site duration</dt><dd>{site.site_duration_days} day(s)</dd></div>
               <div><dt>Site type</dt><dd>{TYPE_LABELS[site.site_type] || 'Site Scanning'}</dd></div>
-              <div><dt>Delivery order</dt><dd>{doApplies(site.site_type) ? (completionMeta.deliveryOrderNumber || 'N/A') : 'Not applicable'}</dd></div>
-              <div><dt>Report status</dt><dd><StatusBadge map={REPORT_STATUS} value={site.report_status} /></dd></div>
+              {doApplies(site.site_type) && <div><dt>Delivery order</dt><dd>{completionMeta.deliveryOrderNumber || 'N/A'}</dd></div>}
+              {showReport && <div><dt>Report status</dt><dd><StatusBadge map={REPORT_STATUS} value={site.report_status} /></dd></div>}
               {doApplies(site.site_type) && <div><dt>Reason if no DO</dt><dd className={completionMeta.completionReason ? '' : 'na'}>{completionMeta.completionReason || 'N/A'}</dd></div>}
             </dl>
           </Card>
+
+          <SiteInventory siteId={site.id} />
 
           <SiteFeedPosts siteId={site.id} />
 
@@ -284,7 +287,7 @@ export default function SiteDetail() {
             <ol className="sd-hist">
               {[
                 { label: 'Site status',  value: <StatusBadge map={SITE_STATUS} value={site.site_status} />, time: dateShort },
-                ...(showReport && site.site_type === 'site_scanning' ? [{ label: 'Report status', value: <StatusBadge map={REPORT_STATUS} value={site.report_status} /> }] : []),
+                ...(showReport ? [{ label: 'Report status', value: <StatusBadge map={REPORT_STATUS} value={site.report_status} /> }] : []),
                 { label: 'PIC assigned', value: pic?.team_members?.full_name || 'None' },
                 { label: 'Crew',         value: crew.length > 0 ? `${crew.length} member(s)` : 'None' },
               ].map((item, i) => (

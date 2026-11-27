@@ -374,13 +374,11 @@ export default function SiteForm({ title, initial, editSite = null, members, lea
                       </div>
                     </>
                   )}
-                  {doApplies(form.site_type) ? (
+                  {doApplies(form.site_type) && (
                     <div className="sf-row2">
                       <div><label className="sf-lbl">Delivery order number</label><input className="sf-in" value={form.delivery_order_number} placeholder="DO-12345" onChange={e => set({ delivery_order_number: e.target.value })} /></div>
                       <div><label className="sf-lbl">Reason if no DO</label><input className="sf-in" value={form.completion_reason} placeholder="Why there is no DO" onChange={e => set({ completion_reason: e.target.value })} /></div>
                     </div>
-                  ) : (
-                    <p className="sf-hint">Delivery order: not applicable for {isMeeting ? 'meetings' : 'site visits'}.</p>
                   )}
                   <label className="sf-lbl">Notes</label>
                   <textarea className="sf-in" rows={3} value={form.notes} placeholder="Optional notes…" onChange={e => set({ notes: e.target.value })} />

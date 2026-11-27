@@ -12,7 +12,7 @@ import SiteForm from '../components/siteForm/SiteForm'
 import { EMPTY_SITE_FORM, duplicateForm, formFromSite } from '../components/siteForm/siteFormModel'
 import SitesViewSwitch from '../components/SitesViewSwitch'
 import { getSiteHeaderImage } from '../utils/siteHeader'
-import { doApplies, mergeCompletionMeta, parseCompletionMeta, validateCompletionRequirement } from '../utils/completionMeta'
+import { doApplies, mergeCompletionMeta, parseCompletionMeta, reportApplies, reportStatusOf, validateCompletionRequirement } from '../utils/completionMeta'
 import { fetchTeamLeaves } from '../utils/teamLeaves'
 import { useViewport } from '../utils/useViewport'
 import { buildAssignmentMessage, buildSitesBrief, openWhatsApp, openWhatsAppShare, shortNameOf } from '../utils/whatsapp'
@@ -121,7 +121,7 @@ function reportOverdueDays(site, today) {
 // Where the job is: Scheduled → On site → Report → Approved (no-report jobs: Scheduled → On site/Held → Done).
 // cur is the step in progress; cur past the last step means everything is done.
 function trackStage(site) {
-  const noReport = site.report_status === 'not_applicable'
+  const noReport = reportStatusOf(site) === 'not_applicable'
   const labels = noReport
     ? ['Scheduled', site.site_type === 'meeting' ? 'Held' : 'On site', 'Done']
     : ['Scheduled', 'On site', 'Report', 'Approved']
@@ -519,7 +519,7 @@ export default function Sites() {
     if (mine && !isMine(s)) return false
     if (attention && !needsAttention(s)) return false
     if (typeFilter && s.site_type !== typeFilter) return false
-    if (repFilter && s.report_status !== repFilter) return false
+    if (repFilter && reportStatusOf(s) !== repFilter) return false
     if (spFilter && s.salesperson !== spFilter) return false
     if (dateFrom && siteEnd(s) < dateFrom) return false
     if (dateTo && siteStart(s) > dateTo) return false
@@ -786,7 +786,7 @@ export default function Sites() {
 
               return (
                 <div key={site.id}
-                  className={`ss-card${site.outstation ? ' outst' : ''}${isExpanded ? ' on' : ''}${selectMode ? ' selecting' : ''}${isSel ? ' sel' : ''}`}
+                  className={`ss-card${site.site_type === 'site_visit' ? ' t-visit' : site.site_type === 'meeting' ? ' t-meeting' : ''}${site.outstation ? ' outst' : ''}${isExpanded ? ' on' : ''}${selectMode ? ' selecting' : ''}${isSel ? ' sel' : ''}`}
                   role="link" tabIndex={0} aria-label={`Open ${getSiteTitle(site)}`}
                   onClick={e => {
                     if (selectMode) { toggleSelected(site.id); return }
@@ -842,7 +842,7 @@ export default function Sites() {
                           <button className="stl" onClick={stopFix} title={stale}><AlertTriangle size={13} /> {stale.split(' — ')[0]} <b>Fix</b></button>
                         ) : halted ? (
                           <span>{site.site_status === 'cancelled' ? 'Cancelled' : 'Postponed'}</span>
-                        ) : site.report_status === 'not_applicable' ? (
+                        ) : reportStatusOf(site) === 'not_applicable' ? (
                           <span>{site.site_status === 'completed' ? 'Done' : site.site_status === 'ongoing' ? `On site · ${rel?.text || ''}` : 'No report needed'}</span>
                         ) : (
                           <span><i className="dot" style={{ background:`var(--x-${repTone})` }} />Report {site.report_status?.replace(/_/g, ' ')}</span>
@@ -1002,7 +1002,7 @@ export default function Sites() {
                 </div>
               </Field>
 
-              {(site.site_type === 'site_scanning' || site.site_type === 'site_visit') && (
+              {reportApplies(site.site_type) && (
                 <Field label="Report status">
                   <div className="ss-chips">
                     {['pending','in_progress','submitted','approved','not_applicable'].map(s => {
