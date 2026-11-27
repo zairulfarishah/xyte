@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#142131;--navy-2:#1d2d42;--orange:#f07c1e;--orange-d:#d9650c;--orange-soft:#fff1e5;
+  --bg:#f4f6fa;--surface:#fff;--surface-2:#fafbfd;--ink:#172335;--ink-2:#3d4a5f;--ink-3:#64748b;
+  --border:#e2e8f0;--border-2:#eef2f6;
+  --ok:#16a36a;--ok-bg:#e6f6ee;--ok-ink:#0f7a4e;
+  --warn:#e9a23b;--warn-bg:#fdf3e1;--warn-ink:#93600f;
+  --bad:#dc4545;--bad-bg:#fdecec;--bad-ink:#b42c2c;
+  --info:#3478d4;--info-bg:#e8f1fc;--info-ink:#245ea9;
+  --rev:#6d5bd0;--rev-bg:#efedfb;--rev-ink:#5443ad;
+  --neu:#94a3b8;--neu-bg:#f1f4f8;--neu-ink:#526178;
+  --sh:0 1px 2px rgba(23,35,53,.05),0 4px 14px rgba(23,35,53,.05);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:14px/1.45 Inter,system-ui,sans-serif;color:var(--ink-2)}
+.top{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top b{font-weight:600;margin-right:8px}
+.top button{border:0;border-radius:99px;padding:6px 14px;font:inherit;font-size:13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+.top button.on{background:var(--orange)}
+.top small{color:#c5cfdc;margin-left:auto;font-size:12px}
+.wrap{max-width:1360px;margin:0 auto;padding:20px 16px 60px}
+h1{margin:0;font-size:22px;color:var(--ink);font-weight:600}
+.sub{color:var(--ink-3);font-size:13px;margin-top:2px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--border);background:#fff;font:inherit;font-size:13px;font-weight:500;color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn.pri:hover{background:var(--orange-d)}
+.btn svg{width:16px;height:16px}
+.card{background:var(--surface);border:1px solid var(--border-2);border-radius:16px;box-shadow:var(--sh)}
+.ct{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px 8px}
+.ct h3{margin:0;font-size:14px;font-weight:600;color:var(--ink)}
+.ct span{font-size:12px;color:var(--ink-3)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:1px 9px;border-radius:99px;white-space:nowrap}
+.pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8}
+.p-ok{background:var(--ok-bg);color:var(--ok-ink)} .p-site{background:var(--info-bg);color:var(--info-ink)}
+.p-warn{background:var(--warn-bg);color:var(--warn-ink)} .p-bad{background:var(--bad-bg);color:var(--bad-ink)}
+.p-rev{background:var(--rev-bg);color:var(--rev-ink)} .p-neu{background:var(--neu-bg);color:var(--neu-ink)}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--border);margin-bottom:16px}
+.tabs button{border:0;background:none;font:inherit;font-size:13.5px;font-weight:500;color:var(--ink-3);padding:10px 12px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--ink);border-color:var(--orange)}
+.tabs i{font-style:normal;font-size:11.5px;background:var(--neu-bg);border-radius:99px;padding:0 7px;margin-left:4px}
+.opt{display:none}.opt.on{display:block}
+.note{background:var(--orange-soft);border:1px solid #fbd9b8;color:var(--ink-2);border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:16px}
+
+/* stat row */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{padding:14px 16px;display:flex;gap:12px;align-items:center;cursor:pointer}
+.stat .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none}
+.stat .ic svg{width:19px;height:19px}
+.stat b{display:block;font-size:24px;color:var(--ink);font-weight:600;line-height:1.1}
+.stat small{font-size:12.5px;color:var(--ink-3)}
+.stat:hover{border-color:var(--border)}
+
+/* A: overview grid */
+.gridA{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}
+.site{border-top:1px solid var(--border-2);padding:12px 16px}
+.site:first-of-type{border-top:0}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sh .dot{width:34px;height:34px;border-radius:10px;background:var(--navy);color:#fff;display:grid;place-items:center;flex:none}
+.sh .dot svg{width:16px;height:16px}
+.sh b{color:var(--ink);font-weight:600;font-size:13.5px;display:block}
+.sh small{color:var(--ink-3);font-size:12px}
+.sh .r{margin-left:auto;text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:12.5px;color:var(--ink-2);background:var(--surface-2)}
+.chip code{font:500 11px Inter;color:var(--ink-3)}
+.chip.late{border-color:#f3b4b4;background:var(--bad-bg)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid var(--border-2)}
+.row .nm{flex:1;min-width:0}
+.row .nm b{display:block;color:var(--ink);font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .nm small{color:var(--ink-3);font-size:12px}
+.bar{height:6px;border-radius:99px;background:var(--border-2);overflow:hidden;width:90px;flex:none}
+.bar i{display:block;height:100%;border-radius:99px}
+.when{font-size:12.5px;font-weight:600;min-width:62px;text-align:right}
+.log{font-size:13px}
+.log .row{align-items:flex-start}
+.av{width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center;flex:none}
+.dir{font-size:11px;font-weight:600;border-radius:6px;padding:1px 6px}
+.dir.out{background:var(--info-bg);color:var(--info-ink)} .dir.in{background:var(--ok-bg);color:var(--ok-ink)}
+.colA2{display:flex;flex-direction:column;gap:16px}
+
+/* B: site board */
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(260px,1fr);gap:14px;overflow-x:auto;padding-bottom:8px}
+.lane{background:#eaeef4;border-radius:16px;padding:10px;min-height:420px}
+.lane h4{margin:2px 4px 10px;font-size:13px;color:var(--ink);font-weight:600;display:flex;align-items:center;gap:8px}
+.lane h4 small{font-weight:400;color:var(--ink-3);font-size:12px}
+.lane h4 i{margin-left:auto;font-style:normal;font-size:11.5px;background:#fff;border-radius:99px;padding:0 8px;color:var(--ink-2)}
+.lane.store{background:#e6f1ea}.lane.shop{background:#f5ecdf}
+.it{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--sh);cursor:grab;border:1px solid var(--border-2)}
+.it b{display:block;font-size:13px;color:var(--ink);font-weight:500}
+.it .m{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;color:var(--ink-3)}
+.it.warn{border-left:3px solid var(--warn)} .it.bad{border-left:3px solid var(--bad)}
+.kit{font-size:11px;background:var(--rev-bg);color:var(--rev-ink);border-radius:6px;padding:0 6px;font-weight:600}
+
+/* C: register + drawer */
+.gridC{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border-2)}
+.search{flex:1 1 220px;height:36px;border:1px solid var(--border);border-radius:8px;padding:0 12px;font:inherit;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11.5px;font-weight:600;color:var(--ink-3);text-align:left;padding:9px 14px;background:var(--surface-2);border-bottom:1px solid var(--border-2);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--border-2);vertical-align:middle}
+tr.sel td{background:#fff7ef}
+tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--orange)}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--surface-2)}
+td b{color:var(--ink);font-weight:500}
+td code{font:500 11.5px Inter;color:var(--ink-3)}
+.drawer{position:sticky;top:70px}
+.dh{background:linear-gradient(140deg,var(--navy),#2b3f5e);color:#fff;border-radius:16px 16px 0 0;padding:16px}
+.dh h2{margin:6px 0 2px;font-size:17px;font-weight:600}
+.dh small{color:#c5cfdc}
+.dh .pill{background:rgba(255,255,255,.14);color:#fff}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:14px 16px;border-bottom:1px solid var(--border-2)}
+.kv small{display:block;font-size:11.5px;color:var(--ink-3)}
+.kv b{color:var(--ink);font-weight:500;font-size:13px}
+.tl{padding:6px 16px 14px}
+.tl div{position:relative;padding:8px 0 8px 18px;font-size:12.5px;border-left:2px solid var(--border-2);margin-left:4px}
+.tl div::before{content:'';position:absolute;left:-6px;top:12px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid var(--neu)}
+.tl div.o::before{border-color:var(--info)} .tl div.s::before{border-color:var(--warn)} .tl div.i::before{border-color:var(--ok)}
+.tl b{color:var(--ink);font-weight:500}
+.tl small{display:block;color:var(--ink-3)}
+.acts{display:flex;gap:8px;padding:0 16px 16px}
+.acts .btn{flex:1;justify-content:center}
+
+/* suggestions */
+.sug{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.sug .card{padding:14px 16px}
+.sug h4{margin:0 0 4px;font-size:13.5px;color:var(--ink);display:flex;gap:8px;align-items:center}
+.sug h4 svg{width:16px;height:16px;color:var(--orange-d)}
+.sug p{margin:0;font-size:12.5px;color:var(--ink-2)}
+.tag{font-size:10.5px;font-weight:600;border-radius:6px;padding:0 6px;margin-left:auto}
+.t1{background:var(--ok-bg);color:var(--ok-ink)} .t2{background:var(--info-bg);color:var(--info-ink)} .t3{background:var(--neu-bg);color:var(--neu-ink)}
+
+/* modal */
+.mask{position:fixed;inset:0;background:rgba(20,33,49,.45);display:none;align-items:center;justify-content:center;z-index:3200;padding:16px}
+.mask.on{display:flex}
+.modal{background:#fff;border-radius:16px;width:min(520px,100%);max-height:90vh;overflow:auto;box-shadow:0 10px 30px rgba(23,35,53,.2)}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--border-2)}
+.mh h3{margin:0;font-size:16px;color:var(--ink)}
+.mb{padding:16px 18px;display:grid;gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--neu-bg);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;border-radius:8px;padding:7px;font:inherit;font-size:13px;font-weight:500;color:var(--ink-3);cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:var(--sh)}
+label{font-size:12px;font-weight:500;color:var(--ink-2);display:grid;gap:5px}
+select,input{height:38px;border:1px solid var(--border);border-radius:8px;padding:0 10px;font:inherit;font-size:13px;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.picked{display:flex;flex-direction:column;gap:6px}
+.picked div{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px}
+.picked div span{margin-left:auto;font-size:12px;color:var(--ink-3)}
+.scan{display:flex;align-items:center;gap:8px;justify-content:center;border:1.5px dashed var(--border);border-radius:10px;padding:12px;color:var(--ink-3);font-size:13px}
+.mf{display:flex;justify-content:flex-end;gap:8px;padding:14px 18px;border-top:1px solid var(--border-2)}
+
+@media (max-width:1000px){.gridA,.gridC{grid-template-columns:1fr}.drawer{position:static}.sug{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.stats{grid-template-columns:1fr 1fr}.sug{grid-template-columns:1fr}.hide-sm{display:none}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="top">
+  <b>Inventory — pick a layout</b>
+  <button class="on" data-opt="A">A · Overview by site</button>
+  <button data-opt="B">B · Site board</button>
+  <button data-opt="C">C · Register + detail</button>
+  <button data-opt="S">Suggested features</button>
+  <small>Preview only — names, sites and numbers are made up</small>
+</div>
+
+<div class="wrap">
+  <div class="head">
+    <div><h1>Inventory</h1><div class="sub"><b style="color:var(--ink)">86</b> equipment · <b style="color:var(--ink)">42</b> consumables · last stock take 14 Nov</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" onclick="openM()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>Scan QR</button>
+      <button class="btn pri" onclick="openM()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M8 7h9v9"/></svg>Check out / in</button>
+    </div>
+  </div>
+
+  <!-- shared stat row -->
+  <div class="stats">
+    <div class="card stat"><div class="ic" style="background:var(--ok-bg);color:var(--ok-ink)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></div><div><b>51</b><small>In store</small></div></div>
+    <div class="card stat"><div class="ic" style="background:var(--info-bg);color:var(--info-ink)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></div><div><b>27</b><small>Out at 4 sites</small></div></div>
+    <div class="card stat"><div class="ic" style="background:var(--warn-bg);color:var(--warn-ink)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></div><div><b>6</b><small>Service due ≤ 14 days</small></div></div>
+    <div class="card stat"><div class="ic" style="background:var(--bad-bg);color:var(--bad-ink)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div><div><b>5</b><small>Low stock items</small></div></div>
+  </div>
+
+  <!-- ===================== A ===================== -->
+  <section class="opt on" id="opt-A">
+    <div class="note"><b>A · Overview by site.</b> Opens on "what is out, where, with whom" — same priority as the rest of Xyte. Tabs give the full lists. Good all-rounder.</div>
+    <div class="tabs"><button class="on">Overview</button><button>Equipment<i>86</i></button><button>Consumables<i>42</i></button><button>Maintenance<i>6</i></button><button>Movement log</button><button>Stock take</button></div>
+    <div class="gridA">
+      <div class="card">
+        <div class="ct"><h3>Out at sites now</h3><span>27 items · 4 sites</span></div>
+        <div class="site">
+          <div class="sh"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1"/></svg></div>
+            <div><b>Menara Cahaya — slab coring</b><small>Kuala Lumpur · PIC Amir · out since 24 Nov</small></div>
+            <div class="r"><span class="pill p-site">9 items</span></div></div>
+          <div class="chips"><span class="chip">Core drill 350 <code>CD-03</code></span><span class="chip">Drill stand <code>DS-03</code></span><span class="chip">Vacuum pump <code>VP-02</code></span><span class="chip">Generator 10kVA <code>GN-01</code></span><span class="chip">+5 more</span></div>
+        </div>
+        <div class="site">
+          <div class="sh"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1"/></svg></div>
+            <div><b>Kebun Logistics Hub — wall sawing</b><small>Shah Alam · PIC Farah · out since 20 Nov</small></div>
+            <div class="r"><span class="pill p-bad">1 overdue</span></div></div>
+          <div class="chips"><span class="chip late">Wall saw <code>WS-01</code> · due back 25 Nov</span><span class="chip">Hydraulic pack <code>HP-01</code></span><span class="chip">Track rail 3m <code>TR-02</code></span><span class="chip">+4 more</span></div>
+        </div>
+        <div class="site">
+          <div class="sh"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1"/></svg></div>
+            <div><b>Putra Heights Mall — GPR scanning</b><small>Subang · PIC Wei Jie · out since 26 Nov</small></div>
+            <div class="r"><span class="pill p-site">4 items</span></div></div>
+          <div class="chips"><span class="chip">GPR scanner <code>SC-02</code></span><span class="chip">Ferroscan <code>FS-01</code></span><span class="chip">Tablet <code>TB-04</code></span><span class="chip">Marking kit <code>MK-02</code></span></div>
+        </div>
+        <div class="site">
+          <div class="sh"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1"/></svg></div>
+            <div><b>Taman Seri Bridge — wire saw</b><small>Seremban · PIC Hafiz · out since 18 Nov</small></div>
+            <div class="r"><span class="pill p-site">7 items</span></div></div>
+          <div class="chips"><span class="chip">Wire saw machine <code>WR-01</code></span><span class="chip">Pulley set <code>PL-01</code></span><span class="chip">Hydraulic pack <code>HP-02</code></span><span class="chip">+4 more</span></div>
+        </div>
+      </div>
+
+      <div class="colA2">
+        <div class="card">
+          <div class="ct"><h3>Maintenance due</h3><span>next 14 days</span></div>
+          <div class="row"><div class="nm"><b>GPR scanner SC-01 — calibration</b><small>Yearly · cert expires</small></div><span class="pill p-bad">Overdue</span><span class="when" style="color:var(--bad-ink)">3 days</span></div>
+          <div class="row"><div class="nm"><b>Generator GN-02 — oil &amp; filter</b><small>Every 250 run hours · now 241 h</small></div><div class="bar"><i style="width:96%;background:var(--warn)"></i></div><span class="when">2 Dec</span></div>
+          <div class="row"><div class="nm"><b>Core drill CD-01 — carbon brush</b><small>Every 3 months</small></div><div class="bar"><i style="width:80%;background:var(--warn)"></i></div><span class="when">5 Dec</span></div>
+          <div class="row"><div class="nm"><b>Hydraulic pack HP-01 — hose check</b><small>Monthly · at Kebun site</small></div><div class="bar"><i style="width:70%;background:var(--info)"></i></div><span class="when">8 Dec</span></div>
+        </div>
+        <div class="card">
+          <div class="ct"><h3>Low stock</h3><span>below reorder level</span></div>
+          <div class="row"><div class="nm"><b>Diamond core bit 102 mm</b><small>Reorder at 4</small></div><div class="bar"><i style="width:25%;background:var(--bad)"></i></div><span class="when">1 pc</span></div>
+          <div class="row"><div class="nm"><b>Diamond wire</b><small>Reorder at 30 m</small></div><div class="bar"><i style="width:40%;background:var(--warn)"></i></div><span class="when">12 m</span></div>
+          <div class="row"><div class="nm"><b>Cut-resistant gloves (L)</b><small>Reorder at 10 pairs</small></div><div class="bar"><i style="width:30%;background:var(--warn)"></i></div><span class="when">3 pr</span></div>
+          <div class="row"><div class="nm"><b>Marking spray, orange</b><small>Reorder at 6</small></div><div class="bar"><i style="width:33%;background:var(--warn)"></i></div><span class="when">2 can</span></div>
+        </div>
+        <div class="card log">
+          <div class="ct"><h3>Latest movements</h3><span>today</span></div>
+          <div class="row"><div class="av">WJ</div><div class="nm"><b><span class="dir out">OUT</span> 4 items → Putra Heights Mall</b><small>08:12 · photo of condition attached</small></div></div>
+          <div class="row"><div class="av">AM</div><div class="nm"><b><span class="dir in">USED</span> 3 × core bit 52 mm @ Menara Cahaya</b><small>07:55 · consumable</small></div></div>
+          <div class="row"><div class="av">NS</div><div class="nm"><b><span class="dir in">IN</span> Breaker BR-02 ← Jalan Duta</b><small>Yesterday 17:40 · "chisel worn"</small></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== B ===================== -->
+  <section class="opt" id="opt-B">
+    <div class="note"><b>B · Site board.</b> One column per place: Store, Workshop and each active site. Drag a card to move it (that logs a check-out / in). Very visual; best when you mainly want "where is everything".</div>
+    <div class="board">
+      <div class="lane store"><h4>Store <small>Office, Puchong</small><i>51</i></h4>
+        <div class="it"><b>Core drill 250 · CD-02</b><div class="m"><span>Power tool</span><span class="pill p-ok">Ready</span></div></div>
+        <div class="it"><b>GPR scanner · SC-01</b><div class="m"><span>Scanner</span><span class="pill p-bad">Calib. overdue</span></div></div>
+        <div class="it"><b>Coring kit A</b><div class="m"><span class="kit">KIT · 6 items</span><span class="pill p-ok">Ready</span></div></div>
+        <div class="it warn"><b>Generator 10kVA · GN-02</b><div class="m"><span>241 / 250 h</span><span class="pill p-warn">Service soon</span></div></div>
+        <div class="it"><b>Breaker 30kg · BR-02</b><div class="m"><span>Demolition</span><span class="pill p-ok">Ready</span></div></div>
+      </div>
+      <div class="lane"><h4>Menara Cahaya <small>Amir</small><i>9</i></h4>
+        <div class="it"><b>Core drill 350 · CD-03</b><div class="m"><span>since 24 Nov</span><span class="pill p-site">On site</span></div></div>
+        <div class="it"><b>Vacuum pump · VP-02</b><div class="m"><span>since 24 Nov</span><span class="pill p-site">On site</span></div></div>
+        <div class="it"><b>Generator 10kVA · GN-01</b><div class="m"><span>since 24 Nov</span><span class="pill p-site">On site</span></div></div>
+      </div>
+      <div class="lane"><h4>Kebun Logistics <small>Farah</small><i>7</i></h4>
+        <div class="it bad"><b>Wall saw · WS-01</b><div class="m"><span>due back 25 Nov</span><span class="pill p-bad">Overdue 2d</span></div></div>
+        <div class="it"><b>Hydraulic pack · HP-01</b><div class="m"><span>since 20 Nov</span><span class="pill p-site">On site</span></div></div>
+      </div>
+      <div class="lane"><h4>Putra Heights <small>Wei Jie</small><i>4</i></h4>
+        <div class="it"><b>GPR scanner · SC-02</b><div class="m"><span>since 26 Nov</span><span class="pill p-site">On site</span></div></div>
+        <div class="it"><b>Ferroscan · FS-01</b><div class="m"><span>since 26 Nov</span><span class="pill p-site">On site</span></div></div>
+      </div>
+      <div class="lane shop"><h4>Workshop / repair <small>vendor</small><i>3</i></h4>
+        <div class="it bad"><b>Wall saw · WS-02</b><div class="m"><span>Gearbox — at vendor</span><span class="pill p-rev">Repair</span></div></div>
+        <div class="it"><b>Core drill 160 · CD-05</b><div class="m"><span>Motor rewind</span><span class="pill p-rev">Repair</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== C ===================== -->
+  <section class="opt" id="opt-C">
+    <div class="note"><b>C · Register + detail.</b> A searchable table of every item; click one to see its record, where it has been and its service history. Best for admin / audit and stock take.</div>
+    <div class="tabs"><button class="on">Equipment<i>86</i></button><button>Consumables<i>42</i></button><button>Maintenance<i>6</i></button><button>Movement log</button></div>
+    <div class="gridC">
+      <div class="card" style="overflow:hidden">
+        <div class="tools"><input class="search" placeholder="Search name, tag, serial, site…"><button class="btn">Category</button><button class="btn">Status</button><button class="btn">Site</button></div>
+        <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Item</th><th>Status</th><th>Location</th><th class="hide-sm">Next service</th><th class="hide-sm">Holder</th></tr></thead>
+          <tbody>
+            <tr><td><b>Core drill 350</b><br><code>CD-03 · SN 4471029</code></td><td><span class="pill p-site">On site</span></td><td>Menara Cahaya</td><td class="hide-sm">12 Jan</td><td class="hide-sm">Amir</td></tr>
+            <tr class="sel"><td><b>GPR scanner</b><br><code>SC-01 · SN GX-20931</code></td><td><span class="pill p-bad">Calib. overdue</span></td><td>Store</td><td class="hide-sm" style="color:var(--bad-ink);font-weight:600">24 Nov</td><td class="hide-sm">—</td></tr>
+            <tr><td><b>Wall saw</b><br><code>WS-01 · SN 88120</code></td><td><span class="pill p-bad">Overdue return</span></td><td>Kebun Logistics</td><td class="hide-sm">3 Feb</td><td class="hide-sm">Farah</td></tr>
+            <tr><td><b>Generator 10kVA</b><br><code>GN-02 · SN YM10-552</code></td><td><span class="pill p-warn">Service soon</span></td><td>Store</td><td class="hide-sm">241/250 h</td><td class="hide-sm">—</td></tr>
+            <tr><td><b>Wall saw</b><br><code>WS-02 · SN 88121</code></td><td><span class="pill p-rev">Repair</span></td><td>Vendor workshop</td><td class="hide-sm">—</td><td class="hide-sm">—</td></tr>
+            <tr><td><b>Breaker 30kg</b><br><code>BR-02 · SN 7730</code></td><td><span class="pill p-ok">In store</span></td><td>Store</td><td class="hide-sm">20 Dec</td><td class="hide-sm">—</td></tr>
+            <tr><td><b>Ferroscan</b><br><code>FS-01 · SN PS-1000-31</code></td><td><span class="pill p-site">On site</span></td><td>Putra Heights</td><td class="hide-sm">8 Mar</td><td class="hide-sm">Wei Jie</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="card drawer" style="overflow:hidden">
+        <div class="dh"><span class="pill">Scanner · SC-01</span><h2>GPR scanner</h2><small>Bought Mar 2023 · warranty ended Mar 2025</small></div>
+        <div class="kv">
+          <div><small>Status</small><span class="pill p-bad">Calibration overdue</span></div>
+          <div><small>Location</small><b>Store, shelf B2</b></div>
+          <div><small>Serial no.</small><b>GX-20931</b></div>
+          <div><small>Calibration cert</small><b style="color:var(--bad-ink)">Expired 24 Nov</b></div>
+          <div><small>Days used (90 d)</small><b>38 days · 11 sites</b></div>
+          <div><small>Value</small><b>RM 68,000</b></div>
+        </div>
+        <div class="ct"><h3>History</h3><span>latest first</span></div>
+        <div class="tl">
+          <div class="s"><b>Calibration due</b><small>Reminder sent to Zairul · 17 Nov</small></div>
+          <div class="i"><b>Returned to store</b><small>from Jalan Duta · Nadia · 14 Nov · "OK"</small></div>
+          <div class="o"><b>Out to Jalan Duta</b><small>Nadia · 10 Nov · with tablet TB-02</small></div>
+          <div class="s"><b>Battery replaced</b><small>RM 420 · vendor ScanTech · 2 Oct</small></div>
+        </div>
+        <div class="acts"><button class="btn">Log service</button><button class="btn pri" onclick="openM()">Check out</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Suggestions ===================== -->
+  <section class="opt" id="opt-S">
+    <div class="note">What the module can hold. <b>Core</b> = in the first build, <b>Next</b> = soon after, <b>Later</b> = nice to have. Tell me which to keep or drop.</div>
+    <div class="sug">
+      <div class="card"><h4>Equipment register<span class="tag t1">Core</span></h4><p>Name, tag no., category, brand/model, serial, photo, purchase date &amp; price, warranty, supplier, storage spot.</p></div>
+      <div class="card"><h4>Check out / in by site<span class="tag t1">Core</span></h4><p>Pick a site from Sites, who takes it, expected return. Several items in one go. Return with condition (OK / damaged / lost) and a photo.</p></div>
+      <div class="card"><h4>Consumables &amp; stock<span class="tag t1">Core</span></h4><p>Core bits, blades, diamond wire, PPE, spray, fuel. Stock in, used at which site, reorder level and low-stock alert.</p></div>
+      <div class="card"><h4>Preventive maintenance<span class="tag t1">Core</span></h4><p>Service plans by date (every 3 months) or by run hours (every 250 h). Due / overdue list and reminders.</p></div>
+      <div class="card"><h4>Repair &amp; breakdown log<span class="tag t1">Core</span></h4><p>Report a fault from site, send to vendor, cost, days out of action. Item shows "Repair" until back.</p></div>
+      <div class="card"><h4>QR tag per item<span class="tag t2">Next</span></h4><p>Print QR labels; scan with the phone to check out, return or see history. Xyte already reads QR codes.</p></div>
+      <div class="card"><h4>Calibration &amp; certificates<span class="tag t2">Next</span></h4><p>GPR / Ferroscan calibration, DOSH / PMA certs, insurance. Upload the PDF and get warned before expiry.</p></div>
+      <div class="card"><h4>Kits<span class="tag t2">Next</span></h4><p>Group items into "Coring kit", "Scanning kit", "Wire saw set" and check out the whole kit at once.</p></div>
+      <div class="card"><h4>Book for an upcoming site<span class="tag t2">Next</span></h4><p>Reserve items for a site on the Calendar so two teams don't plan on the same machine.</p></div>
+      <div class="card"><h4>Site page link<span class="tag t2">Next</span></h4><p>Each site's page shows "Equipment on this site" and consumables used, so the job cost is clear.</p></div>
+      <div class="card"><h4>Overdue return alerts<span class="tag t2">Next</span></h4><p>Push notification to the holder and admin when an item is past its return date.</p></div>
+      <div class="card"><h4>Stock take<span class="tag t3">Later</span></h4><p>Monthly count by scanning; shows missing / extra items. Fits with the 5S checks.</p></div>
+      <div class="card"><h4>Usage &amp; cost report<span class="tag t3">Later</span></h4><p>Days used per machine, repair cost per machine, consumables per site / per month. Export to Excel.</p></div>
+      <div class="card"><h4>Personal issue (PPE)<span class="tag t3">Later</span></h4><p>Helmet, boots, harness issued to each team member, with sizes and replace dates.</p></div>
+      <div class="card"><h4>Vehicles<span class="tag t3">Later</span></h4><p>Lorry / van: road tax, insurance, service mileage, which site it went to. Can link to mileage claims.</p></div>
+    </div>
+  </section>
+</div>
+
+<!-- check-out modal -->
+<div class="mask" id="mask" onclick="if(event.target===this)closeM()">
+  <div class="modal">
+    <div class="mh"><h3>Check out / in</h3><button class="btn" onclick="closeM()">Close</button></div>
+    <div class="mb">
+      <div class="seg"><button class="on">Check out to site</button><button>Return to store</button></div>
+      <label>Site<select><option>Menara Cahaya — slab coring (24 Nov – 5 Dec)</option><option>Putra Heights Mall — GPR scanning</option><option>Kebun Logistics Hub — wall sawing</option></select></label>
+      <div class="two"><label>Taken by<select><option>Amir</option><option>Farah</option><option>Wei Jie</option></select></label><label>Return by<input type="date" value="2026-12-05"></label></div>
+      <div class="scan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>Scan QR or search to add items</div>
+      <div class="picked"><div><b>Core drill 250</b> CD-02<span>Ready</span></div><div><b>Coring kit A</b> 6 items<span>Ready</span></div><div><b>Core bit 52 mm</b> × 4<span>consumable · 18 left</span></div></div>
+      <label>Note / condition<input placeholder="e.g. all OK, photo attached"></label>
+    </div>
+    <div class="mf"><button class="btn" onclick="closeM()">Cancel</button><button class="btn pri" onclick="closeM()">Check out 3 lines</button></div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.top button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.top button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.opt').forEach(s=>s.classList.toggle('on',s.id==='opt-'+b.dataset.opt));
+});
+function openM(){document.getElementById('mask').classList.add('on')}
+function closeM(){document.getElementById('mask').classList.remove('on')}
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)));
+</script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from 'react'
+import { Camera, Printer } from 'lucide-react'
+import { Button, Modal } from '../../components/ui'
+import { findQr } from '../../utils/qrCrop'
+import { itemLink, tagFromScan } from './invModel'
+
+// Camera QR reader. Calls onResult(tag) once per code; keeps scanning when `keepOpen`
+// (adding several items to a check-out), otherwise the caller closes it.
+export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen = false }) {
+  const videoRef = useRef(null)
+  const [error, setError] = useState(null)
+  const [last, setLast] = useState('')
+  const [manual, setManual] = useState('')
+  const lastRef = useRef({ text: '', at: 0 })
+  const resultRef = useRef(onResult)
+  useEffect(() => { resultRef.current = onResult }, [onResult])
+
+  useEffect(() => {
+    let stream, timer, stopped = false
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    async function start() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+        if (stopped) { stream.getTracks().forEach(t => t.stop()); return }
+        const v = videoRef.current
+        v.srcObject = stream
+        await v.play()
+        const { default: jsQR } = await import('jsqr')
+        const tick = () => {
+          if (stopped) return
+          if (v.videoWidth) {
+            const scale = Math.min(1, 800 / v.videoWidth)
+            canvas.width = Math.round(v.videoWidth * scale)
+            canvas.height = Math.round(v.videoHeight * scale)
+            ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
+            const code = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' })
+            if (code?.data) {
+              const tag = tagFromScan(code.data)
+              const now = Date.now()
+              // the same label stays in view for a while — only count it again after 2.5 s
+              if (tag && (tag !== lastRef.current.text || now - lastRef.current.at > 2500)) {
+                lastRef.current = { text: tag, at: now }
+                setLast(tag)
+                navigator.vibrate?.(60)
+                resultRef.current(tag)
+              }
+            }
+          }
+          timer = setTimeout(tick, 220)
+        }
+        tick()
+      } catch (err) {
+        setError(err?.name === 'NotAllowedError' ? 'Camera permission was refused. Allow the camera, or type the tag below.' : 'No camera available here. Take a photo of the label or type the tag below.')
+      }
+    }
+    start()
+    return () => { stopped = true; clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()) }
+  }, [])
+
+  async function fromPhoto(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const found = await findQr(file)
+    if (found?.text) { setLast(tagFromScan(found.text)); onResult(tagFromScan(found.text)) }
+    else setError('No QR code found in that photo. Try again closer, or type the tag.')
+  }
+
+  return (
+    <Modal title={title} onClose={onClose} footer={<Button onClick={onClose}>{keepOpen ? 'Done' : 'Cancel'}</Button>}>
+      <div className="iv-scan">
+        {!error && <video ref={videoRef} playsInline muted />}
+        {!error && <span className="iv-scan-box" aria-hidden="true" />}
+        {error && <p className="iv-scan-err">{error}</p>}
+      </div>
+      {last && <p className="iv-scan-last">Read: <b>{last}</b></p>}
+      <div className="iv-scan-alt">
+        <label className="x-btn x-btn-secondary"><Camera />Photo of label<input type="file" accept="image/*" capture="environment" hidden onChange={fromPhoto} /></label>
+        <form onSubmit={e => { e.preventDefault(); if (manual.trim()) { onResult(manual.trim().toUpperCase()); setManual('') } }} style={{ display: 'flex', gap: 8, flex: 1 }}>
+          <input className="x-control" placeholder="or type tag, e.g. CD-03" value={manual} onChange={e => setManual(e.target.value)} />
+          <Button type="submit">Add</Button>
+        </form>
+      </div>
+    </Modal>
+  )
+}
+
+// Printable QR labels: each holds a link to the item, its tag and name.
+export function QrLabels({ items, onClose }) {
+  const [codes, setCodes] = useState({})
+  const [size, setSize] = useState('m')
+
+  useEffect(() => {
+    let alive = true
+    import('qrcode').then(async ({ default: QRCode }) => {
+      const out = {}
+      for (const it of items) out[it.id] = await QRCode.toDataURL(itemLink(it.tag), { margin: 1, width: 360, errorCorrectionLevel: 'M' })
+      if (alive) setCodes(out)
+    })
+    return () => { alive = false }
+  }, [items])
+
+  function print() {
+    const mm = { s: 30, m: 45, l: 62 }[size]
+    const cells = items.map(it => `<div class="l"><img src="${codes[it.id] || ''}"><b>${esc(it.tag)}</b><span>${esc(it.name)}</span></div>`).join('')
+    const w = window.open('', '_blank')
+    if (!w) return
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR labels</title><style>
+      @page{margin:8mm} body{margin:0;font-family:Arial,sans-serif}
+      .g{display:flex;flex-wrap:wrap;gap:4mm}
+      .l{width:${mm}mm;border:0.3mm dashed #999;padding:2mm;text-align:center;break-inside:avoid}
+      .l img{width:100%;display:block} .l b{display:block;font-size:${mm / 3.4}pt;margin-top:1mm}
+      .l span{display:block;font-size:${Math.max(6, mm / 6)}pt;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    </style></head><body><div class="g">${cells}</div></body></html>`)
+    w.document.close()
+    // QR images are data URLs, so they are drawn almost at once
+    setTimeout(() => { w.focus(); w.print() }, 300)
+  }
+
+  const ready = items.every(it => codes[it.id])
+  return (
+    <Modal title={`QR labels · ${items.length} item${items.length === 1 ? '' : 's'}`} size="lg" onClose={onClose}
+      footer={<><Button onClick={onClose}>Close</Button><Button variant="primary" icon={Printer} disabled={!ready} onClick={print}>{ready ? 'Print' : 'Making codes…'}</Button></>}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 13, color: 'var(--x-ink-3)' }}>Label size</span>
+        {[['s', 'Small 30 mm'], ['m', 'Medium 45 mm'], ['l', 'Large 62 mm']].map(([k, l]) => (
+          <button key={k} type="button" className={`iv-chipbtn${size === k ? ' on' : ''}`} onClick={() => setSize(k)}>{l}</button>
+        ))}
+      </div>
+      <div className="iv-labels">
+        {items.map(it => (
+          <div key={it.id} className="iv-label">
+            {codes[it.id] ? <img src={codes[it.id]} alt={`QR for ${it.tag}`} /> : <div className="x-skel" style={{ aspectRatio: '1', height: 'auto' }} />}
+            <b>{it.tag}</b><span>{it.name}</span>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  )
+}
+
+const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))

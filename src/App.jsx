@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import { BrowserRouter, Routes, Route, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   Search, Bell, X, MapPin, Users, Plus, LogOut, Home, Clock, MessageSquare,
-  FileText, Receipt, CheckSquare, FolderOpen, BarChart3, Settings, LayoutGrid, Coffee, Sparkles, Cable, Crosshair, LayoutTemplate, LayoutDashboard, ChevronDown,
+  FileText, Receipt, CheckSquare, FolderOpen, BarChart3, Settings, LayoutGrid, Coffee, Sparkles, Cable, Crosshair, LayoutTemplate, LayoutDashboard, ChevronDown, Package,
 } from 'lucide-react'
 import { supabase } from './supabase'
 import DailyCard from './components/DailyCard'
@@ -21,6 +21,7 @@ const Office = lazy(() => import('./office/OfficePage'))
 const PhotoHome = lazy(() => import('./office/PhotoHome'))
 const Sites = lazy(() => import('./pages/Sites'))
 const SiteDetail = lazy(() => import('./pages/SiteDetail'))
+const Inventory = lazy(() => import('./pages/Inventory'))
 const MapView = lazy(() => import('./pages/MapView'))
 const Team = lazy(() => import('./pages/Team'))
 const CalendarPage = lazy(() => import('./pages/Calendar'))
@@ -73,6 +74,7 @@ const NAV = [
     ? [{ to: '/', label: 'Home', Icon: Home, end: true }, { to: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard }]
     : [{ to: '/', label: 'Dashboard', Icon: Home, end: true }]),
   { to: '/sites', label: 'Sites', Icon: MapPin, match: SITE_VIEWS },
+  { to: '/inventory', label: 'Inventory', Icon: Package },
   { to: '/timecard', label: 'Timecard', Icon: Clock },
   { to: '/team', label: 'Team', Icon: Users },
   { to: '/feed', label: 'Feed', Icon: MessageSquare },
@@ -664,6 +666,7 @@ function AppShell() {
             <Route path="/5s" element={isZairul ? <FiveS /> : <Navigate to="/" replace />} />
             <Route path="/sites" element={<Sites />} />
             <Route path="/sites/:id" element={<SiteDetail />} />
+            <Route path="/inventory" element={<Inventory />} />
             <Route path="/map" element={<MapView />} />
             <Route path="/team" element={<Team />} />
             <Route path="/calendar" element={<CalendarPage />} />
