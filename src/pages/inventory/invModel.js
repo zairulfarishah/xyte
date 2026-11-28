@@ -92,8 +92,10 @@ export const isCertKind = k => ['calibration', 'certificate', 'road_tax', 'insur
 export const MOVE_LABEL = {
   out: 'Out to site', in: 'Returned', issue: 'Issued', return: 'Returned',
   repair_out: 'Sent to repair', repair_in: 'Back from repair', lost: 'Marked lost', found: 'Found',
-  used: 'Used', restock: 'Restocked', adjust: 'Count adjusted',
+  used: 'Used', restock: 'Restocked', adjust: 'Count adjusted', site_used: 'Used on site',
 }
+// Consumable moves that cost money (job cost): direct use, and what didn't come back from a site
+export const USED_KINDS = ['used', 'site_used']
 
 // ── dates ───────────────────────────────────────────────────
 const pad = n => String(n).padStart(2, '0')
@@ -122,7 +124,13 @@ export const num = v => (v === '' || v == null ? null : Number(v))
 
 // ── derived state ───────────────────────────────────────────
 export const isOut = item => item.status === 'site' || item.status === 'issued'
-export const isOverdue = (item, today = todayIso()) => isOut(item) && !!item.due_back && item.due_back < today
+// No "return by" date any more: an item is late when it is still on a site whose job has ended.
+// site_end is filled in by loadInventory from the site's end date (or start date for one-day jobs).
+export const isOverdue = (item, today = todayIso()) => item.status === 'site' && !!item.site_end && item.site_end < today
+export const lateText = (item, today = todayIso()) => {
+  const d = daysBetween(item.site_end, today)
+  return `Site ended ${d <= 1 ? 'yesterday' : `${d} days ago`}`
+}
 
 // state: overdue | soon | ok ; pct: how far through the cycle (0–1); text: "3 days late" / "in 5 days" / "12 h left"
 export function planState(plan, item, today = todayIso()) {
@@ -147,12 +155,38 @@ export function planState(plan, item, today = todayIso()) {
 
 export const isLow = c => Number(c.qty) <= Number(c.reorder_level || 0)
 
+// What of each consumable is still out on each site: [{ consumable_id, site_id, qty, since, by, who: { memberId: qty } }]
+export function consOnSites(moves) {
+  const m = new Map()
+  moves.forEach(x => {
+    const key = `${x.site_id}|${x.consumable_id}`
+    const cur = m.get(key) || { consumable_id: x.consumable_id, site_id: x.site_id, qty: 0, since: x.created_at }
+    if (cur.qty <= 0) cur.since = x.created_at
+    const who = x.member_id || x.by_id || null
+    if (x.kind === 'out') cur.by = who || cur.by || null
+    const d = (x.kind === 'out' ? 1 : -1) * Number(x.qty || 0)
+    cur.qty += d
+    cur.who = cur.who || {}
+    if (who) cur.who[who] = (cur.who[who] || 0) + d
+    m.set(key, cur)
+  })
+  return [...m.values()].map(c => ({ ...c, qty: Math.round(c.qty * 100) / 100 })).filter(c => c.qty > 0)
+}
+// id → times taken out (equipment and consumables share one map; ids are unique uuids)
+function countUse(rows) {
+  const m = new Map()
+  rows.forEach(r => { const id = r.item_id || r.consumable_id; if (id) m.set(id, (m.get(id) || 0) + 1) })
+  return m
+}
+export const consOutOf = (data, consumableId) => (data.consOut || []).filter(c => c.consumable_id === consumableId)
+export const consAtSite = (data, siteId) => (data.consOut || []).filter(c => c.site_id === siteId)
+
 // ── loading ─────────────────────────────────────────────────
 const SITE_COLS = 'id, site_name, location, scheduled_date, end_date, site_status, is_hidden, site_assignments(assignment_role, member_id, work_date)'
 
 export async function loadInventory() {
   const today = todayIso()
-  const [items, cons, plans, logs, bookings, moves, sites, members, cats] = await Promise.all([
+  const [items, cons, plans, logs, bookings, moves, sites, members, cats, consMoves, usage] = await Promise.all([
     supabase.from('inv_items').select('*').order('tag'),
     supabase.from('inv_consumables').select('*').order('name'),
     supabase.from('inv_plans').select('*').eq('active', true),
@@ -162,6 +196,11 @@ export async function loadInventory() {
     supabase.from('sites').select(SITE_COLS).eq('is_hidden', false).in('site_status', ['upcoming', 'ongoing']).order('scheduled_date'),
     supabase.from('team_members').select('id, full_name, short_name, avatar_url, email, is_hidden').order('full_name'),
     supabase.from('inv_categories').select('*').order('sort').order('name'),
+    // Consumables taken to sites: out − back − used gives what is still on each site
+    supabase.from('inv_moves').select('kind, qty, consumable_id, site_id, created_at, member_id, by_id').not('consumable_id', 'is', null).not('site_id', 'is', null)
+      .in('kind', ['out', 'in', 'site_used']).order('created_at').limit(10000),
+    // How often each thing went out (last 6 months) — the check-out cart lists the most used first
+    supabase.from('inv_moves').select('item_id, consumable_id').in('kind', ['out', 'issue', 'used']).gte('created_at', `${addDays(today, -180)}T00:00:00`).limit(20000),
   ])
   const firstError = [items, cons, plans, logs, bookings, moves, sites, members].find(r => r.error)?.error
   if (firstError) throw firstError
@@ -170,16 +209,18 @@ export async function loadInventory() {
 
   // Sites that items, bookings or moves point at but that are finished or hidden still need a name
   const siteMap = new Map((sites.data || []).map(s => [s.id, s]))
-  const missing = [...new Set([...(items.data || []), ...(bookings.data || []), ...(moves.data || [])].map(r => r.site_id).filter(id => id && !siteMap.has(id)))]
+  const consOut = consOnSites(consMoves.data || [])
+  const missing = [...new Set([...(items.data || []), ...(bookings.data || []), ...(moves.data || []), ...consOut].map(r => r.site_id).filter(id => id && !siteMap.has(id)))]
   if (missing.length) {
     const { data } = await supabase.from('sites').select(SITE_COLS).in('id', missing)
     ;(data || []).forEach(s => siteMap.set(s.id, s))
   }
+  const siteEnd = id => { const s = siteMap.get(id); return s ? String(s.end_date || s.scheduled_date || '').slice(0, 10) || null : null }
   return {
-    items: items.data || [], consumables: cons.data || [], plans: plans.data || [],
+    items: (items.data || []).map(i => ({ ...i, site_end: i.status === 'site' ? siteEnd(i.site_id) : null })), consumables: cons.data || [], plans: plans.data || [],
     logs: logs.data || [], bookings: bookings.data || [], moves: moves.data || [],
     activeSites: sites.data || [], siteMap, members: members.data || [],
-    categories: categories(), categoriesReady: !cats.error,
+    categories: categories(), categoriesReady: !cats.error, consOut, popular: countUse(usage.data || []),
   }
 }
 
@@ -245,7 +286,8 @@ export const codePrefix = typed => (/[0-9]$/.test(typed) ? '' : String(typed || 
 // ── movements ───────────────────────────────────────────────
 const batchId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`)
 
-// Out to a site (siteId) or issued to a person (no siteId). consumables: [{ id, qty }] used at the site.
+// Out to a site (siteId) or issued to a person (no siteId). consumables: [{ id, qty }] taken to the site —
+// they leave store stock now; what comes back is settled by returnConsumables.
 export async function checkOut({ itemIds = [], consumables = [], siteId, memberId, dueBack, note, photoUrl, byId }) {
   const batch = batchId()
   const now = new Date().toISOString()
@@ -260,7 +302,23 @@ export async function checkOut({ itemIds = [], consumables = [], siteId, memberI
     }))))
   }
   for (const line of consumables.filter(l => Number(l.qty) > 0)) {
-    await changeStock({ consumableId: line.id, delta: -Number(line.qty), kind: 'used', siteId, memberId, byId, note, batch })
+    await changeStock({ consumableId: line.id, delta: -Number(line.qty), kind: siteId ? 'out' : 'used', siteId, memberId, byId, note, batch })
+  }
+}
+
+// Consumables back from a site. lines: [{ id, siteId, out, back }] — back goes into stock.
+// finished: the rest is logged as used on that site (gone); otherwise it stays on site.
+export async function returnConsumables({ lines = [], finished = true, note, byId, memberId }) {
+  const batch = batchId()
+  for (const l of lines) {
+    const back = Math.min(Number(l.back) || 0, Number(l.out))
+    if (back > 0) await changeStock({ consumableId: l.id, delta: back, kind: 'in', siteId: l.siteId, memberId: memberId || byId, byId, note, batch })
+    const rest = Math.round((Number(l.out) - back) * 100) / 100
+    if (finished && rest > 0) {
+      must(await supabase.from('inv_moves').insert({
+        kind: 'site_used', consumable_id: l.id, qty: rest, site_id: l.siteId, member_id: memberId || byId || null, by_id: byId || null, note: note || null, batch,
+      }))
+    }
   }
 }
 
@@ -357,7 +415,11 @@ export async function importStock(rows, byId) {
 
 // delta < 0 for use; kind: used | restock | adjust
 export async function changeStock({ consumableId, delta, kind, siteId, memberId, byId, note, batch }) {
-  const { data: row } = await supabase.from('inv_consumables').select('qty, reorder_level').eq('id', consumableId).single()
+  const { data: row } = await supabase.from('inv_consumables').select('name, unit, qty, reorder_level').eq('id', consumableId).single()
+  // Taking out more than the store has: stop (someone may have taken some since the page loaded)
+  if (kind !== 'adjust' && Number(delta) < 0 && Number(row?.qty || 0) + Number(delta) < 0) {
+    throw new Error(`Not enough stock — only ${Number(row?.qty || 0)} ${row?.unit || ''} ${row?.name || ''} left in store.`)
+  }
   const qty = Math.max(0, Number(row?.qty || 0) + Number(delta))
   const patch = { qty }
   if (qty > Number(row?.reorder_level || 0)) patch.low_notified_on = null
@@ -462,9 +524,9 @@ export async function runReminders(data) {
       const ids = new Set((stamped || []).map(r => r.id))
       for (const i of late.filter(x => ids.has(x.id))) {
         const where = name(i.site_id) ? ` at "${name(i.site_id)}"` : ''
-        await notifyMany(`${i.tag} ${i.name}${where} was due back ${fmtDate(i.due_back)} — please return it or update the date`, 'Inventory', [...new Set([i.holder_id, i.pic_id].filter(Boolean))], 'inventory')
+        await notifyMany(`${i.tag} ${i.name} is still${where} — the site ended ${fmtDate(i.site_end)}. Please return it to store.`, 'Inventory', [...new Set([i.holder_id, i.pic_id].filter(Boolean))], 'inventory')
       }
-      if (ids.size) await notifyAdmin(`${ids.size} item${ids.size === 1 ? ' is' : 's are'} overdue for return`, 'Inventory', 'inventory')
+      if (ids.size) await notifyAdmin(`${ids.size} item${ids.size === 1 ? ' is' : 's are'} still on finished sites`, 'Inventory', 'inventory')
     }
 
     const itemById = new Map(data.items.map(i => [i.id, i]))

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeftRight, ArrowUp, Boxes, CalendarClock, ChevronDown, ChevronRight, FileSpreadsheet, Tags, MapPin, Package, Plus, QrCode,
+  AlertTriangle, ArrowDownLeft, ArrowUp, ArrowUpRight, Boxes, CalendarClock, ChevronDown, ChevronRight, FileSpreadsheet, Tags, MapPin, Package, Plus, QrCode,
   Warehouse, Wrench,
 } from 'lucide-react'
 import { Button, Card, ErrorState, LoadingState, Page, PageHeader, Tabs } from '../components/ui'
@@ -15,6 +15,7 @@ import {
   BookingForm, CategoryManager, CloseRepairForm, ConsumableForm, FaultForm, ItemForm, PlanForm, ServiceForm, StockForm,
 } from './inventory/Forms'
 import ImportStock from './inventory/ImportStock'
+import ConsDrawer from './inventory/ConsDrawer'
 import ItemDrawer from './inventory/ItemDrawer'
 import { Consumables, Register } from './inventory/Lists'
 import MoveModal from './inventory/MoveModal'
@@ -49,6 +50,7 @@ export default function Inventory() {
   const [params, setParams] = useSearchParams()
 
   const [drawerId, setDrawerId] = useState(null)
+  const [consId, setConsId] = useState(null)
   const [move, setMove] = useState(null)
   const [form, setForm] = useState(null)
   const [labels, setLabels] = useState(null)
@@ -87,6 +89,7 @@ export default function Inventory() {
 
   const ui = useMemo(() => ({
     drawer: id => setDrawerId(id),
+    cons: id => setConsId(id),
     move: initial => setMove(initial || {}),
     form: f => setForm(f),
     labels: items => setLabels(items),
@@ -144,7 +147,8 @@ export default function Inventory() {
                 </div>
               )}
             </div>
-            <Button variant="primary" icon={ArrowLeftRight} onClick={() => setMove({})}>Check out / return</Button>
+            <Button icon={ArrowDownLeft} onClick={() => setMove({ mode: 'in' })}>Return</Button>
+            <Button variant="primary" icon={ArrowUpRight} onClick={() => setMove({ mode: 'out' })}>Check out</Button>
           </>
         )}
       />
@@ -159,7 +163,7 @@ export default function Inventory() {
         <>
           <div className="iv-tops">
             <Kpi tone="blue" icon={Warehouse} value={stats.store} label="In store" extra={stats.newStore > 0 && <span className="iv-top-up" title="Returned to store today"><ArrowUp size={12} />{stats.newStore}</span>} onClick={() => setTab('board')} />
-            <Kpi tone="purple" icon={MapPin} value={stats.atSite} label={stats.late ? `At sites · ${stats.late} overdue` : 'At sites'} onClick={() => ui.list({ status: 'site' })} />
+            <Kpi tone="purple" icon={MapPin} value={stats.atSite} label={stats.late ? `At sites · ${stats.late} not returned` : 'At sites'} onClick={() => ui.list({ status: 'site' })} />
             <Kpi tone="orange" icon={Wrench} value={stats.repair} label="Under repair" onClick={() => setTab('maintenance')} />
             <Kpi tone="yellow" icon={CalendarClock} value={stats.due} label="Maintenance due" onClick={() => setTab('maintenance')} />
             <Kpi tone="red" icon={AlertTriangle} value={stats.low} label="Low stock" onClick={() => setTab('consumables')} />
@@ -190,6 +194,7 @@ export default function Inventory() {
         </>
       )}
 
+      {consId && data && data.consumables.find(c => c.id === consId) && <ConsDrawer consumable={data.consumables.find(c => c.id === consId)} data={data} ui={ui} onClose={() => setConsId(null)} />}
       {drawerItem && <ItemDrawer item={drawerItem} data={data} memberId={memberId} isAdmin={isZairul} ui={ui} onClose={closeDrawer} onChanged={reload} />}
       {move && data && <MoveModal data={data} memberId={memberId} initial={move} onClose={() => setMove(null)} onSaved={done} />}
       {form && data && <FormSwitch form={form} data={data} memberId={memberId} isAdmin={isZairul} onClose={() => setForm(null)} onSaved={done} />}

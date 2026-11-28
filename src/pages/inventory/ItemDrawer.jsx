@@ -5,7 +5,7 @@ import {
 import { Button, ConfirmDialog, StatusBadge } from '../../components/ui'
 import { toast } from '../../utils/toast'
 import {
-  ITEM_STATUS, MOVE_LABEL, catLabel, deleteBooking, deleteItem, deletePlan, fmtDate, fmtTime, hasMeter, isCertKind, isOverdue,
+  ITEM_STATUS, MOVE_LABEL, catLabel, deleteBooking, deleteItem, deletePlan, fmtDate, fmtTime, hasMeter, isCertKind, isOverdue, lateText,
   meterUnit, planKindLabel, planState, rm, setStatus, updateMeter,
 } from './invModel'
 
@@ -62,8 +62,7 @@ export default function ItemDrawer({ item, data, memberId, isAdmin, ui, onClose,
             {item.status === 'site' && <span><b>{siteName(item.site_id) || 'Site'}</b> · {memberName(item.holder_id)} · since {fmtDate(item.out_since)}</span>}
             {item.status === 'issued' && <span>With <b>{memberName(item.holder_id)}</b> since {fmtDate(item.out_since)}</span>}
             {item.status === 'store' && <span>{item.store_spot || 'Store'}</span>}
-            {late && <StatusBadge tone="danger">Due back {fmtDate(item.due_back)}</StatusBadge>}
-            {!late && item.due_back && <span className="iv-mut">Due back {fmtDate(item.due_back)}</span>}
+            {late && <StatusBadge tone="danger">{lateText(item)} — not returned</StatusBadge>}
           </div>
 
           <div className="iv-dr-acts">

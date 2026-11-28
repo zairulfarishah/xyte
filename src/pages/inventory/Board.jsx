@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle, ArrowDownLeft, ArrowRight, Bell, Building2, CalendarClock, ChevronDown, HardHat, MapPin, Package, Plus,
-  Radar, Truck, Warehouse, Wrench, Zap,
+  Radar, Truck, Wrench, Zap,
 } from 'lucide-react'
 import { FilterBar, SearchInput, Select } from '../../components/ui'
 import {
-  MOVE_LABEL, catLabel, catOptions, daysBetween, fmtDate, fmtTime, isLow, isOut, isOverdue, planState, todayIso,
+  MOVE_LABEL, catLabel, catOptions, daysBetween, fmtDate, fmtTime, isLow, isOut, isOverdue, lateText, planState, todayIso,
 } from './invModel'
 
 // Board — one screen of what matters: Store, At sites, Repair, Maintenance due, Low stock,
@@ -55,29 +55,21 @@ export default function Board({ data, ui }) {
       : String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || ''))
   const items = data.items.filter(matchItem).sort(sorter)
 
-  // Store: same-name equipment grouped into one card ("In stock · 12")
-  const storeItems = items.filter(i => i.status === 'store')
-  const storeGroups = (() => {
-    const m = new Map()
-    storeItems.forEach(i => {
-      const k = `${i.name}|${catLabel(i.category)}`
-      if (!m.has(k)) m.set(k, { key: k, name: i.name, items: [] })
-      m.get(k).items.push(i)
-    })
-    return [...m.values()].map(g => ({
-      ...g, photo: g.items.find(i => i.photo_url)?.photo_url, category: g.items[0].category,
-      problem: g.items.some(i => problemOf.get(i.id) === 'bad') ? 'bad' : g.items.some(i => problemOf.has(i.id)) ? 'warn' : null,
-    })).sort((a, b) => (!!b.problem - !!a.problem))
-  })()
-
   const atSites = items.filter(i => i.status === 'site' && (!site || i.site_id === site))
   const siteGroups = (() => {
     const m = new Map()
-    atSites.forEach(i => { if (!m.has(i.site_id)) m.set(i.site_id, []); m.get(i.site_id).push(i) })
-    return [...m.entries()].map(([id, list]) => ({ id, site: data.siteMap.get(id), items: list }))
-      .sort((a, b) => b.items.length - a.items.length)
+    const group = id => { if (!m.has(id)) m.set(id, { id, site: data.siteMap.get(id), items: [], cons: [] }); return m.get(id) }
+    atSites.forEach(i => group(i.site_id).items.push(i))
+    // Consumables still out on each site (taken out, not yet returned / settled)
+    ;(data.consOut || []).forEach(o => {
+      const c = data.consumables.find(x => x.id === o.consumable_id)
+      if (!c || (site && o.site_id !== site) || (cat && catLabel(c.category) !== cat) || status === 'attention') return
+      if (qq && !`${c.code || ''} ${c.name} ${data.siteMap.get(o.site_id)?.site_name || ''}`.toLowerCase().includes(qq)) return
+      group(o.site_id).cons.push({ ...o, c })
+    })
+    return [...m.values()].sort((a, b) => (b.items.length + b.cons.length) - (a.items.length + a.cons.length))
   })()
-  const openSet = openSites || new Set(siteGroups.slice(0, 1).map(g => g.id))
+  const openSet = openSites || new Set()
   const toggleSite = id => setOpenSites(() => { const n = new Set(openSet); n.has(id) ? n.delete(id) : n.add(id); return n })
 
   const repair = items.filter(i => i.status === 'repair')
@@ -87,7 +79,7 @@ export default function Board({ data, ui }) {
     && (!qq || `${c.code || ''} ${c.name}`.toLowerCase().includes(qq)))
     .sort((a, b) => Number(a.qty) / Math.max(1, Number(a.reorder_level)) - Number(b.qty) / Math.max(1, Number(b.reorder_level)))
 
-  const sitesInUse = [...new Set(data.items.filter(i => i.status === 'site').map(i => i.site_id))].map(id => data.siteMap.get(id)).filter(Boolean)
+  const sitesInUse = [...new Set([...data.items.filter(i => i.status === 'site').map(i => i.site_id), ...(data.consOut || []).map(o => o.site_id)])].map(id => data.siteMap.get(id)).filter(Boolean)
 
   // ── drag & drop ─────────────────────────────────────────
   function drop(target) {
@@ -128,58 +120,45 @@ export default function Board({ data, ui }) {
       </FilterBar>
 
       <div className="ivb-lanes">
-        {/* Store */}
-        <Lane tone="store" icon={Warehouse} title="Store" sub="Available in warehouse" count={storeItems.length}
-          drop={dropZone('store', { type: 'store' })} over={over === 'store'}
-          foot={<button type="button" onClick={() => ui.list({})}>View all in store <ArrowRight size={13} /></button>}>
-          {storeGroups.map(g => {
-            const one = g.items.length === 1
-            return (
-              <button key={g.key} type="button" className={`ivb-card${g.problem ? ` ${g.problem}` : ''}${dragId === g.items[0].id ? ' drag' : ''}`}
-                {...dragProps(g.items[0])} onClick={() => (one ? ui.drawer(g.items[0].id) : ui.list({ q: g.name, status: 'store' }))}>
-                <Thumb src={g.photo} category={g.category} />
-                <span className="ivb-c-body">
-                  <b>{g.name}</b>
-                  <small>{g.items[0].tag}{one ? '' : ` +${g.items.length - 1}`}</small>
-                  {g.problem
-                    ? <em className={`ivb-pill ${g.problem === 'bad' ? 'red' : 'amber'}`}>{problemText(g.items.find(i => problemOf.has(i.id)), duePlans, openFault, today)}</em>
-                    : <em className="ivb-pill green">In stock · {g.items.length}</em>}
-                </span>
-                {g.problem === 'bad' && <AlertTriangle size={14} className="ivb-warn-ic" />}
-              </button>
-            )
-          })}
-          {storeGroups.length === 0 && <p className="ivb-empty">Nothing in store{q || cat || status ? ' matches' : ''}.</p>}
-        </Lane>
-
         {/* At sites */}
-        <Lane tone="sites" icon={MapPin} title="At Sites" sub="Equipment assigned to sites" count={siteGroups.length}
+        <Lane tone="sites" icon={MapPin} title="At Sites" sub="Tap a site to see what went out" count={siteGroups.length}
           foot={<button type="button" onClick={() => ui.list({ status: 'site' })}>View all at sites <ArrowRight size={13} /></button>}>
           {siteGroups.map(g => {
             const open = openSet.has(g.id)
             return (
               <div key={g.id} className={`ivb-site${open ? ' open' : ''}${over === g.id ? ' over' : ''}`} {...dropZone(g.id, { type: 'site', siteId: g.id })}>
                 <button type="button" className="ivb-site-h" onClick={() => toggleSite(g.id)} aria-expanded={open}>
-                  {open ? <Building2 size={14} /> : <ChevronDown size={14} className="ivb-rot" />}
+                  <Building2 size={14} />
                   <span>{g.site?.site_name || 'Site'}</span>
-                  <i>{g.items.length}</i>
+                  {g.items.some(i => isOverdue(i, today)) && <AlertTriangle size={13} className="ivb-late-ic" aria-label="Not returned on time" />}
+                  <i>{g.items.length + g.cons.length}</i>
+                  <ChevronDown size={14} className={open ? 'ivb-flip' : ''} />
                 </button>
                 {open && (
                   <>
-                    {g.items.map(i => {
-                      const late = isOverdue(i, today)
-                      return (
-                        <button key={i.id} type="button" className={`ivb-card flat${late ? ' bad' : ''}${dragId === i.id ? ' drag' : ''}`} {...dragProps(i)} onClick={() => ui.drawer(i.id)}>
-                          <Thumb src={i.photo_url} category={i.category} />
-                          <span className="ivb-c-body"><b>{i.name}</b><small>{i.tag}{i.holder_id ? ` · ${firstName(i.holder_id)}` : ''}</small></span>
-                          {late ? <em className="ivb-pill red">Due {fmtDate(i.due_back)}</em> : <em className="ivb-pill green">On site</em>}
+                    <div className="ivb-out">
+                      {g.items.map(i => {
+                        const late = isOverdue(i, today)
+                        return (
+                          <button key={i.id} type="button" className={`ivb-out-row${late ? ' bad' : ''}${dragId === i.id ? ' drag' : ''}`} {...dragProps(i)} onClick={() => ui.drawer(i.id)}>
+                            <Thumb src={i.photo_url} category={i.category} size="sm" />
+                            <span className="ivb-out-t"><b>{i.name}</b><small>{i.tag}{late ? <em> · {lateText(i, today)}</em> : ''}</small></span>
+                            <span className="ivb-out-m"><b>1</b><small>{fmtDate(i.out_since)} · {firstName(i.holder_id) || '—'}</small></span>
+                          </button>
+                        )
+                      })}
+                      {g.cons.map(o => (
+                        <button key={o.consumable_id} type="button" className="ivb-out-row" onClick={() => ui.cons(o.consumable_id)}>
+                          <Thumb src={o.c.photo_url} category={o.c.category} size="sm" />
+                          <span className="ivb-out-t"><b>{o.c.name}</b><small>{o.c.code || 'Consumable'}</small></span>
+                          <span className="ivb-out-m"><b>{o.qty} {o.c.unit}</b><small>{fmtDate(o.since)} · {firstName(o.by) || '—'}</small></span>
                         </button>
-                      )
-                    })}
+                      ))}
+                    </div>
                     <div className="ivb-site-acts">
                       {g.site && <Link to={`/sites/${g.id}`}>Open site</Link>}
                       <button type="button" onClick={() => ui.move({ mode: 'out', siteId: g.id })}><Plus size={12} /> Send items</button>
-                      <button type="button" onClick={() => ui.move({ mode: 'in', itemIds: g.items.map(i => i.id) })}><ArrowDownLeft size={12} /> Return all</button>
+                      <button type="button" onClick={() => ui.move({ mode: 'in', itemIds: g.items.map(i => i.id), consReturn: g.cons.map(o => ({ id: o.consumable_id, siteId: g.id })) })}><ArrowDownLeft size={12} /> Return all</button>
                     </div>
                   </>
                 )}
@@ -276,21 +255,14 @@ function catIcon(category, size) {
   return <Package size={size} />
 }
 
+export function CatIcon({ category, size }) { return catIcon(category, size) }
+
 export function Thumb({ src, category, size }) {
   return (
     <span className={`ivb-thumb${size ? ` ${size}` : ''}`}>
       {src ? <img src={src} alt="" loading="lazy" /> : catIcon(category, size === 'sm' ? 15 : 20)}
     </span>
   )
-}
-
-function problemText(item, duePlans, openFault, today) {
-  if (!item) return 'Needs attention'
-  if (isOverdue(item, today)) return `Due back ${fmtDate(item.due_back)}`
-  const f = openFault(item.id)
-  if (f) return 'Fault reported'
-  const d = duePlans.find(x => x.item.id === item.id)
-  return d ? `${d.p.title} ${d.st.state === 'overdue' ? 'overdue' : 'due soon'}` : 'Needs attention'
 }
 
 // ── Recent activities · Alerts · Overview ──────────────────
@@ -301,7 +273,7 @@ function BottomRow({ data, ui, duePlans, today }) {
   const recent = data.moves.slice(0, 4)
 
   const alerts = [
-    ...data.items.filter(i => isOverdue(i, today)).map(i => ({ lvl: 0, text: `${i.name} (${i.tag}) was due back ${fmtDate(i.due_back)}`, go: () => ui.drawer(i.id) })),
+    ...data.items.filter(i => isOverdue(i, today)).map(i => ({ lvl: 0, text: `${i.name} (${i.tag}) still at ${data.siteMap.get(i.site_id)?.site_name || 'site'} — ${lateText(i, today).toLowerCase()}`, go: () => ui.drawer(i.id) })),
     ...data.logs.filter(l => l.status === 'open').map(l => { const i = itemOf.get(l.item_id); return i && { lvl: 0, text: `${i.name} (${i.tag}) fault: ${l.title}`, go: () => ui.drawer(i.id) } }).filter(Boolean),
     ...data.consumables.filter(isLow).map(c => ({ lvl: 0, text: `${c.name}${c.code ? ` (${c.code})` : ''} is low on stock (${Number(c.qty)} left)`, go: () => ui.form({ type: 'stock', consumable: c, mode: 'restock' }) })),
     ...duePlans.map(x => ({ lvl: x.st.state === 'overdue' ? 0 : 1, text: `${x.item.name} (${x.item.tag}) ${x.p.title.toLowerCase()} ${x.st.state === 'overdue' ? 'overdue' : `due ${x.p.next_due ? fmtDate(x.p.next_due, true) : 'soon'}`}`, go: () => ui.drawer(x.item.id) })),

@@ -3,7 +3,7 @@ import { Boxes, Minus, Pencil, Plus, QrCode, SlidersHorizontal } from 'lucide-re
 import { Button, EmptyState, FilterBar, SearchInput, Select, StatusBadge } from '../../components/ui'
 import { Thumb } from './Board'
 import {
-  ITEM_STATUS, catLabel, catOptions, fmtDate, isLow, isOverdue, planState, rm, todayIso,
+  ITEM_STATUS, USED_KINDS, catLabel, catOptions, consOutOf, fmtDate, isLow, isOverdue, lateText, planState, rm, todayIso,
 } from './invModel'
 
 const PAGE = 60
@@ -66,9 +66,9 @@ export function Register({ data, ui, init }) {
                   <tr key={i.id} className="x-click" onClick={() => ui.drawer(i.id)}>
                     <td onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${i.tag}`} checked={sel.has(i.id)} onChange={() => toggle(i.id)} /></td>
                     <td><div className="ivb-cell"><Thumb src={i.photo_url} category={i.category} size="sm" /><div><span className="x-t">{i.name}</span><span className="x-m">{i.tag}{i.serial_no ? ` · SN ${i.serial_no}` : ''}</span></div></div></td>
-                    <td>{isOverdue(i, today) ? <StatusBadge tone="danger">Overdue return</StatusBadge> : <StatusBadge map={ITEM_STATUS} value={i.status} />}</td>
+                    <td>{isOverdue(i, today) ? <StatusBadge tone="danger">{lateText(i, today)}</StatusBadge> : <StatusBadge map={ITEM_STATUS} value={i.status} />}</td>
                     <td><span className="x-t">{i.status === 'site' ? data.siteMap.get(i.site_id)?.site_name || 'Site' : i.status === 'issued' ? member(i.holder_id) : i.status === 'store' ? (i.store_spot || 'Store') : '—'}</span>
-                      {(i.status === 'site') && <span className="x-m">{member(i.holder_id)}{i.due_back ? ` · back ${fmtDate(i.due_back)}` : ''}</span>}</td>
+                      {(i.status === 'site') && <span className="x-m">{member(i.holder_id)}{i.out_since ? ` · since ${fmtDate(i.out_since)}` : ''}</span>}</td>
                     <td className="iv-hide-sm">{nd ? <span className={`iv-due ${nd.st.state}`}>{nd.p.title} · {fmtDate(nd.p.next_due)}<small>{nd.st.text}</small></span> : <span className="iv-mut">—</span>}</td>
                     <td className="iv-hide-sm">{catLabel(i.category)}</td>
                     <td className={`iv-hide-md iv-cond${i.condition === 'Needs repair' ? ' bad' : ''}`}>{i.condition || '—'}</td>
@@ -97,7 +97,7 @@ export function Consumables({ data, ui }) {
   // Used per site over the loaded log (last 300 movements)
   const usedBySite = useMemo(() => {
     const m = new Map()
-    data.moves.filter(x => x.kind === 'used' && x.consumable_id).forEach(x => {
+    data.moves.filter(x => USED_KINDS.includes(x.kind) && x.consumable_id).forEach(x => {
       const c = data.consumables.find(y => y.id === x.consumable_id)
       const key = x.site_id || 'none'
       const cur = m.get(key) || { qty: 0, cost: 0, lines: 0 }
@@ -128,16 +128,19 @@ export function Consumables({ data, ui }) {
                 {rows.map(c => {
                   const low = isLow(c)
                   const pct = Math.min(1, Number(c.qty) / Math.max(1, Number(c.reorder_level || 0) * 2))
+                  const out = consOutOf(data, c.id)
+                  const outQty = Math.round(out.reduce((s, o) => s + o.qty, 0) * 100) / 100
                   return (
-                    <tr key={c.id}>
+                    <tr key={c.id} className="x-click" onClick={() => ui.cons(c.id)}>
                       <td><div className="ivb-cell"><Thumb src={c.photo_url} category={c.category} size="sm" /><div><span className="x-t">{c.name}</span><span className="x-m">{c.code ? `${c.code} · ` : ''}{catLabel(c.category)}{c.store_spot ? ` · ${c.store_spot}` : ''}{c.supplier ? ` · ${c.supplier}` : ''}</span></div></div></td>
                       <td>
                         <div className="iv-stock"><b>{Number(c.qty)} {c.unit}</b>{low && <StatusBadge tone="danger">Low</StatusBadge>}</div>
                         <div className="iv-bar"><i style={{ width: `${pct * 100}%`, background: low ? 'var(--x-danger)' : pct < 0.75 ? 'var(--x-warning)' : 'var(--x-success)' }} /></div>
+                        {outQty > 0 && <small className="iv-mut" style={{ display: 'block', marginTop: 3 }} title={out.map(o => `${data.siteMap.get(o.site_id)?.site_name || 'Site'}: ${o.qty}`).join('\n')}>+{outQty} {c.unit} on {out.length} site{out.length === 1 ? '' : 's'}</small>}
                       </td>
                       <td className="iv-hide-sm">{Number(c.reorder_level)} {c.unit}</td>
                       <td className="iv-hide-md x-num">{rm(c.unit_cost)}</td>
-                      <td className="iv-row-acts">
+                      <td className="iv-row-acts" onClick={e => e.stopPropagation()}>
                         <Button size="sm" icon={Minus} onClick={() => ui.form({ type: 'stock', consumable: c, mode: 'used' })}>Use</Button>
                         <Button size="sm" icon={Plus} onClick={() => ui.form({ type: 'stock', consumable: c, mode: 'restock' })}>Restock</Button>
                         <Button size="sm" iconOnly icon={SlidersHorizontal} title="Adjust count" aria-label="Adjust count" onClick={() => ui.form({ type: 'stock', consumable: c, mode: 'adjust' })} />

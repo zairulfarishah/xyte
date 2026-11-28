@@ -1,98 +1,204 @@
-import { useMemo, useState } from 'react'
-import { Package, QrCode, Trash2, X } from 'lucide-react'
-import { Field, Modal, Segmented, StatusBadge } from '../../components/ui'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronUp, Minus, Plus, QrCode, Search, ShoppingCart, X } from 'lucide-react'
 import { activeMembers } from '../../utils/members'
 import { toast } from '../../utils/toast'
-import { FileButton, FormFoot } from './Forms'
+import { CatIcon } from './Board'
+import { FileButton } from './Forms'
 import { QrScanner } from './QrTools'
 import {
-  ITEM_STATUS, bookingClashes, checkIn, checkOut, fmtDate, isOut, siteLabel, sitePic, todayIso,
+  ITEM_STATUS, bookingClashes, catLabel, checkIn, checkOut, fmtDate, isOut, returnConsumables, siteLabel, todayIso,
 } from './invModel'
 
-// One dialog for both directions. initial: { mode: 'out'|'in', itemIds?, siteId? }
+// Check out / return as a "cart": cards on the left, drag (or tap +) into the cart on the right.
+// Everything is logged under the person signed in. There is no "return by" date — the return is
+// dated when someone presses Return.
+// initial: { mode: 'out'|'in', itemIds?, siteId?, person?, consIds? (out), consReturn?: [{ id, siteId }] (in) }
+
+const r2 = n => Math.round(Number(n) * 100) / 100
+// Cart keys: equipment i:<id>; consumable going out c:<id>; consumable coming back b:<id>|<siteId>
+const keyOf = l => (l.k === 'eq' ? `i:${l.id}` : l.siteId ? `b:${l.id}|${l.siteId}` : `c:${l.id}`)
+// qty = brought back — left blank so the user has to say (0 if none came back); out = what went (yours, or the site total)
+const backLine = (o, out = o.qty) => ({ k: 'cons', id: o.consumable_id, siteId: o.site_id, out, qty: '' })
+const mineOf = (o, memberId) => Math.round(Math.max(0, Number(o.who?.[memberId] || 0)) * 100) / 100
+
 export default function MoveModal({ data, memberId, initial = {}, onClose, onSaved }) {
   const [mode, setMode] = useState(initial.mode || 'out')
-  const [target, setTarget] = useState(initial.siteId ? 'site' : initial.person ? 'person' : 'site') // site | person
-  const [siteId, setSiteId] = useState(initial.siteId || '')
-  const [holder, setHolder] = useState(() => initial.siteId ? sitePic(data.activeSites.find(s => s.id === initial.siteId)) || memberId || '' : memberId || '')
-  const [dueBack, setDueBack] = useState(() => data.activeSites.find(s => s.id === initial.siteId)?.end_date || '')
-  const [ids, setIds] = useState(() => new Set(initial.itemIds || []))
-  const [lines, setLines] = useState([]) // consumables: [{ id, qty }]
+  const [target, setTarget] = useState(initial.person ? 'person' : 'site')
+  const [siteId, setSiteId] = useState(initial.mode === 'in' ? '' : initial.siteId || '')
+  const [person, setPerson] = useState(initial.person || '')
+  const [from, setFrom] = useState(initial.mode === 'in' ? initial.siteId || '' : '') // return: which site / person
+  const [cart, setCart] = useState(() => [
+    ...(initial.itemIds || []).map(id => ({ k: 'eq', id })),
+    ...(initial.consIds || []).map(id => ({ k: 'cons', id, qty: 1 })),
+    ...(initial.consReturn || []).map(r => (data.consOut || []).find(o => o.consumable_id === r.id && o.site_id === r.siteId)).filter(Boolean).map(backLine),
+  ])
+  const [tab, setTab] = useState(initial.consIds?.length || (initial.consReturn?.length && !initial.itemIds?.length) ? 'cons' : 'eq')
+  const [cat, setCat] = useState('')
+  const [q, setQ] = useState('')
   const [condition, setCondition] = useState('ok')
   const [fault, setFault] = useState('')
+  const [finished, setFinished] = useState(true)
   const [note, setNote] = useState('')
   const [photo, setPhoto] = useState('')
-  const [q, setQ] = useState('')
   const [scan, setScan] = useState(false)
+  const [over, setOver] = useState(false)
+  const [sheet, setSheet] = useState(false)
+  const [warnKey, setWarnKey] = useState(null) // line that hit its limit (shows the red message)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const warnTimer = useRef(null)
 
-  const byId = useMemo(() => new Map(data.items.map(i => [i.id, i])), [data.items])
-  const picked = [...ids].map(id => byId.get(id)).filter(Boolean)
-  // Out also takes items already on another site or with a person: a direct transfer
-  const canPick = i => (mode === 'out' ? ['store', 'site', 'issued'].includes(i.status) : isOut(i))
-  const wrongState = picked.filter(i => !canPick(i))
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape' && !scan) onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('keydown', onKey); clearTimeout(warnTimer.current) }
+  }, [onClose, scan])
 
-  // Search results: items, and consumables used at the site
-  const results = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    if (!s) return []
-    const items = data.items.filter(i => canPick(i) && !ids.has(i.id) && `${i.tag} ${i.name} ${i.serial_no || ''}`.toLowerCase().includes(s)).slice(0, 8)
-    const cons = mode === 'out' && target === 'site' ? data.consumables.filter(c => c.name.toLowerCase().includes(s) && !lines.some(l => l.id === c.id)).slice(0, 5) : []
-    return [...items.map(i => ({ type: 'item', i })), ...cons.map(c => ({ type: 'cons', c }))]
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, data, ids, mode, target, lines])
+  const me = data.members.find(m => m.id === memberId)
+  const itemById = useMemo(() => new Map(data.items.map(i => [i.id, i])), [data.items])
+  const consById = useMemo(() => new Map(data.consumables.map(c => [c.id, c])), [data.consumables])
+  const inCart = new Set(cart.map(keyOf))
+  const siteName = id => data.siteMap.get(id)?.site_name || 'Site'
+  const memberName = id => data.members.find(m => m.id === id)?.full_name || 'Someone'
+  const canOut = i => ['store', 'site', 'issued'].includes(i.status)
+  const pop = id => data.popular?.get(id) || 0
+  const rank = i => (i.status === 'store' ? 0 : canOut(i) ? 1 : 2)
 
-  // Items out at the chosen site (return mode quick-pick)
-  const outGroups = useMemo(() => {
+  function switchMode(m) { setMode(m); setCart([]); setQ(''); setFrom(''); setError(null) }
+
+  // Return: where things are out (site, or a person for personal issue), and how much of it is yours
+  const groups = useMemo(() => {
     const g = new Map()
+    const at = (key, label, siteId) => { if (!g.has(key)) g.set(key, { key, label, siteId, n: 0, mine: 0 }); return g.get(key) }
     data.items.filter(isOut).forEach(i => {
-      const key = i.site_id || `p:${i.holder_id}`
-      if (!g.has(key)) g.set(key, { key, label: i.site_id ? data.siteMap.get(i.site_id)?.site_name || 'Site' : `${data.members.find(m => m.id === i.holder_id)?.full_name || 'Someone'} (personal)`, items: [] })
-      g.get(key).items.push(i)
+      const x = at(i.site_id || `p:${i.holder_id}`, i.site_id ? siteName(i.site_id) : `${memberName(i.holder_id)} (personal)`, i.site_id)
+      x.n++; if (i.holder_id === memberId) x.mine++
     })
-    return [...g.values()]
-  }, [data])
+    ;(data.consOut || []).forEach(o => { const x = at(o.site_id, siteName(o.site_id), o.site_id); x.n++; if (mineOf(o, memberId) > 0) x.mine++ })
+    return [...g.values()].sort((a, b) => (b.mine > 0) - (a.mine > 0) || a.label.localeCompare(b.label))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, memberId])
 
-  function add(id) { setIds(p => new Set(p).add(id)); setQ('') }
-  function remove(id) { setIds(p => { const n = new Set(p); n.delete(id); return n }) }
+  // Choosing a site fills the cart with what you took there (or everything, if none of it is yours)
+  function pickFrom(key) {
+    const eqAll = data.items.filter(i => isOut(i) && (i.site_id || `p:${i.holder_id}`) === key)
+    const consAll = (data.consOut || []).filter(o => o.site_id === key)
+    const eqMine = eqAll.filter(i => i.holder_id === memberId)
+    const consMine = consAll.filter(o => mineOf(o, memberId) > 0)
+    const mine = eqMine.length + consMine.length > 0
+    setFrom(key); setQ(''); setCat(''); setError(null)
+    setCart([
+      ...(mine ? eqMine : eqAll).map(i => ({ k: 'eq', id: i.id })),
+      ...(mine ? consMine.map(o => backLine(o, mineOf(o, memberId))) : consAll.map(o => backLine(o))),
+    ])
+    setTab(eqAll.length ? 'eq' : 'cons')
+  }
+  const choosing = mode === 'in' && !from && cart.length === 0
+
+  // Left-hand cards
+  const s = q.trim().toLowerCase()
+  const eqCards = data.items.filter(i => i.status !== 'retired'
+    && (mode === 'out' || (isOut(i) && (!from || (i.site_id || `p:${i.holder_id}`) === from)))
+    && (!cat || catLabel(i.category) === cat)
+    && (!s || `${i.tag} ${i.name} ${i.serial_no || ''} ${i.brand || ''} ${i.model || ''}`.toLowerCase().includes(s)))
+    // Check out: what's in store first, then what can be moved, then what can't; inside each, most often taken first
+    .sort((a, b) => (mode === 'out' ? rank(a) - rank(b) || pop(b.id) - pop(a.id) : 0) || a.tag.localeCompare(b.tag, undefined, { numeric: true }))
+  const consCards = mode === 'out'
+    ? data.consumables.filter(c => (!cat || catLabel(c.category) === cat) && (!s || `${c.code || ''} ${c.name}`.toLowerCase().includes(s)))
+      .map(c => ({ key: `c:${c.id}`, c, line: { k: 'cons', id: c.id, qty: 1 }, off: Number(c.qty) <= 0 }))
+      .sort((a, b) => a.off - b.off || pop(b.c.id) - pop(a.c.id) || a.c.name.localeCompare(b.c.name))
+    : (data.consOut || []).filter(o => (!from || o.site_id === from)).map(o => ({ key: `b:${o.consumable_id}|${o.site_id}`, c: consById.get(o.consumable_id), o, line: backLine(o) }))
+      .filter(x => x.c && (!cat || catLabel(x.c.category) === cat) && (!s || `${x.c.code || ''} ${x.c.name} ${siteName(x.o.site_id)}`.toLowerCase().includes(s)))
+  const catNames = [...new Set([...data.items.filter(i => i.status !== 'retired').map(i => catLabel(i.category)), ...data.consumables.map(c => catLabel(c.category))])].filter(Boolean).sort()
+
+  function add(line) {
+    const key = keyOf(line)
+    if (inCart.has(key)) return
+    if (line.k === 'eq') {
+      const i = itemById.get(line.id)
+      if (!i) return
+      if (mode === 'out' ? !canOut(i) : !isOut(i)) return toast(`${i.tag} is ${ITEM_STATUS[i.status]?.label.toLowerCase()} — can't ${mode === 'out' ? 'check it out' : 'return it'}`, { tone: 'warn' })
+    } else if (mode === 'out' && Number(consById.get(line.id)?.qty || 0) <= 0) {
+      return toast(`${consById.get(line.id)?.name} is out of stock`, { tone: 'warn' })
+    }
+    setCart(p => [...p, line])
+    setError(null)
+  }
+  const remove = key => setCart(p => p.filter(l => keyOf(l) !== key))
+
+  // Quantity can't go past what's available: store stock (out) or what went to the site (return)
+  function setQty(line, raw) {
+    const key = keyOf(line)
+    const max = line.siteId ? Number(line.out) : Number(consById.get(line.id)?.qty || 0)
+    let v = raw === '' ? '' : Number(raw)
+    if (v !== '' && (Number.isNaN(v) || v < 0)) v = 0
+    if (v !== '' && v > max) {
+      v = max
+      setWarnKey(key)
+      clearTimeout(warnTimer.current)
+      warnTimer.current = setTimeout(() => setWarnKey(null), 2600)
+    }
+    setCart(p => p.map(l => (keyOf(l) === key ? { ...l, qty: v } : l)))
+  }
+
   function onScan(tag) {
-    const item = data.items.find(i => i.tag === tag)
-    if (!item) return toast(`No item with tag ${tag}`, { tone: 'err' })
-    if (!canPick(item)) return toast(`${tag} is ${ITEM_STATUS[item.status]?.label.toLowerCase()} — can't ${mode === 'out' ? 'check out' : 'return'} it`, { tone: 'warn' })
-    add(item.id)
-    toast(`${tag} added`, { ms: 1500 })
-  }
-  function pickSite(id) {
-    setSiteId(id)
-    const s = data.activeSites.find(x => x.id === id)
-    if (s) { setDueBack(s.end_date || s.scheduled_date || ''); const pic = sitePic(s); if (pic) setHolder(pic) }
+    const t = tag.toUpperCase()
+    const item = data.items.find(i => i.tag === t)
+    if (item) { add({ k: 'eq', id: item.id }); return toast(`${t} added`, { ms: 1500 }) }
+    const c = data.consumables.find(x => (x.code || '').toUpperCase() === t)
+    if (c && mode === 'out') { add({ k: 'cons', id: c.id, qty: 1 }); return toast(`${c.name} added`, { ms: 1500 }) }
+    toast(`Nothing with code ${t}`, { tone: 'err' })
   }
 
-  const site = data.activeSites.find(s => s.id === siteId) || data.siteMap.get(siteId)
-  const clashes = mode === 'out' && target === 'site'
-    ? picked.flatMap(i => bookingClashes(data.bookings, i.id, todayIso(), dueBack || todayIso()).filter(b => b.site_id !== siteId).map(b => ({ i, b })))
+  // Drag & drop
+  function dragProps(line, off) {
+    if (off) return {}
+    return { draggable: true, onDragStart: e => { e.dataTransfer.setData('text/plain', JSON.stringify(line)); e.dataTransfer.effectAllowed = 'copy' } }
+  }
+  const dropProps = {
+    onDragOver: e => { e.preventDefault(); if (!over) setOver(true) },
+    onDragLeave: e => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false) },
+    onDrop: e => { e.preventDefault(); setOver(false); try { add(JSON.parse(e.dataTransfer.getData('text/plain'))) } catch { /* not a card */ } },
+  }
+
+  const eqLines = cart.filter(l => l.k === 'eq').map(l => itemById.get(l.id)).filter(Boolean)
+  const consLines = cart.filter(l => l.k === 'cons')
+  const site = data.activeSites.find(x => x.id === siteId) || data.siteMap.get(siteId)
+  const moving = mode === 'out' ? eqLines.filter(i => isOut(i) && !(target === 'site' && i.site_id === siteId)) : []
+  const clashes = mode === 'out' && target === 'site' && siteId
+    ? eqLines.flatMap(i => bookingClashes(data.bookings, i.id, todayIso(), site?.end_date || todayIso()).filter(b => b.site_id !== siteId).map(b => ({ i, b })))
     : []
 
   async function save() {
     setError(null)
-    if (!picked.length && !lines.length) return setError('Add at least one item.')
-    if (wrongState.length) return setError(`${wrongState.map(i => i.tag).join(', ')} can't be ${mode === 'out' ? 'checked out' : 'returned'} now — remove ${wrongState.length === 1 ? 'it' : 'them'}.`)
+    if (!cart.length) return setError('The cart is empty.')
+    if (mode === 'in') {
+      const blank = consLines.find(l => l.qty === '' || l.qty == null)
+      if (blank) return setError(`How many ${consById.get(blank.id)?.name} came back? Enter 0 if none.`)
+    }
     if (mode === 'out') {
       if (target === 'site' && !siteId) return setError('Choose the site.')
-      if (!holder) return setError(target === 'site' ? 'Who is taking it?' : 'Who is it issued to?')
-      const over = lines.find(l => Number(l.qty) > Number(data.consumables.find(c => c.id === l.id)?.qty || 0))
-      if (over) return setError(`Not enough ${data.consumables.find(c => c.id === over.id)?.name} in stock.`)
+      if (target === 'person' && !person) return setError('Who is it issued to?')
+      const bad = consLines.find(l => !(Number(l.qty) > 0))
+      if (bad) return setError(`Enter a quantity for ${consById.get(bad.id)?.name}.`)
+      const short = consLines.find(l => Number(l.qty) > Number(consById.get(l.id)?.qty || 0))
+      if (short) return setError(`Not enough stock — only ${Number(consById.get(short.id)?.qty || 0)} ${consById.get(short.id)?.unit} ${consById.get(short.id)?.name} in store.`)
+    } else if (eqLines.length && condition === 'damaged' && !fault.trim() && !note.trim()) {
+      return setError('Say what is damaged.')
     }
-    if (mode === 'in' && condition === 'damaged' && !fault.trim() && !note.trim()) return setError('Say what is damaged.')
     setBusy(true)
     try {
       if (mode === 'out') {
-        await checkOut({ itemIds: picked.map(i => i.id), consumables: lines, siteId: target === 'site' ? siteId : null, memberId: holder, dueBack, note, photoUrl: photo, byId: memberId })
-        toast(`${picked.length + lines.length} line${picked.length + lines.length === 1 ? '' : 's'} checked out${site && target === 'site' ? ` to ${site.site_name}` : ''}`)
+        await checkOut({
+          itemIds: eqLines.map(i => i.id), consumables: consLines.map(l => ({ id: l.id, qty: Number(l.qty) })),
+          siteId: target === 'site' ? siteId : null, memberId: target === 'site' ? memberId : person,
+          dueBack: null, note, photoUrl: photo, byId: memberId,
+        })
+        toast(`${cart.length} line${cart.length === 1 ? '' : 's'} checked out ${target === 'site' ? `to ${site?.site_name || 'site'}` : `to ${memberName(person)}`}`)
       } else {
-        await checkIn({ items: picked, condition, note, photoUrl: photo, byId: memberId, faultText: fault })
-        toast(`${picked.length} item${picked.length === 1 ? '' : 's'} ${condition === 'lost' ? 'marked lost' : condition === 'damaged' ? 'returned to repair' : 'returned to store'}`)
+        if (eqLines.length) await checkIn({ items: eqLines, condition, note, photoUrl: photo, byId: memberId, faultText: fault })
+        if (consLines.length) await returnConsumables({ lines: consLines.map(l => ({ id: l.id, siteId: l.siteId, out: l.out, back: Number(l.qty) || 0 })), finished, note, byId: memberId, memberId })
+        toast(`${cart.length} line${cart.length === 1 ? '' : 's'} returned${consLines.length && finished ? ' — consumables not brought back counted as used' : ''}`)
       }
       onSaved()
     } catch (err) {
@@ -100,117 +206,224 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
     } finally { setBusy(false) }
   }
 
-  const count = picked.length + lines.length
+  const goLabel = busy ? 'Saving…'
+    : mode === 'out' ? (cart.length ? `Check out ${cart.length} ${target === 'site' ? 'to site' : 'to person'}` : 'Check out')
+      : (cart.length ? `Return ${cart.length}` : 'Return')
+
   return (
     <>
-      <Modal title="Check out / return" size="lg" onClose={onClose}
-        footer={<FormFoot error={error} busy={busy} onCancel={onClose} label={mode === 'out' ? `Check out ${count || ''}` : `Return ${count || ''}`} />}>
-        <form id="iv-form" className="iv-form" onSubmit={e => { e.preventDefault(); save() }}>
-          <Segmented label="Direction" value={mode} onChange={m => { setMode(m); setIds(new Set()); setLines([]) }}
-            options={[{ key: 'out', label: 'Check out' }, { key: 'in', label: 'Return' }]} />
-
-          {mode === 'out' && (
-            <>
-              <Segmented label="To" value={target} onChange={setTarget}
-                options={[{ key: 'site', label: 'To a site' }, { key: 'person', label: 'Issue to a person (PPE, tablet…)' }]} />
-              <div className="iv-g2">
-                {target === 'site' && (
-                  <Field label="Site">
-                    <select className="x-select" value={siteId} onChange={e => pickSite(e.target.value)}>
-                      <option value="">Choose a site…</option>
-                      {data.activeSites.map(s => <option key={s.id} value={s.id}>{siteLabel(s)}</option>)}
-                    </select>
-                  </Field>
-                )}
-                <Field label={target === 'site' ? 'Taken by' : 'Issued to'}>
-                  <select className="x-select" value={holder} onChange={e => setHolder(e.target.value)}>
-                    <option value="">Choose…</option>
-                    {activeMembers(data.members).map(m => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-                  </select>
-                </Field>
-                <Field label="Return by" hint={target === 'site' ? 'Defaults to the site end date' : 'Leave empty for personal issue'}>
-                  <input className="x-control" type="date" value={dueBack || ''} onChange={e => setDueBack(e.target.value)} />
-                </Field>
-              </div>
-            </>
-          )}
-
-          {mode === 'in' && outGroups.length > 0 && (
-            <div className="iv-quick">
-              <span>Return everything from:</span>
-              {outGroups.map(g => (
-                <button key={g.key} type="button" className="iv-chipbtn" onClick={() => setIds(p => { const n = new Set(p); g.items.forEach(i => n.add(i.id)); return n })}>
-                  {g.label} <i>{g.items.length}</i>
-                </button>
-              ))}
+      <div className="ivc-bg" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+        <div className="ivc" role="dialog" aria-modal="true" aria-label="Check out / return">
+          <header className="ivc-hd">
+            <h2>{mode === 'out' ? 'Check out' : 'Return'}</h2>
+            <div className="ivc-seg">
+              <button type="button" className={mode === 'out' ? 'on' : ''} onClick={() => switchMode('out')}>Check out</button>
+              <button type="button" className={mode === 'in' ? 'on' : ''} onClick={() => switchMode('in')}>Return</button>
             </div>
-          )}
-
-          <div className="iv-add">
-            <div className="iv-add-in">
-              <input className="x-control" placeholder={mode === 'out' ? 'Search item or consumable…' : 'Search items that are out…'} value={q} onChange={e => setQ(e.target.value)} />
-              <button type="button" className="x-btn x-btn-secondary" onClick={() => setScan(true)}><QrCode />Scan</button>
-            </div>
-            {results.length > 0 && (
-              <div className="iv-results">
-                {results.map(r => r.type === 'item'
-                    ? <button key={r.i.id} type="button" onClick={() => add(r.i.id)}><b>{r.i.tag}</b>{r.i.name}<small>{isOut(r.i) ? `at ${data.siteMap.get(r.i.site_id)?.site_name || 'person'}` : r.i.store_spot || ''}</small></button>
-                    : <button key={`c${r.c.id}`} type="button" onClick={() => { setLines(p => [...p, { id: r.c.id, qty: 1 }]); setQ('') }}><Package size={14} />{r.c.name}<small>{r.c.qty} {r.c.unit} left</small></button>)}
+            {mode === 'out' && (
+              <div className="ivc-seg">
+                <button type="button" className={target === 'site' ? 'on' : ''} onClick={() => setTarget('site')}>To a site</button>
+                <button type="button" className={target === 'person' ? 'on' : ''} onClick={() => setTarget('person')}>Issue to a person</button>
               </div>
             )}
-          </div>
+            <button type="button" className="ivc-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          </header>
 
-          {(picked.length > 0 || lines.length > 0) && (
-            <div className="iv-picked">
-              {picked.map(i => (
-                <div key={i.id} className={canPick(i) ? '' : 'bad'}>
-                  <b>{i.tag}</b><span>{i.name}</span>
-                  {!canPick(i) ? <StatusBadge map={ITEM_STATUS} value={i.status} /> : mode === 'out' && isOut(i) ? <small>moving from {data.siteMap.get(i.site_id)?.site_name || 'person'}</small> : mode === 'in' && <small>{data.siteMap.get(i.site_id)?.site_name || 'personal'} · since {fmtDate(i.out_since)}</small>}
-                  <button type="button" onClick={() => remove(i.id)} aria-label={`Remove ${i.tag}`}><X size={14} /></button>
-                </div>
-              ))}
-              {lines.map(l => {
-                const c = data.consumables.find(x => x.id === l.id)
-                return (
-                  <div key={l.id}>
-                    <Package size={14} /><span>{c?.name}</span>
-                    <input type="number" min="0" step="any" className="x-control iv-qty" value={l.qty} onChange={e => setLines(p => p.map(x => x.id === l.id ? { ...x, qty: e.target.value } : x))} />
-                    <small>{c?.unit} · {c?.qty} left</small>
-                    <button type="button" onClick={() => setLines(p => p.filter(x => x.id !== l.id))} aria-label="Remove"><Trash2 size={14} /></button>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {clashes.length > 0 && (
-            <div className="iv-warn">
-              {clashes.map(({ i, b }) => <div key={b.id}><b>{i.tag}</b> is booked for {data.siteMap.get(b.site_id)?.site_name || 'another site'} from {fmtDate(b.start_date)} — make sure it's back in time.</div>)}
-            </div>
-          )}
-
-          {mode === 'in' && (
-            <Field label="Condition">
-              <Segmented label="Condition" value={condition} onChange={setCondition}
-                options={[{ key: 'ok', label: 'All OK' }, { key: 'damaged', label: 'Damaged' }, { key: 'lost', label: 'Lost' }]} />
-            </Field>
-          )}
-          {mode === 'in' && condition === 'damaged' && (
-            <Field label="What is damaged" hint="Opens a fault record and moves the item to Repair">
-              <input className="x-control" value={fault} onChange={e => setFault(e.target.value)} />
-            </Field>
-          )}
-          <div className="iv-g2">
-            <Field label="Note"><input className="x-control" value={note} onChange={e => setNote(e.target.value)} placeholder={mode === 'out' ? 'e.g. all OK, charger included' : ''} /></Field>
-            <Field label="Condition photo">
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <FileButton label={photo ? 'Change' : 'Take photo'} folder="moves" onUploaded={setPhoto} />
-                {photo && <img src={photo} alt="" className="iv-thumb" />}
+          <div className="ivc-bd">
+            {/* ── Left: cards ── */}
+            <section className="ivc-left">
+              <div className="ivc-tools">
+                <label className="ivc-search"><Search size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search ID, name or serial no…" /></label>
+                <button type="button" className="ivc-chip" onClick={() => setScan(true)}><QrCode size={14} /> Scan QR</button>
               </div>
-            </Field>
+              {mode === 'in' && !choosing && groups.length > 0 && (
+                <div className="ivc-tools ivc-chips">
+                  <button type="button" className="ivc-chip" onClick={() => { setFrom(''); setCart([]) }}>← Change site</button>
+                  {groups.map(g => <button key={g.key} type="button" className={`ivc-chip${from === g.key ? ' on' : ''}`} onClick={() => pickFrom(g.key)}>{g.label} <i>{g.n}</i></button>)}
+                </div>
+              )}
+              <div className="ivc-tools ivc-chips" hidden={choosing}>
+                <button type="button" className={`ivc-chip${!cat ? ' on' : ''}`} onClick={() => setCat('')}>All</button>
+                {catNames.map(c => <button key={c} type="button" className={`ivc-chip${cat === c ? ' on' : ''}`} onClick={() => setCat(c)}>{c}</button>)}
+              </div>
+              <div className="ivc-tabs" hidden={choosing}>
+                <button type="button" className={tab === 'eq' ? 'on' : ''} onClick={() => setTab('eq')}>Equipment<i>{eqCards.length}</i></button>
+                <button type="button" className={tab === 'cons' ? 'on' : ''} onClick={() => setTab('cons')}>Consumables<i>{consCards.length}</i></button>
+              </div>
+
+              {choosing && (
+                <div className="ivc-sites">
+                  <p className="ivc-step"><b>Which site are you returning from?</b> Everything you took there is put in the cart — just say how many consumables came back.</p>
+                  {groups.length === 0 && <p className="ivc-none">Nothing is out at the moment.</p>}
+                  {groups.map(g => {
+                    const st = g.siteId && (data.siteMap.get(g.siteId) || data.activeSites.find(x => x.id === g.siteId))
+                    return (
+                      <button key={g.key} type="button" className={`ivc-site${g.mine ? ' mine' : ''}`} onClick={() => pickFrom(g.key)}>
+                        <b>{g.label}</b>
+                        <small>{st ? siteLabel(st) : 'Personal issue'}</small>
+                        <span>{g.mine ? <em>Yours: {g.mine}</em> : <em className="other">Taken by others</em>}<i>{g.n} out</i></span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              <div className="ivc-grid" hidden={choosing}>
+                {tab === 'eq' && eqCards.map(i => {
+                  const line = { k: 'eq', id: i.id }
+                  const taken = inCart.has(keyOf(line))
+                  const off = mode === 'out' && !canOut(i)
+                  const st = mode === 'in' ? (i.holder_id === memberId ? 'Yours' : `By ${memberName(i.holder_id).split(' ')[0]}`) : i.status === 'site' ? `At ${siteName(i.site_id)}` : i.status === 'issued' ? `With ${memberName(i.holder_id).split(' ')[0]}` : ITEM_STATUS[i.status]?.label
+                  return (
+                    <div key={i.id} className={`ivc-card${taken ? ' in' : ''}${off ? ' off' : ''}`} {...dragProps(line, off || taken)} title={off ? `${ITEM_STATUS[i.status]?.label} — can't check out` : undefined}>
+                      <div className="ivc-ph">
+                        {i.photo_url ? <img src={i.photo_url} alt="" loading="lazy" draggable={false} /> : <CatIcon category={i.category} size={34} />}
+                        <span className="ivc-tag">{i.tag}</span>
+                        <span className={`ivc-st ${i.status}`}>{st}</span>
+                        {taken && <span className="ivc-incart">In cart</span>}
+                      </div>
+                      <div className="ivc-cb"><b>{i.name}</b><small>{i.serial_no ? `SN ${i.serial_no}` : [i.brand, i.model].filter(Boolean).join(' ') || catLabel(i.category)}</small></div>
+                      {!taken && !off && <button type="button" className="ivc-add" onClick={() => add(line)} aria-label={`Add ${i.tag}`}><Plus size={16} /></button>}
+                    </div>
+                  )
+                })}
+                {tab === 'cons' && consCards.map(({ key, c, o, line, off }) => {
+                  const taken = inCart.has(key)
+                  return (
+                    <div key={key} className={`ivc-card${taken ? ' in' : ''}${off ? ' off' : ''}`} {...dragProps(line, off || taken)}>
+                      <div className="ivc-ph">
+                        {c.photo_url ? <img src={c.photo_url} alt="" loading="lazy" draggable={false} /> : <CatIcon category={c.category} size={34} />}
+                        {c.code && <span className="ivc-tag">{c.code}</span>}
+                        <span className={`ivc-st ${o ? 'site' : off ? 'lost' : 'store'}`}>{o ? `${o.qty} ${c.unit} at site` : off ? 'Out of stock' : `${Number(c.qty)} ${c.unit}`}</span>
+                        {taken && <span className="ivc-incart">In cart</span>}
+                      </div>
+                      <div className="ivc-cb"><b>{c.name}</b><small>{o ? `${siteName(o.site_id)} · since ${fmtDate(o.since)}` : `${Number(c.qty)} ${c.unit} in store`}</small></div>
+                      {!taken && !off && <button type="button" className="ivc-add" onClick={() => add(line)} aria-label={`Add ${c.name}`}><Plus size={16} /></button>}
+                    </div>
+                  )
+                })}
+                {(tab === 'eq' ? eqCards : consCards).length === 0 && (
+                  <p className="ivc-none">{mode === 'in' ? 'Nothing out here.' : s ? 'Nothing matches.' : 'Nothing yet.'}</p>
+                )}
+              </div>
+            </section>
+
+            {/* ── Right: cart ── */}
+            <aside className={`ivc-cart${sheet ? ' open' : ''}`}>
+              <button type="button" className="ivc-mbar" onClick={() => setSheet(v => !v)}>
+                <ShoppingCart size={18} /><b>{cart.length ? `${cart.length} in cart — tap to review` : 'Cart empty'}</b><ChevronUp size={18} className="ivc-chev" />
+              </button>
+
+              <div className="ivc-dest">
+                {mode === 'out' && target === 'site' && (
+                  <label><span>Site</span>
+                    <select className="x-select" value={siteId} onChange={e => setSiteId(e.target.value)}>
+                      <option value="">Choose a site…</option>
+                      {data.activeSites.map(x => <option key={x.id} value={x.id}>{siteLabel(x)}</option>)}
+                    </select>
+                  </label>
+                )}
+                {mode === 'out' && target === 'person' && (
+                  <label><span>Issued to</span>
+                    <select className="x-select" value={person} onChange={e => setPerson(e.target.value)}>
+                      <option value="">Choose…</option>
+                      {activeMembers(data.members).map(m => <option key={m.id} value={m.id}>{m.full_name}</option>)}
+                    </select>
+                  </label>
+                )}
+                <div className="ivc-me">
+                  <span className="ivc-av">{me?.avatar_url ? <img src={me.avatar_url} alt="" /> : (me?.short_name || me?.full_name || 'You').slice(0, 2).toUpperCase()}</span>
+                  <div><b>{me?.full_name || 'You'}</b><small>{mode === 'out' ? (target === 'site' ? 'Taking out under your name' : 'Issued by you') : 'Returning under your name'} · dated {fmtDate(todayIso(), true)}</small></div>
+                </div>
+              </div>
+
+              <div className={`ivc-drop${over ? ' over' : ''}`} {...dropProps}>
+                {cart.length === 0 && (
+                  <div className="ivc-empty"><ShoppingCart size={30} />{choosing ? <b>Choose a site first</b> : <><b>Drag {mode === 'out' ? 'equipment' : 'what came back'} here</b>or tap + on a card</>}</div>
+                )}
+                {cart.map(l => {
+                  const key = keyOf(l)
+                  if (l.k === 'eq') {
+                    const i = itemById.get(l.id)
+                    if (!i) return null
+                    return (
+                      <div key={key} className="ivc-ln">
+                        <span className="ivc-mini">{i.photo_url ? <img src={i.photo_url} alt="" /> : <CatIcon category={i.category} size={18} />}</span>
+                        <div className="ivc-t"><b>{i.tag} · {i.name}</b><small>{i.serial_no ? `SN ${i.serial_no}` : catLabel(i.category)}{isOut(i) ? ` · ${mode === 'out' ? 'moving from' : 'from'} ${i.site_id ? siteName(i.site_id) : memberName(i.holder_id)}` : ''}</small></div>
+                        <button type="button" className="ivc-rm" onClick={() => remove(key)} aria-label={`Remove ${i.tag}`}><X size={15} /></button>
+                      </div>
+                    )
+                  }
+                  const c = consById.get(l.id)
+                  if (!c) return null
+                  const max = l.siteId ? Number(l.out) : Number(c.qty)
+                  const hit = warnKey === key
+                  const used = l.siteId ? r2(Number(l.out) - (Number(l.qty) || 0)) : 0
+                  return (
+                    <div key={key} className={`ivc-ln${hit ? ' bad' : ''}`}>
+                      <span className="ivc-mini">{c.photo_url ? <img src={c.photo_url} alt="" /> : <CatIcon category={c.category} size={18} />}</span>
+                      <div className="ivc-t">
+                        <b>{c.name}</b>
+                        {hit
+                          ? <small className="ivc-err">{l.siteId ? `Only ${l.out} ${c.unit} went to this site` : `Not enough stock — only ${Number(c.qty)} ${c.unit} in store`}</small>
+                          : l.siteId
+                            ? <small>Took {l.out} {c.unit} · {l.qty === '' ? 'how many came back?' : used > 0 ? `${used} ${c.unit} ${finished ? 'used' : 'stays on site'}` : 'all back'}</small>
+                            : <small>{Number(c.qty)} {c.unit} in store</small>}
+                      </div>
+                      <div className="ivc-qty" title={l.siteId ? 'Brought back' : 'Taking'}>
+                        <button type="button" onClick={() => setQty(l, Math.max(0, r2((Number(l.qty) || 0) - 1)))} aria-label="Less"><Minus size={13} /></button>
+                        <input type="number" min="0" step="any" value={l.qty} placeholder={l.siteId ? 'Back' : ''} onChange={e => setQty(l, e.target.value)} aria-label={l.siteId ? 'Brought back' : 'Quantity'} />
+                        <button type="button" className={Number(l.qty) >= max ? 'max' : ''} onClick={() => setQty(l, r2((Number(l.qty) || 0) + 1))} aria-label="More"><Plus size={13} /></button>
+                      </div>
+                      <button type="button" className="ivc-rm" onClick={() => remove(key)} aria-label="Remove"><X size={15} /></button>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {(moving.length > 0 || clashes.length > 0) && (
+                <div className="ivc-warn">
+                  {moving.length > 0 && <div><b>{moving.map(i => i.tag).join(', ')}</b> {moving.length === 1 ? 'is' : 'are'} out now — checking out moves {moving.length === 1 ? 'it' : 'them'} here.</div>}
+                  {clashes.map(({ i, b }) => <div key={b.id}><b>{i.tag}</b> is booked for {siteName(b.site_id)} from {fmtDate(b.start_date)}.</div>)}
+                </div>
+              )}
+
+              <div className="ivc-extra">
+                {mode === 'in' && consLines.length > 0 && (
+                  <label className="iv-check">
+                    <input type="checkbox" checked={finished} onChange={e => setFinished(e.target.checked)} />
+                    <span><b>Done at this site</b> — consumables not brought back count as used</span>
+                  </label>
+                )}
+                {mode === 'in' && eqLines.length > 0 && (
+                  <div className="ivc-cond">
+                    <span>Condition</span>
+                    {[['ok', 'All OK'], ['damaged', 'Damaged'], ['lost', 'Lost']].map(([k, label]) => (
+                      <button key={k} type="button" className={condition === k ? `on ${k}` : ''} onClick={() => setCondition(k)}>{condition === k && <Check size={12} />}{label}</button>
+                    ))}
+                  </div>
+                )}
+                {mode === 'in' && eqLines.length > 0 && condition === 'damaged' && (
+                  <input className="x-control" value={fault} onChange={e => setFault(e.target.value)} placeholder="What is damaged? (opens a fault, item goes to Repair)" />
+                )}
+                <div className="ivc-note">
+                  <input className="x-control" value={note} onChange={e => setNote(e.target.value)} placeholder={mode === 'out' ? 'Note (optional) — e.g. charger included' : 'Note (optional)'} />
+                  <FileButton label={photo ? 'Change' : 'Photo'} folder="moves" onUploaded={setPhoto} />
+                  {photo && <img src={photo} alt="" className="iv-thumb" />}
+                </div>
+              </div>
+
+              <footer className="ivc-ft">
+                {error && <p className="ivc-ferr" role="alert">{error}</p>}
+                <div className="ivc-sum">
+                  <span>{eqLines.length} equipment · {consLines.length} consumable{consLines.length === 1 ? '' : 's'}</span>
+                  <b>{mode === 'out' ? (target === 'site' ? site?.site_name || '' : person ? memberName(person) : '') : ''}</b>
+                </div>
+                <button type="button" className="ivc-go" disabled={busy || !cart.length} onClick={save}>{goLabel}</button>
+              </footer>
+            </aside>
           </div>
-        </form>
-      </Modal>
+        </div>
+      </div>
       {scan && <QrScanner keepOpen title="Scan items" onResult={onScan} onClose={() => setScan(false)} />}
     </>
   )

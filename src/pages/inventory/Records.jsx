@@ -5,7 +5,7 @@ import { supabase } from '../../supabase'
 import { activeMembers } from '../../utils/members'
 import { toast } from '../../utils/toast'
 import { QrScanner } from './QrTools'
-import { MOVE_LABEL, addDays, catLabel, fmtDate, fmtTime, rm, saveStockTake, todayIso, ITEM_STATUS } from './invModel'
+import { MOVE_LABEL, USED_KINDS, addDays, catLabel, fmtDate, fmtTime, rm, saveStockTake, todayIso, ITEM_STATUS } from './invModel'
 
 const initials = n => String(n || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
@@ -37,7 +37,7 @@ export function MoveLog({ data, ui }) {
         <div className="iv-log">
           {rows.map(m => {
             const it = item(m.item_id), c = cons(m.consumable_id)
-            const dir = ['out', 'issue', 'used', 'repair_out', 'lost'].includes(m.kind) ? 'out' : 'in'
+            const dir = ['out', 'issue', 'used', 'site_used', 'repair_out', 'lost'].includes(m.kind) ? 'out' : 'in'
             return (
               <div key={m.id} className="iv-logrow">
                 <span className="iv-av" title={name(m.by_id || m.member_id)}>{initials(name(m.by_id || m.member_id))}</span>
@@ -45,7 +45,7 @@ export function MoveLog({ data, ui }) {
                   <b>
                     <span className={`iv-dir ${dir}`}>{MOVE_LABEL[m.kind] || m.kind}</span>{' '}
                     {it ? <button type="button" className="iv-link" onClick={() => ui.drawer(it.id)}>{it.tag} {it.name}</button>
-                      : c ? <>{Number(m.qty)} {c.unit} {c.name}</> : 'Deleted item'}
+                      : c ? <button type="button" className="iv-link" onClick={() => ui.cons(c.id)}>{Number(m.qty)} {c.unit} {c.name}</button> : 'Deleted item'}
                     {m.site_id && <> · {data.siteMap.get(m.site_id)?.site_name || 'site'}</>}
                   </b>
                   <small>
@@ -234,7 +234,7 @@ export function Reports({ data }) {
     }).sort((a, b) => b.days - a.days)
 
     const consBySite = new Map()
-    moves.filter(m => m.kind === 'used' && m.consumable_id).forEach(m => {
+    moves.filter(m => USED_KINDS.includes(m.kind) && m.consumable_id).forEach(m => {
       const c = data.consumables.find(x => x.id === m.consumable_id)
       const key = `${m.site_id || 'none'}|${m.consumable_id}`
       const cur = consBySite.get(key) || { site: m.site_id ? data.siteMap.get(m.site_id)?.site_name || 'Site' : 'No site', name: c?.name || 'Deleted', unit: c?.unit || '', qty: 0, cost: 0 }
