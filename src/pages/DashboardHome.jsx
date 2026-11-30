@@ -5,7 +5,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
   MapPin, CalendarDays, Users, FileText, ArrowRight, ArrowUp, ArrowDown, ChartColumn, LayoutGrid,
-  Check, Clock, MapPinPlus, Crosshair, BookOpen, X, ListTodo, Phone, CircleCheck,
+  Check, Clock, MapPinPlus, Crosshair, BookOpen, X, ListTodo, Phone, CircleCheck, Package, ArrowUpRight, ArrowDownLeft,
 } from 'lucide-react'
 import { supabase } from '../supabase'
 import { assignmentMemberId, assignmentsForDate, getSiteDates, isPic } from '../utils/siteDays'
@@ -17,6 +17,36 @@ import { PinnedFeedCard } from '../components/FeedWidgets'
 import { Skyline } from '../components/SceneArt'
 import TasksStrip from '../components/TasksStrip'
 import './DashboardHome.css'
+
+// Under My tasks: check equipment out or back in without hunting for the Inventory page.
+// The buttons open Inventory with the Check out / Return screen already up (?move=out|in).
+function InventoryStrip({ memberId }) {
+  const [mine, setMine] = useState(null) // equipment out under my name
+  useEffect(() => {
+    if (!memberId) return undefined
+    let alive = true
+    supabase.from('inv_items').select('id', { count: 'exact', head: true }).eq('holder_id', memberId).in('status', ['site', 'issued'])
+      .then(({ count, error }) => { if (alive) setMine(error ? null : count) })
+    return () => { alive = false }
+  }, [memberId])
+
+  return (
+    <section className="dh-card dh-inv">
+      <div className="dh-inv-t">
+        <span className="ic"><Package /></span>
+        <div>
+          <h2>Inventory</h2>
+          <p>{mine ? <><b>{mine}</b> item{mine === 1 ? '' : 's'} out under your name</> : 'Take equipment to site or bring it back'}</p>
+        </div>
+      </div>
+      <div className="dh-inv-b">
+        <Link to="/inventory?move=out" className="go"><ArrowUpRight />Check out</Link>
+        <Link to="/inventory?move=in"><ArrowDownLeft />Return</Link>
+        <Link to="/inventory" className="all">Open →</Link>
+      </div>
+    </section>
+  )
+}
 
 // The dashboard: greeting banner, four stat cards, this week's sites on a satellite map,
 // today's sites, my to-do today, this month's progress, manpower this week, quick access.
@@ -297,6 +327,8 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
       </section>
 
       <TasksStrip members={members} memberId={memberId} fullName={fullName} onDue={setDueTasks} />
+
+      <InventoryStrip memberId={memberId} />
 
       <div className="dh-pinned"><PinnedFeedCard /></div>
 

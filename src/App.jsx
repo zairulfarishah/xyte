@@ -397,7 +397,7 @@ function AppShell() {
   const badges = { ...adminBadges, '/feed': feedUnread }
   const nav = NAV.filter(item => !item.adminOnly || isZairul)
   // Phone bar holds the everyday pages; everything else is under "More"
-  const BAR = ['/', '/sites', '/timecard']
+  const BAR = ['/', '/sites', '/inventory', '/timecard']
   const moreItems = nav.flatMap(item => item.items ? [{ heading: item.label }, ...item.items] : (BAR.includes(item.to) ? [] : [item]))
   const moreBadge = moreItems.reduce((n, i) => n + (badges[i.to] || 0), 0)
   const moreActive = moreItems.some(i => i.to && isOn(i, location.pathname))
@@ -713,17 +713,9 @@ function AppShell() {
         </>)}
 
         <nav className="xt-bnav" aria-label="Main">
-          {nav.filter(i => BAR.slice(0, 2).includes(i.to)).map(item => (
+          {BAR.map(to => nav.find(i => i.to === to)).filter(Boolean).map(item => (
             <NavLink key={item.to} to={item.to} end={item.end} className={isOn(item, location.pathname) && !mobileMenuOpen ? 'on' : ''}>
               <item.Icon size={20} /> {item.to === '/' ? 'Home' : item.label}
-            </NavLink>
-          ))}
-          <button className="add" onClick={() => { setMobileMenuOpen(false); handleOpenAddSite() }} aria-label="Add site">
-            <span><Plus size={22} strokeWidth={2.6} /></span>
-          </button>
-          {nav.filter(i => i.to === '/timecard').map(item => (
-            <NavLink key={item.to} to={item.to} className={isOn(item, location.pathname) && !mobileMenuOpen ? 'on' : ''}>
-              <item.Icon size={20} /> {item.label}
             </NavLink>
           ))}
           <button className={mobileMenuOpen || moreActive ? 'on' : ''} onClick={() => setMobileMenuOpen(o => !o)}>

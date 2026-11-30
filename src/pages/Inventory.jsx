@@ -51,7 +51,11 @@ export default function Inventory() {
 
   const [drawerId, setDrawerId] = useState(null)
   const [consId, setConsId] = useState(null)
-  const [move, setMove] = useState(null)
+  // The dashboard's Check out / Return buttons arrive as ?move=out|in — open that screen straight away
+  const [move, setMove] = useState(() => { const m = params.get('move'); return m === 'out' || m === 'in' ? { mode: m } : null })
+  useEffect(() => {
+    if (params.get('move')) setParams(prev => { const n = new URLSearchParams(prev); n.delete('move'); return n }, { replace: true })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on arrival
   const [form, setForm] = useState(null)
   const [labels, setLabels] = useState(null)
   const [scan, setScan] = useState(false)
