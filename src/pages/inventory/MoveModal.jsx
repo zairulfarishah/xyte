@@ -189,6 +189,12 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
   const consLines = cart.filter(l => l.k === 'cons')
   const site = data.activeSites.find(x => x.id === siteId) || data.siteMap.get(siteId)
   const moving = mode === 'out' ? eqLines.filter(i => isOut(i) && !(target === 'site' && i.site_id === siteId)) : []
+  // Check out to a site that already has things: the new lines join that site's list
+  // (returns are by site, so it all comes back as one list)
+  const toSiteNow = mode === 'out' && target === 'site' && siteId
+  const alreadyEq = toSiteNow ? data.items.filter(i => i.status === 'site' && i.site_id === siteId && !inCart.has(`i:${i.id}`)) : []
+  const alreadyCons = toSiteNow ? (data.consOut || []).filter(o => o.site_id === siteId && Number(o.qty) > 0) : []
+  const alreadyN = alreadyEq.length + alreadyCons.length
   const clashes = mode === 'out' && target === 'site' && siteId
     ? eqLines.flatMap(i => bookingClashes(data.bookings, i.id, todayIso(), site?.end_date || todayIso()).filter(b => b.site_id !== siteId).map(b => ({ i, b })))
     : []
@@ -218,7 +224,9 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
           siteId: target === 'site' ? siteId : null, memberId: target === 'site' ? memberId : person,
           dueBack: null, note, photoUrl: photo, byId: memberId,
         })
-        toast(`${cart.length} line${cart.length === 1 ? '' : 's'} checked out ${target === 'site' ? `to ${site?.site_name || 'site'}` : `to ${memberName(person)}`}`)
+        toast(alreadyN && target === 'site'
+          ? `${cart.length} added to ${site?.site_name || 'site'} — ${alreadyN + cart.length} lines there now`
+          : `${cart.length} line${cart.length === 1 ? '' : 's'} checked out ${target === 'site' ? `to ${site?.site_name || 'site'}` : `to ${memberName(person)}`}`)
       } else {
         if (eqLines.length) await checkIn({ items: eqLines, condition, note, photoUrl: photo, byId: memberId, faultText: fault })
         if (consLines.length) await returnConsumables({ lines: consLines.map(l => ({ id: l.id, siteId: l.siteId, out: l.out, back: Number(l.qty) || 0 })), finished, note, byId: memberId, memberId })
@@ -231,7 +239,7 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
   }
 
   const goLabel = busy ? 'Saving…'
-    : mode === 'out' ? (cart.length ? `Check out ${cart.length} ${target === 'site' ? 'to site' : 'to person'}` : 'Check out')
+    : mode === 'out' ? (cart.length ? (alreadyN ? `Add ${cart.length} to site · ${alreadyN + cart.length} total` : `Check out ${cart.length} ${target === 'site' ? 'to site' : 'to person'}`) : 'Check out')
       : (cart.length ? `Return ${cart.length}` : 'Return')
 
   return (
@@ -403,6 +411,19 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
                   )
                 })}
               </div>
+
+              {alreadyN > 0 && (
+                <details className="ivc-already">
+                  <summary>
+                    <b>Already at {site?.site_name || 'this site'}: {alreadyN}</b>
+                    <span>{cart.length ? 'New lines join this list — one list to return' : 'Add items to join this list'}</span>
+                  </summary>
+                  <ul>
+                    {alreadyEq.map(i => <li key={i.id}><b>{i.tag}</b> {i.name}<small>{i.holder_id && i.holder_id !== memberId ? `by ${memberName(i.holder_id).split(' ')[0]}` : ''}</small></li>)}
+                    {alreadyCons.map(o => <li key={o.consumable_id}><b>{Number(o.qty)} {consById.get(o.consumable_id)?.unit}</b> {consById.get(o.consumable_id)?.name}<small>since {fmtDate(o.since)}</small></li>)}
+                  </ul>
+                </details>
+              )}
 
               {(moving.length > 0 || clashes.length > 0) && (
                 <div className="ivc-warn">
