@@ -1,8 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   MapPin, CalendarDays, Users, FileText, ArrowRight, ArrowUp, ArrowDown, ChartColumn, LayoutGrid,
   Check, Clock, MapPinPlus, Crosshair, BookOpen, X, ListTodo, Phone, CircleCheck, Package, ArrowUpRight, ArrowDownLeft,
@@ -17,6 +14,9 @@ import { PinnedFeedCard } from '../components/FeedWidgets'
 import { Skyline } from '../components/SceneArt'
 import TasksStrip from '../components/TasksStrip'
 import './DashboardHome.css'
+
+// The map (leaflet) loads after the rest of the dashboard is on screen
+const DashMap = lazy(() => import('./DashMap'))
 
 // Under My tasks: check equipment out or back in without hunting for the Inventory page.
 // The buttons open Inventory with the Check out / Return screen already up (?move=out|in).
@@ -134,34 +134,59 @@ function Delta({ n, label }) {
   return <span className="dl"><em className={up ? 'up' : 'down'}>{up ? <ArrowUp size={12} /> : <ArrowDown size={12} />}{up ? '+' : '−'}{Math.abs(n)}</em> {label}</span>
 }
 
-// Fit the map to the pins once they are known
-function FitPins({ points }) {
-  const map = useMap()
-  const key = points.map(p => p.join(',')).join('|')
+function TipLayer() {
+  const [tip, setTip] = useState(null)
   useEffect(() => {
-    if (!points.length) return
-    if (points.length === 1) map.setView(points[0], 12)
-    else map.fitBounds(points, { padding: [36, 36], maxZoom: 13 })
-  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps -- refit only when the pins change
-  return null
+    const on = e => setTip(e.detail)
+    window.addEventListener('dh-tip', on)
+    return () => window.removeEventListener('dh-tip', on)
+  }, [])
+  return tip ? <div className="dh-tip" style={{ left: tip.x + 14, top: tip.y - 10 }}>{tip.body}</div> : null
 }
 
-const PIN_SVG = '<svg width="26" height="34" viewBox="0 0 26 34"><path d="M13 33s11-10.5 11-19.5A11 11 0 0 0 2 13.5C2 22.5 13 33 13 33z" fill="#f07c1e" stroke="#fff" stroke-width="2"/><circle cx="13" cy="13" r="4.5" fill="#fff"/></svg>'
-const PIN = L.divIcon({ html: PIN_SVG, className: 'dh-pin', iconSize: [26, 34], iconAnchor: [13, 33], popupAnchor: [0, -30] })
-const PIN_TODAY = L.divIcon({ html: '<span class="dh-pin-now"></span>', className: 'dh-pin', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12] })
+// Banner photos of today's sites, rotating every 7 s. Its own component so the
+// rotation only redraws the banner, not the charts and map below it.
+function HeroPhotos({ sites }) {
+  const [broken, setBroken] = useState(() => new Set())
+  const [tick, setTick] = useState(0)
+  const list = sites.filter(s => s.site_photo_url && !broken.has(s.site_photo_url))
+  const n = list.length
+  useEffect(() => {
+    if (n < 2) return undefined
+    const t = setInterval(() => setTick(i => i + 1), 7000)
+    return () => clearInterval(t)
+  }, [n])
+  if (!n) return <Skyline className="city" />
+  const on = tick % n
+  const site = list[on]
+  return (
+    <div className="photo">
+      <div className="imgs">
+        {list.map((s, i) => (
+          <img key={s.id} src={s.site_photo_url} alt="" className={i === on ? 'on' : ''} decoding="async"
+            onError={() => setBroken(prev => new Set(prev).add(s.site_photo_url))} />
+        ))}
+      </div>
+      <span className="slash" />
+      <Link to={`/sites/${site.id}`} className="tag">
+        <MapPin size={13} /><span>Today · {site.site_name}</span>{n > 1 && <em>{on + 1}/{n}</em>}
+      </Link>
+    </div>
+  )
+}
 
 export default function DashboardHome({ sites, members, leaves, firstName, fullName, memberId, isZairul, onAssign, onUpdate, onAdd }) {
-  const navigate = useNavigate()
   const today = isoOf(new Date())
-  const [tip, setTip] = useState(null)
+  // Hover tooltip lives in its own small component, so moving the mouse over a chart
+  // doesn't re-render (and re-calculate) the whole dashboard on every pixel.
+  const showTip = useCallback((e, body) => window.dispatchEvent(new CustomEvent('dh-tip', { detail: { x: e.clientX, y: e.clientY, body } })), [])
+  const hideTip = useCallback(() => window.dispatchEvent(new CustomEvent('dh-tip', { detail: null })), [])
   const [showActions, setShowActions] = useState(false)
   const [timecardDates, setTimecardDates] = useState(null)
   const tickScope = `${memberId}:${today}`
   const [tickState, setTickState] = useState(() => ({ scope: tickScope, set: loadTicks(memberId, today) }))
   const ticks = tickState.scope === tickScope ? tickState.set : loadTicks(memberId, today)
   const [dueTasks, setDueTasks] = useState([])
-  const showTip = (e, body) => setTip({ x: e.clientX, y: e.clientY, body })
-  const hideTip = () => setTip(null)
 
   // My timecards for the last week, to spot days not keyed in or with a time in / out still empty.
   // Map work_date -> '' (done) | 'half' | 'none'. Refreshes when the window gets focus back.
@@ -195,9 +220,6 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
   const live = useMemo(() => sites.filter(isActiveSite), [sites])
   const jobIndex = useMemo(() => buildJobIndex(sites), [sites])
   const datesOf = useMemo(() => new Map(live.map(s => [s.id, getSiteDates(s)])), [live])
-  const statusOf = (id, date) => memberDayStatus(jobIndex, leaves, id, date)
-  const sitesOn = date => live.filter(s => datesOf.get(s.id)?.includes(date))
-  const sitesBetween = (from, to) => live.filter(s => (datesOf.get(s.id) || []).some(d => d >= from && d <= to))
   const crewOn = (site, date) => {
     const rows = assignmentsForDate(site.site_assignments || [], date)
     const pic = rows.filter(isPic).map(a => memberById[assignmentMemberId(a)]).filter(Boolean)
@@ -208,8 +230,6 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
     const dates = datesOf.get(site.id) || []
     return dates.length > 1 ? `Day ${dates.indexOf(date) + 1}/${dates.length}` : (site.site_session || 'Full day')
   }
-  const countOut = date => members.filter(m => statusOf(m.id, date).kind === 'site').length
-  const countLeave = date => members.filter(m => statusOf(m.id, date).kind === 'leave').length
 
   const actions = useMemo(
     () => [...dueTasks, ...buildActions({ sites, leaves, memberById, today, isZairul, onAssign, onUpdate })],
@@ -222,75 +242,77 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
   }, [sites, leaves, jobIndex, memberId, today, timecardDates, isZairul, dueTasks, ticks]) // eslint-disable-line react-hooks/exhaustive-deps -- onUpdate is recreated each render
   const todosLeft = todos.filter(t => !t.done).length
 
-  // ── stat cards ──
-  const monday = mondayOf(today)
-  const weeks = Array.from({ length: 10 }, (_, i) => addDays(monday, (i - 9) * 7))
-  const sitesPerWeek = weeks.map(w => sitesBetween(w, addDays(w, 6)).length)
-  const months = Array.from({ length: 10 }, (_, i) => monthStart(today, 9 - i))
-  const sitesPerMonth = months.map(m => sitesBetween(m, monthEnd(m)).length)
-  const workDays = []
-  for (let d = today; workDays.length < 10; d = addDays(d, -1)) if (dowOf(d) !== 0) workDays.unshift(d)
-  const outPerDay = workDays.map(countOut)
-  const outToday = countOut(today)
-  const leaveToday = countLeave(today)
-  const reportSites = live.filter(s => s.site_status === 'completed' && s.site_type === 'site_scanning')
-  const notStarted = reportSites.filter(s => ['pending', 'in_progress'].includes(s.report_status)).length
-  const awaiting = live.filter(s => s.report_status === 'submitted').length
+  // Every number on the dashboard comes from all sites ever booked, so it is worked out once per
+  // data change, not on every render (hover, photo rotation, ticking a to-do).
+  const {
+    weeks, sitesPerWeek, months, sitesPerMonth, workDays, outPerDay, outToday, leaveToday, notStarted, awaiting, heroDate, heroSites, todayList, weekSites, pins, unmapped, mFirst, monthSites, prog, progPct, trendMonths, donePerMonth, manpower,
+  } = useMemo(() => {
+    const statusOf = (id, date) => memberDayStatus(jobIndex, leaves, id, date)
+    const countOut = date => members.filter(m => statusOf(m.id, date).kind === 'site').length
+    const countLeave = date => members.filter(m => statusOf(m.id, date).kind === 'leave').length
+    const sitesOn = date => live.filter(s => datesOf.get(s.id)?.includes(date))
+    const sitesBetween = (from, to) => live.filter(s => (datesOf.get(s.id) || []).some(d => d >= from && d <= to))
 
-  // ── today ──
-  let heroDate = today, heroSites = sitesOn(today)
-  if (!heroSites.length) {
-    for (let i = 1; i <= 14; i++) { const d = addDays(today, i); const l = sitesOn(d); if (l.length) { heroDate = d; heroSites = l; break } }
-  }
-  const SESSION_ORDER = { morning: 0, 'full day': 1, afternoon: 2, night: 3 }
-  const todayList = [...heroSites].sort((a, b) => (SESSION_ORDER[String(a.site_session || 'full day').toLowerCase()] ?? 1) - (SESSION_ORDER[String(b.site_session || 'full day').toLowerCase()] ?? 1))
+    // ── stat cards ──
+    const monday = mondayOf(today)
+    const weeks = Array.from({ length: 10 }, (_, i) => addDays(monday, (i - 9) * 7))
+    const sitesPerWeek = weeks.map(w => sitesBetween(w, addDays(w, 6)).length)
+    const months = Array.from({ length: 10 }, (_, i) => monthStart(today, 9 - i))
+    const sitesPerMonth = months.map(m => sitesBetween(m, monthEnd(m)).length)
+    const workDays = []
+    for (let d = today; workDays.length < 10; d = addDays(d, -1)) if (dowOf(d) !== 0) workDays.unshift(d)
+    const outPerDay = workDays.map(countOut)
+    const outToday = countOut(today)
+    const leaveToday = countLeave(today)
+    const reportSites = live.filter(s => s.site_status === 'completed' && s.site_type === 'site_scanning')
+    const notStarted = reportSites.filter(s => ['pending', 'in_progress'].includes(s.report_status)).length
+    const awaiting = live.filter(s => s.report_status === 'submitted').length
 
-  // ── map: this week's sites ──
-  const weekSites = sitesBetween(monday, addDays(monday, 6))
-  const pins = weekSites.filter(s => Number(s.latitude) && Number(s.longitude)).map(s => {
-    const dates = (datesOf.get(s.id) || []).filter(d => d >= monday && d <= addDays(monday, 6))
-    const isToday = dates.includes(today)
-    const next = dates.find(d => d >= today) || dates[dates.length - 1]
-    return { s, pos: [Number(s.latitude), Number(s.longitude)], isToday, next }
-  })
-  const unmapped = weekSites.length - pins.length
+    // ── today ──
+    let heroDate = today, heroSites = sitesOn(today)
+    if (!heroSites.length) {
+      for (let i = 1; i <= 14; i++) { const d = addDays(today, i); const l = sitesOn(d); if (l.length) { heroDate = d; heroSites = l; break } }
+    }
+    const SESSION_ORDER = { morning: 0, 'full day': 1, afternoon: 2, night: 3 }
+    const todayList = [...heroSites].sort((a, b) => (SESSION_ORDER[String(a.site_session || 'full day').toLowerCase()] ?? 1) - (SESSION_ORDER[String(b.site_session || 'full day').toLowerCase()] ?? 1))
 
-  // ── progress this month ──
-  const mFirst = monthStart(today), mLast = monthEnd(mFirst)
-  const monthSites = sitesBetween(mFirst, mLast)
-  const prog = [
-    { key: 'completed', label: 'Completed', color: C.green, n: monthSites.filter(s => s.site_status === 'completed').length },
-    { key: 'ongoing', label: 'Ongoing', color: C.orange, n: monthSites.filter(s => s.site_status === 'ongoing').length },
-    { key: 'upcoming', label: 'Upcoming', color: C.leave, n: monthSites.filter(s => !['completed', 'ongoing'].includes(s.site_status)).length },
-  ]
-  const progPct = monthSites.length ? Math.round(prog[0].n / monthSites.length * 100) : 0
-  const trendMonths = months.slice(-7)
-  const donePerMonth = trendMonths.map(m => live.filter(s => {
-    if (s.site_status !== 'completed') return false
-    const end = s.end_date || s.scheduled_date || ''
-    return end >= m && end <= monthEnd(m)
-  }).length)
+    // ── map: this week's sites ──
+    const weekSites = sitesBetween(monday, addDays(monday, 6))
+    const pins = weekSites.filter(s => Number(s.latitude) && Number(s.longitude)).map(s => {
+      const dates = (datesOf.get(s.id) || []).filter(d => d >= monday && d <= addDays(monday, 6))
+      const isToday = dates.includes(today)
+      const next = dates.find(d => d >= today) || dates[dates.length - 1]
+      const crewN = crewOn(s, next).length
+      return { id: s.id, name: s.site_name, pos: [Number(s.latitude), Number(s.longitude)], isToday, text: `${isToday ? 'Today' : fmt(next, { weekday: 'short', day: 'numeric', month: 'short' })} · ${crewN ? plural(crewN, 'crew') : 'No crew yet'}` }
+    })
+    const unmapped = weekSites.length - pins.length
 
-  // ── manpower this week ──
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
-  const manpower = weekDays.map(d => ({ d, on: countOut(d), leave: countLeave(d) }))
+    // ── progress this month ──
+    const mFirst = monthStart(today), mLast = monthEnd(mFirst)
+    const monthSites = sitesBetween(mFirst, mLast)
+    const prog = [
+      { key: 'completed', label: 'Completed', color: C.green, n: monthSites.filter(s => s.site_status === 'completed').length },
+      { key: 'ongoing', label: 'Ongoing', color: C.orange, n: monthSites.filter(s => s.site_status === 'ongoing').length },
+      { key: 'upcoming', label: 'Upcoming', color: C.leave, n: monthSites.filter(s => !['completed', 'ongoing'].includes(s.site_status)).length },
+    ]
+    const progPct = monthSites.length ? Math.round(prog[0].n / monthSites.length * 100) : 0
+    const trendMonths = months.slice(-7)
+    const donePerMonth = trendMonths.map(m => live.filter(s => {
+      if (s.site_status !== 'completed') return false
+      const end = s.end_date || s.scheduled_date || ''
+      return end >= m && end <= monthEnd(m)
+    }).length)
+
+    // ── manpower this week ──
+    const weekDays = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+    const manpower = weekDays.map(d => ({ d, on: countOut(d), leave: countLeave(d) }))
+    return { monday, weeks, sitesPerWeek, months, sitesPerMonth, workDays, outPerDay, outToday, leaveToday, notStarted, awaiting, heroDate, heroSites, todayList, weekSites, pins, unmapped, mFirst, monthSites, prog, progPct, trendMonths, donePerMonth, manpower }
+  }, [live, datesOf, jobIndex, leaves, members, today]) // eslint-disable-line react-hooks/exhaustive-deps -- crewOn reads memberById, which follows members
 
   const [trendRef, trendW] = useWidth()
   const [barRef, barW] = useWidth()
 
-  // ── banner photo: today's site photos, rotating; the drawn skyline when there are none (store days) ──
-  const [broken, setBroken] = useState(() => new Set())
-  const [photoTick, setPhotoTick] = useState(0)
-  const photoSites = heroDate === today ? todayList.filter(s => s.site_photo_url && !broken.has(s.site_photo_url)) : []
-  const photoCount = photoSites.length
-  useEffect(() => {
-    if (photoCount < 2) return undefined
-    const t = setInterval(() => setPhotoTick(i => i + 1), 7000)
-    return () => clearInterval(t)
-  }, [photoCount])
-  const photoOn = photoCount ? photoTick % photoCount : 0
-  const photoSite = photoSites[photoOn]
-
+  const photoSites = heroDate === today ? todayList : []
   const summary = heroDate === today
     ? `${plural(heroSites.length, 'site')} on today · ${outToday} crew out`
     : `No sites today · next on ${fmt(heroDate, { weekday: 'short', day: 'numeric', month: 'short' })}`
@@ -308,22 +330,7 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
             </button>
           </p>
         </div>
-        {photoSite
-          ? (
-            <div className="photo">
-              <div className="imgs">
-                {photoSites.map((s, i) => (
-                  <img key={s.id} src={s.site_photo_url} alt="" className={i === photoOn ? 'on' : ''}
-                    onError={() => setBroken(prev => new Set(prev).add(s.site_photo_url))} />
-                ))}
-              </div>
-              <span className="slash" />
-              <Link to={`/sites/${photoSite.id}`} className="tag">
-                <MapPin size={13} /><span>Today · {photoSite.site_name}</span>{photoCount > 1 && <em>{photoOn + 1}/{photoCount}</em>}
-              </Link>
-            </div>
-          )
-          : <Skyline className="city" />}
+        <HeroPhotos sites={photoSites} />
       </section>
 
       <TasksStrip members={members} memberId={memberId} fullName={fullName} onDue={setDueTasks} />
@@ -358,20 +365,7 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
         <div className="dh-card dh-mapcard">
           <div className="ch"><MapPin className="hi" /><h2>Sites this week</h2><Link className="more" to="/map">Open map <ArrowRight /></Link></div>
           <div className="dh-map">
-            <MapContainer center={[3.1, 101.62]} zoom={10} scrollWheelZoom={false} style={{ position: 'absolute', inset: 0 }}>
-              <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Esri" maxZoom={18} />
-              <FitPins points={pins.map(p => p.pos)} />
-              {pins.map(({ s, pos, isToday, next }) => (
-                <Marker key={s.id} position={pos} icon={isToday ? PIN_TODAY : PIN} zIndexOffset={isToday ? 500 : 0}>
-                  <Popup closeButton={false}>
-                    <button className="dh-pop" onClick={() => navigate(`/sites/${s.id}`)}>
-                      <b>{s.site_name}</b>
-                      <span>{isToday ? 'Today' : fmt(next, { weekday: 'short', day: 'numeric', month: 'short' })} · {crewOn(s, next).length ? plural(crewOn(s, next).length, 'crew') : 'No crew yet'}</span>
-                    </button>
-                  </Popup>
-                </Marker>
-              ))}
-            </MapContainer>
+            <Suspense fallback={null}><DashMap pins={pins} /></Suspense>
             {pins.length === 0 && <div className="dh-map-empty">{weekSites.length ? 'This week\'s sites have no map location yet' : 'No sites this week'}</div>}
             {unmapped > 0 && pins.length > 0 && <div className="dh-map-note">{plural(unmapped, 'site')} without a location</div>}
           </div>
@@ -446,17 +440,15 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
                 <circle cx="75" cy="75" r="60" fill="none" stroke={C.track} strokeWidth="14" />
                 {(() => {
                   const R = 2 * Math.PI * 60
-                  let off = 0
                   const parts = prog.filter(p => p.n)
-                  return parts.map(p => {
-                    const len = p.n / monthSites.length * R
-                    const seg = (
+                  const lens = parts.map(p => p.n / monthSites.length * R)
+                  return parts.map((p, i) => {
+                    const len = lens[i], off = lens.slice(0, i).reduce((a, b) => a + b, 0)
+                    return (
                       <circle key={p.key} cx="75" cy="75" r="60" fill="none" stroke={p.color} strokeWidth="14"
                         strokeDasharray={`${Math.max(len - (parts.length > 1 ? 3 : 0), 0)} ${R}`} strokeDashoffset={-off} transform="rotate(-90 75 75)"
                         onMouseMove={e => showTip(e, <>{p.label}: <b>{plural(p.n, 'site')}</b></>)} onMouseLeave={hideTip} />
                     )
-                    off += len
-                    return seg
                   })
                 })()}
               </svg>
@@ -538,7 +530,7 @@ export default function DashboardHome({ sites, members, leaves, firstName, fullN
         </div>
       </section>
 
-      {tip && <div className="dh-tip" style={{ left: tip.x + 14, top: tip.y - 10 }}>{tip.body}</div>}
+      <TipLayer />
 
       {showActions && (
         <div className="dh-modal" onClick={() => setShowActions(false)}>

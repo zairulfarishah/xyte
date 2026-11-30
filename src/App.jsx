@@ -149,9 +149,12 @@ function useFeedUnread(user, memberId, pathname) {
     async function check() {
       let seen = '1970-01-01'
       try { seen = localStorage.getItem(FEED_SEEN_KEY) || seen } catch { /* storage unavailable */ }
-      const { data, error } = await supabase.from('feed_posts').select('author_id').gt('created_at', seen)
+      // Count only — never download the posts themselves (first visit would otherwise pull every post ever)
+      let q = supabase.from('feed_posts').select('id', { count: 'exact', head: true }).gt('created_at', seen)
+      if (memberId) q = q.neq('author_id', memberId)
+      const { count: n, error } = await q
       if (cancelled || error) return
-      setCount((data || []).filter(p => !memberId || p.author_id !== memberId).length)
+      setCount(n || 0)
     }
 
     check()

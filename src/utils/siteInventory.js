@@ -8,7 +8,7 @@ let cache = null   // Map siteId → { out, ever, back } — kept between visits
 export async function loadSiteInventory() {
   const [items, moves] = await Promise.all([
     supabase.from('inv_items').select('site_id').eq('status', 'site'),
-    supabase.from('inv_moves').select('kind, qty, item_id, consumable_id, site_id, created_at, member_id, by_id')
+    supabase.from('inv_moves').select('kind, qty, consumable_id, site_id, created_at')
       .not('site_id', 'is', null).in('kind', ['out', 'in', 'return', 'site_used']).order('created_at').limit(20000),
   ])
   if (items.error || moves.error) return new Map()   // inventory tables not set up — show nothing
