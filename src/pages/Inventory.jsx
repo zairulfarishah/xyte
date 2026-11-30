@@ -52,9 +52,13 @@ export default function Inventory() {
   const [drawerId, setDrawerId] = useState(null)
   const [consId, setConsId] = useState(null)
   // The dashboard's Check out / Return buttons arrive as ?move=out|in — open that screen straight away
-  const [move, setMove] = useState(() => { const m = params.get('move'); return m === 'out' || m === 'in' ? { mode: m } : null })
+  // A Sites card's inventory chip adds &site=ID so check out opens with that site picked
+  const [move, setMove] = useState(() => {
+    const m = params.get('move'), s = params.get('site')
+    return m === 'out' || m === 'in' ? { mode: m, ...(s ? { siteId: s } : {}) } : null
+  })
   useEffect(() => {
-    if (params.get('move')) setParams(prev => { const n = new URLSearchParams(prev); n.delete('move'); return n }, { replace: true })
+    if (params.get('move')) setParams(prev => { const n = new URLSearchParams(prev); n.delete('move'); n.delete('site'); return n }, { replace: true })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on arrival
   const [form, setForm] = useState(null)
   const [labels, setLabels] = useState(null)

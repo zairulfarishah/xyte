@@ -188,6 +188,7 @@
 .iv-label img { width: 100%; display: block; }
 .iv-label b { display: block; font-size: 14px; color: var(--x-ink); margin-top: 4px; }
 .iv-label span { display: block; font-size: 11.5px; color: var(--x-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iv-label .iv-label-sn { font-family: ui-monospace, Consolas, monospace; font-weight: 600; color: var(--x-ink-2); margin-top: 1px; }
 
 /* ── Item drawer ─────────────────────────────────────────── */
 .iv-dr-bg { position: fixed; inset: 0; z-index: var(--x-z-modal); background: rgba(20,33,49,.4); display: flex; justify-content: flex-end; animation: x-fade .15s ease; }
@@ -538,6 +539,12 @@
 .ivb-site-h .ivb-flip { transform: rotate(180deg); }
 .ivb-site-h svg.ivb-flip, .ivb-site-h svg:last-child { transition: transform .15s; }
 .ivb-site-h .ivb-late-ic { color: var(--x-danger); }
+.ivb-site-h .ivb-site-n { display: flex; flex-direction: column; gap: 2px; }
+.ivb-st { font-style: normal; font-size: 11px; font-weight: 600; align-self: flex-start; border-radius: 6px; padding: 1px 7px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ivb-st.green { background: #e3f5ec; color: #18824d; }
+.ivb-st.amber { background: #fff0cc; color: #9a6700; }
+.ivb-st.blue { background: #e6efff; color: #2f6fd6; }
+.ivb-site-note { margin: 0 4px 6px; font-size: 12px; color: var(--x-ink-2); }
 .ivb-out { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
 .ivb-out-row { display: flex; align-items: center; gap: 8px; width: 100%; border: 1px solid #edf0f5; background: #fff; border-radius: 10px; padding: 6px 8px; font: inherit; text-align: left; cursor: pointer; }
 .ivb-out-row:hover { border-color: #d5dce6; box-shadow: 0 2px 8px rgba(23,35,53,.08); }

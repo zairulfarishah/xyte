@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { FilterBar, SearchInput, Select } from '../../components/ui'
 import {
-  MOVE_LABEL, catLabel, catOptions, daysBetween, fmtDate, fmtTime, isLow, isOut, isOverdue, lateText, planState, todayIso,
+  MOVE_LABEL, addDays, catLabel, catOptions, daysBetween, fmtDate, fmtTime, isLow, isOut, isOverdue, lateText, planState, todayIso,
 } from './invModel'
 
 // Board — one screen of what matters: Store, At sites, Repair, Maintenance due, Low stock,
@@ -67,7 +67,34 @@ export default function Board({ data, ui }) {
       if (qq && !`${c.code || ''} ${c.name} ${data.siteMap.get(o.site_id)?.site_name || ''}`.toLowerCase().includes(qq)) return
       group(o.site_id).cons.push({ ...o, c })
     })
-    return [...m.values()].sort((a, b) => (b.items.length + b.cons.length) - (a.items.length + a.cons.length))
+    const out = [...m.values()].map(g => ({ ...g, state: 'out' }))
+      .sort((a, b) => (b.items.length + b.cons.length) - (a.items.length + a.cons.length))
+
+    // Returns in the last 7 days, per site (what came back, when, by whom)
+    const backBySite = new Map()
+    const since = `${addDays(today, -7)}T00:00:00`
+    data.moves.forEach(mv => {
+      if (!mv.site_id || !['in', 'return', 'site_used'].includes(mv.kind) || String(mv.created_at) < since) return
+      const g = backBySite.get(mv.site_id) || { at: mv.created_at, by: mv.by_id, rows: [] }
+      g.rows.push(mv)
+      backBySite.set(mv.site_id, g)
+    })
+    out.forEach(g => { g.back = backBySite.get(g.id) })
+
+    const shown = id => (!site || id === site) && (!qq || String(data.siteMap.get(id)?.site_name || '').toLowerCase().includes(qq))
+    const extra = []
+    // Sites working today with nothing out yet — someone may have forgotten to check out
+    if (!cat) data.activeSites.forEach(s => {
+      if (m.has(s.id) || !worksToday(s, today) || !shown(s.id)) return
+      extra.push({ id: s.id, site: s, items: [], cons: [], state: backBySite.has(s.id) ? 'back' : 'none', back: backBySite.get(s.id) })
+    })
+    // Everything came back from these sites
+    if (!cat && status !== 'attention') backBySite.forEach((b, id) => {
+      if (m.has(id) || extra.some(g => g.id === id) || !shown(id)) return
+      extra.push({ id, site: data.siteMap.get(id), items: [], cons: [], state: 'back', back: b })
+    })
+    if (status === 'attention') return [...extra.filter(g => g.state === 'none'), ...out]
+    return [...extra.filter(g => g.state === 'none'), ...out, ...extra.filter(g => g.state === 'back')]
   })()
   const openSet = openSites || new Set()
   const toggleSite = id => setOpenSites(() => { const n = new Set(openSet); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -79,7 +106,8 @@ export default function Board({ data, ui }) {
     && (!qq || `${c.code || ''} ${c.name}`.toLowerCase().includes(qq)))
     .sort((a, b) => Number(a.qty) / Math.max(1, Number(a.reorder_level)) - Number(b.qty) / Math.max(1, Number(b.reorder_level)))
 
-  const sitesInUse = [...new Set([...data.items.filter(i => i.status === 'site').map(i => i.site_id), ...(data.consOut || []).map(o => o.site_id)])].map(id => data.siteMap.get(id)).filter(Boolean)
+  const sitesInUse = [...new Set([...data.items.filter(i => i.status === 'site').map(i => i.site_id), ...(data.consOut || []).map(o => o.site_id),
+    ...data.activeSites.filter(s => worksToday(s, today)).map(s => s.id)])].map(id => data.siteMap.get(id)).filter(Boolean)
 
   // ── drag & drop ─────────────────────────────────────────
   function drop(target) {
@@ -121,7 +149,7 @@ export default function Board({ data, ui }) {
 
       <div className="ivb-lanes">
         {/* At sites */}
-        <Lane tone="sites" icon={MapPin} title="At Sites" sub="Tap a site to see what went out" count={siteGroups.length}
+        <Lane tone="sites" icon={MapPin} title="At Sites" sub="Out now · working today · returned this week" count={siteGroups.length}
           foot={<button type="button" onClick={() => ui.list({ status: 'site' })}>View all at sites <ArrowRight size={13} /></button>}>
           {siteGroups.map(g => {
             const open = openSet.has(g.id)
@@ -129,14 +157,31 @@ export default function Board({ data, ui }) {
               <div key={g.id} className={`ivb-site${open ? ' open' : ''}${over === g.id ? ' over' : ''}`} {...dropZone(g.id, { type: 'site', siteId: g.id })}>
                 <button type="button" className="ivb-site-h" onClick={() => toggleSite(g.id)} aria-expanded={open}>
                   <Building2 size={14} />
-                  <span>{g.site?.site_name || 'Site'}</span>
+                  <span className="ivb-site-n">{g.site?.site_name || 'Site'}<SiteState g={g} /></span>
                   {g.items.some(i => isOverdue(i, today)) && <AlertTriangle size={13} className="ivb-late-ic" aria-label="Not returned on time" />}
-                  <i>{g.items.length + g.cons.length}</i>
+                  {g.state === 'out' && <i>{g.items.length + g.cons.length}</i>}
                   <ChevronDown size={14} className={open ? 'ivb-flip' : ''} />
                 </button>
                 {open && (
                   <>
-                    <div className="ivb-out">
+                    {g.state === 'none' && <p className="ivb-site-note">Site is working today but nothing has been checked out to it.</p>}
+                    {g.state === 'back' && (
+                      <div className="ivb-out">
+                        {g.back.rows.map(mv => {
+                          const it = mv.item_id && data.items.find(i => i.id === mv.item_id)
+                          const c = mv.consumable_id && data.consumables.find(x => x.id === mv.consumable_id)
+                          const thing = it || c
+                          return (
+                            <button key={mv.id} type="button" className="ivb-out-row" onClick={() => (it ? ui.drawer(it.id) : c && ui.cons(c.id))}>
+                              <Thumb src={thing?.photo_url} category={thing?.category} size="sm" />
+                              <span className="ivb-out-t"><b>{thing?.name || '—'}</b><small>{it ? it.tag : c?.code || 'Consumable'}</small></span>
+                              <span className="ivb-out-m"><b>{mv.kind === 'site_used' ? 'Used' : mv.condition === 'damaged' ? 'Damaged' : 'Back'}{c && mv.qty ? ` ${Number(mv.qty)}` : ''}</b><small>{fmtDate(mv.created_at)} · {firstName(mv.by_id) || '—'}</small></span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                    {g.state === 'out' && <div className="ivb-out">
                       {g.items.map(i => {
                         const late = isOverdue(i, today)
                         return (
@@ -154,18 +199,18 @@ export default function Board({ data, ui }) {
                           <span className="ivb-out-m"><b>{o.qty} {o.c.unit}</b><small>{fmtDate(o.since)} · {firstName(o.by) || '—'}</small></span>
                         </button>
                       ))}
-                    </div>
+                    </div>}
                     <div className="ivb-site-acts">
                       {g.site && <Link to={`/sites/${g.id}`}>Open site</Link>}
-                      <button type="button" onClick={() => ui.move({ mode: 'out', siteId: g.id })}><Plus size={12} /> Send items</button>
-                      <button type="button" onClick={() => ui.move({ mode: 'in', itemIds: g.items.map(i => i.id), consReturn: g.cons.map(o => ({ id: o.consumable_id, siteId: g.id })) })}><ArrowDownLeft size={12} /> Return all</button>
+                      <button type="button" onClick={() => ui.move({ mode: 'out', siteId: g.id })}><Plus size={12} /> {g.state === 'out' ? 'Send items' : 'Check out items'}</button>
+                      {g.state === 'out' && <button type="button" onClick={() => ui.move({ mode: 'in', itemIds: g.items.map(i => i.id), consReturn: g.cons.map(o => ({ id: o.consumable_id, siteId: g.id })) })}><ArrowDownLeft size={12} /> Return all</button>}
                     </div>
                   </>
                 )}
               </div>
             )
           })}
-          {siteGroups.length === 0 && <p className="ivb-empty">No equipment out at sites.</p>}
+          {siteGroups.length === 0 && <p className="ivb-empty">No sites working today and nothing out.</p>}
         </Lane>
 
         {/* Repair */}
@@ -230,6 +275,23 @@ export default function Board({ data, ui }) {
       <BottomRow data={data} ui={ui} duePlans={duePlans} today={today} />
     </div>
   )
+}
+
+// A site works today when someone is assigned for today, or today falls between its start and end dates
+function worksToday(s, today) {
+  if ((s.site_assignments || []).some(a => String(a.work_date || '').slice(0, 10) === today)) return true
+  const start = String(s.scheduled_date || '').slice(0, 10)
+  const end = String(s.end_date || s.scheduled_date || '').slice(0, 10)
+  return !!start && start <= today && today <= end
+}
+
+// Status line under the site name: Out · Nothing out today · All returned
+function SiteState({ g }) {
+  if (g.state === 'none') return <em className="ivb-st amber">Working today · nothing checked out</em>
+  if (g.state === 'back') return <em className="ivb-st green">All returned · {fmtDate(g.back.at)}</em>
+  const n = g.items.length + g.cons.length
+  const since = [...g.items.map(i => i.out_since), ...g.cons.map(o => o.since)].filter(Boolean).sort()[0]
+  return <em className="ivb-st blue">{n} out{since ? ` since ${fmtDate(since)}` : ''}{g.back ? ` · ${g.back.rows.length} returned` : ''}</em>
 }
 
 function Lane({ tone, icon: Icon, title, sub, count, children, foot, drop, over }) {

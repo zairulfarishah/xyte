@@ -207,7 +207,7 @@ export function QrLabels({ items, onClose }) {
 
   function print() {
     const mm = { s: 30, m: 45, l: 62 }[size]
-    const cells = items.map(it => `<div class="l"><img src="${codes[it.id] || ''}"><b>${esc(it.tag)}</b><span>${esc(it.name)}</span></div>`).join('')
+    const cells = items.map(it => `<div class="l"><img src="${codes[it.id] || ''}"><b>${esc(it.tag)}</b><span>${esc(it.name)}</span>${it.serial_no ? `<span class="sn">S/N: ${esc(it.serial_no)}</span>` : ''}</div>`).join('')
     const w = window.open('', '_blank')
     if (!w) return
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR labels</title><style>
@@ -216,6 +216,7 @@ export function QrLabels({ items, onClose }) {
       .l{width:${mm}mm;border:0.3mm dashed #999;padding:2mm;text-align:center;break-inside:avoid}
       .l img{width:100%;display:block} .l b{display:block;font-size:${mm / 3.4}pt;margin-top:1mm}
       .l span{display:block;font-size:${Math.max(6, mm / 6)}pt;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .l .sn{font-family:'Courier New',monospace;font-weight:bold;color:#000;margin-top:0.5mm}
     </style></head><body><div class="g">${cells}</div></body></html>`)
     w.document.close()
     // QR images are data URLs, so they are drawn almost at once
@@ -237,6 +238,7 @@ export function QrLabels({ items, onClose }) {
           <div key={it.id} className="iv-label">
             {codes[it.id] ? <img src={codes[it.id]} alt={`QR for ${it.tag}`} /> : <div className="x-skel" style={{ aspectRatio: '1', height: 'auto' }} />}
             <b>{it.tag}</b><span>{it.name}</span>
+            {it.serial_no && <span className="iv-label-sn">S/N: {it.serial_no}</span>}
           </div>
         ))}
       </div>

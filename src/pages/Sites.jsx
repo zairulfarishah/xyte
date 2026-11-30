@@ -4,8 +4,9 @@ import { supabase } from '../supabase'
 import {
   Pencil, Trash2, Search, ArrowUpRight, MapPin, MessageCircle, X,
   Calendar, Check, CheckCircle, SlidersHorizontal, MoreHorizontal, Copy,
-  AlertTriangle, FileWarning, Filter, Plus, CheckSquare, Square, Layers, EyeOff, Eye, UserRound, ArrowUpDown,
+  AlertTriangle, FileWarning, Filter, Plus, CheckSquare, Square, Layers, EyeOff, Eye, UserRound, ArrowUpDown, Package,
 } from 'lucide-react'
+import { siteInvChip, useSiteInventory } from '../utils/siteInventory'
 import { notifyMany, siteRoleIds } from '../utils/notify'
 import { useAuth } from '../context/AuthContext'
 import SiteForm from '../components/siteForm/SiteForm'
@@ -207,6 +208,7 @@ export default function Sites() {
   const [selected, setSelected]         = useState(() => new Set())
   const [bulkSaving, setBulkSaving]     = useState(false)
   const [brief, setBrief]               = useState(null)   // { text, people } for the multi-site WhatsApp brief
+  const invMap = useSiteInventory()                       // inventory out / returned per site, for the card chip
   const pendingDeletes = useRef(new Map())
   const searchRef = useRef(null)
   // Always three rows: columns follow the Sites.css grid breakpoints; one column on phones shows 8
@@ -783,6 +785,9 @@ export default function Sites() {
               const team = [pic, ...crew].filter(a => a?.team_members)
               const picShort = pic?.team_members?.full_name?.split(' ').slice(0, 2).join(' ')
               const stopFix = e => { e.stopPropagation(); if (!selectMode) openUpdate(site) }
+              const invChip = invMap && site.site_type !== 'meeting'
+                ? siteInvChip(invMap.get(site.id), { workingToday: rel?.tone === 'now' && !halted, finished: halted || site.site_status === 'completed' || rel?.tone === 'past' })
+                : null
 
               return (
                 <div key={site.id}
@@ -815,10 +820,18 @@ export default function Sites() {
                         {site.location && site.client_company_name && <i>·</i>}
                         {site.client_company_name && <span>{site.client_company_name}</span>}
                       </p>
-                      <div className="ss-meta">
-                        <Calendar size={12} />
-                        <span title={formatRange(siteStart(site), siteEnd(site))}>{formatRange(siteStart(site), siteEnd(site))}</span>
-                        <i>·</i><span>{durationLabel(site)}</span>
+                      <div className="ss-metarow">
+                        <div className="ss-meta">
+                          <Calendar size={12} />
+                          <span title={formatRange(siteStart(site), siteEnd(site))}>{formatRange(siteStart(site), siteEnd(site))}</span>
+                          <i>·</i><span>{durationLabel(site)}</span>
+                        </div>
+                        {invChip && (
+                          <button type="button" className={`ss-inv ${invChip.tone}`} title={invChip.title}
+                            onClick={e => { e.stopPropagation(); if (!selectMode) navigate(invChip.tone === 'none' || invChip.tone === 'idle' ? `/inventory?move=out&site=${site.id}` : '/inventory') }}>
+                            <Package size={12} />{invChip.text}
+                          </button>
+                        )}
                       </div>
                     </div>
 

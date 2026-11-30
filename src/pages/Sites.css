@@ -258,6 +258,17 @@
 .ss-navy .ss-name { font-size: 16.5px; }
 .ss-navy .ss-sub { color: #aab6c8; }
 .ss-navy .ss-meta { display: inline-flex; margin-top: 8px; padding: 3px 9px; border-radius: 7px; background: rgba(255,255,255,.08); color: #d6dde8; }
+/* Date pill + inventory chip share one row, so the card keeps its height */
+.ss-metarow { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
+.ss-metarow .ss-meta { min-width: 0; overflow: hidden; }
+.ss-metarow .ss-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ss-inv { flex: none; display: inline-flex; align-items: center; gap: 4px; border: 0; font: inherit; font-size: 12px; font-weight: 600; line-height: inherit;
+  padding: 3px 8px; border-radius: 7px; cursor: pointer; background: rgba(255,255,255,.08); color: #9aa6bd; white-space: nowrap; }
+.ss-inv svg { flex: none; }
+.ss-inv.out  { background: rgba(96,165,250,.18); color: #93c5fd; }
+.ss-inv.back { background: rgba(52,211,153,.16); color: #6ee7b7; }
+.ss-inv.none { background: rgba(251,191,36,.2);  color: #fcd34d; }
+.ss-inv:hover { filter: brightness(1.15); }
 .ss-navy .ss-glass { margin: 0; padding: 0 14px 14px; background: none; border: 0; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .ss-navy .ss-track { padding: 10px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
 .ss-navy .ss-step i { background: #1a2a40; border-color: #3b4d68; }

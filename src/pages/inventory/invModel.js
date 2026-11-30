@@ -564,8 +564,12 @@ export async function runReminders(data) {
 
 export const isAdminEmail = email => String(email || '').toLowerCase() === ADMIN_EMAIL
 
-// A QR label holds a link to the item, so a phone camera opens it in Xyte too
-export const itemLink = tag => `${window.location.origin}/inventory?item=${encodeURIComponent(tag)}`
+// A QR label holds a link to the item, so a phone camera opens it in Xyte too.
+// Labels made on a local / test copy still point at the live app — a phone can't open localhost.
+const LIVE_URL = 'https://xyte.vercel.app'
+const isLocalHost = h => /^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.endsWith('.local')
+const appOrigin = () => (isLocalHost(window.location.hostname) ? LIVE_URL : window.location.origin)
+export const itemLink = tag => `${appOrigin()}/inventory?item=${encodeURIComponent(tag)}`
 export function tagFromScan(text) {
   const raw = String(text || '').trim()
   try {
