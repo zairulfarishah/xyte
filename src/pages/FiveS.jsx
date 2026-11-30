@@ -9,6 +9,7 @@ import {
   ITEM_KEYS, ITEMS_MS, PILLARS, addZone, average, deleteAudit, deleteZone, fetchAudits, fetchZones, fivesUrl, fmtDate, fmtPct, lastMonths, layoutUrl, monthName,
   passPct, presetAnswers, removePhotos, saveAudit, todayStr, updateZone, tone, uploadLayout, uploadZonePhoto, zoneStatus, zoneType, ZONE_TYPES,
 } from '../utils/fiveS'
+import { stampPhoto } from '../utils/photo'
 import './BreakRoom.css' // shared mk-* cards, buttons, inputs and modal
 import './FiveS.css'
 
@@ -143,6 +144,7 @@ function AuditModal({ zone, date, auditsByZone, canAudit, isZairul, reload, onCl
   const [photos, setPhotos] = useState(existing?.photos || [])
   const [pending, setPending] = useState([]) // [{ file, preview }]
   const [saving, setSaving] = useState(false)
+  const [stamping, setStamping] = useState(false)
   const [error, setError] = useState(null)
   const [viewer, setViewer] = useState(null)
   const fileRef = useRef(null)
@@ -157,12 +159,17 @@ function AuditModal({ zone, date, auditsByZone, canAudit, isZairul, reload, onCl
   const setAnswer = (key, val) => setAnswers(a => ({ ...a, [key]: a[key] === val ? undefined : val }))
   const markRest = val => setAnswers(a => Object.fromEntries(ITEM_KEYS.map(k => [k, a[k] || val])))
 
-  function addFiles(e) {
+  // Each photo gets its date-time burned in before it is shown or uploaded
+  async function addFiles(e) {
     const files = Array.from(e.target.files || []).filter(f => f.type.startsWith('image/'))
-    const added = files.map(file => ({ file, preview: URL.createObjectURL(file) }))
+    e.target.value = ''
+    if (!files.length) return
+    setStamping(true)
+    const stamped = await Promise.all(files.map(f => stampPhoto(f)))
+    const added = stamped.map(file => ({ file, preview: URL.createObjectURL(file) }))
     previews.current.push(...added.map(p => p.preview))
     setPending(p => [...p, ...added])
-    e.target.value = ''
+    setStamping(false)
   }
 
   async function save() {
@@ -239,7 +246,7 @@ function AuditModal({ zone, date, auditsByZone, canAudit, isZairul, reload, onCl
                 </div>
               ))}
               {!readOnly && (
-                <button className="add" onClick={() => fileRef.current?.click()} aria-label="Add photos"><Camera size={20} /></button>
+                <button className="add" onClick={() => fileRef.current?.click()} disabled={stamping} aria-label="Add photos">{stamping ? '…' : <Camera size={20} />}</button>
               )}
               {readOnly && !photos.length && <p className="mk-sub">No photos.</p>}
             </div>
@@ -283,7 +290,7 @@ function AuditModal({ zone, date, auditsByZone, canAudit, isZairul, reload, onCl
         <div className="mk-modal-f">
           {existing && isZairul && <button className="mk-btn danger" onClick={remove} style={{ marginRight: 'auto' }}><Trash2 size={14} /> Delete</button>}
           <button className="mk-btn ghost" onClick={onClose}>{readOnly ? 'Close' : 'Cancel'}</button>
-          {!readOnly && <button className="mk-btn" onClick={save} disabled={saving}>{saving ? 'Saving…' : <><Check size={15} /> Save audit</>}</button>}
+          {!readOnly && <button className="mk-btn" onClick={save} disabled={saving || stamping}>{saving ? 'Saving…' : <><Check size={15} /> Save audit</>}</button>}
         </div>
       </div>
       {viewer != null && <Lightbox photos={photos} index={viewer} onClose={() => setViewer(null)} />}
@@ -443,7 +450,7 @@ function Escalation({ activeZones, auditsByZone }) {
 /* ── Report: one audit date → layout, zones & PIC, checklist (EN + BM), each zone's photos and score ── */
 function Report({ activeZones, auditsByZone, audits, canAudit }) {
   const dates = useMemo(() => [...new Set(audits.map(a => a.audit_date))], [audits])
-  const [date, setDate] = useState(dates[0] || '')
+  const [date, setDate] = useState('') // nothing picked → list of dates; the report is built only once one is tapped
   const [layoutSrc, setLayoutSrc] = useState(layoutUrl)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState(null)
@@ -491,18 +498,18 @@ function Report({ activeZones, auditsByZone, audits, canAudit }) {
 
   if (!dates.length) return <div className="mk-card mk-empty"><b>No audits yet</b>The report is made from a day's audits in the Audit tab.</div>
 
+  if (!date) return <ReportDates dates={dates} audits={audits} onPick={setDate} />
+
   const doc = <ReportDoc date={date} auditors={auditors.trim()} zones={activeZones} auditsByZone={auditsByZone} layoutSrc={layoutSrc} onLayoutError={() => setLayoutSrc(null)} />
 
   return (
     <>
       <div className="mk-card mk-pad mk-h" style={{ flexWrap: 'wrap' }}>
+        <button className="mk-btn ghost" onClick={() => { setDate(''); setError(null) }} disabled={saving}><ChevronLeft size={14} /> All dates</button>
         <div className="grow">
-          <h2>Audit report</h2>
-          <p className="mk-sub">Pick the audit date, then Save PDF to share it with the team.</p>
+          <h2>Audit report · {fmtDate(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</h2>
+          <p className="mk-sub">Save PDF to share it with the team.</p>
         </div>
-        <select className="mk-in fs-date" value={date} onChange={e => setDate(e.target.value)} aria-label="Audit date">
-          {dates.map(d => <option key={d} value={d}>{fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</option>)}
-        </select>
         <input className="mk-in fs-date" value={auditors} placeholder="Auditors" aria-label="Auditors" onChange={e => changeAuditors(e.target.value)} />
         {canAudit && (
           <button className="mk-btn ghost" onClick={() => layoutRef.current?.click()} disabled={uploading}>
@@ -517,6 +524,33 @@ function Report({ activeZones, auditsByZone, audits, canAudit }) {
       <div className="fs-report-wrap">{doc}</div>
       {saving && createPortal(<div className="fs-pdf-stage" ref={stageRef}>{doc}</div>, document.body)}
     </>
+  )
+}
+
+// One row per audit date, newest first: zones audited and the day's average score
+function ReportDates({ dates, audits, onPick }) {
+  const rows = useMemo(() => dates.map(d => {
+    const day = audits.filter(a => a.audit_date === d)
+    const avg = average(day.filter(a => a.pass_pct != null).map(a => Number(a.pass_pct)))
+    return { d, zones: new Set(day.map(a => a.zone_id)).size, avg }
+  }), [dates, audits])
+
+  return (
+    <div className="mk-card mk-pad">
+      <h2>Audit reports</h2>
+      <p className="mk-sub">Tap a date to open its report.</p>
+      <div className="fs-date-list">
+        {rows.map(({ d, zones, avg }) => (
+          <button key={d} className="fs-date-row" onClick={() => onPick(d)}>
+            <FileText size={16} />
+            <span className="grow">{fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            <span className="mk-sub">{zones} zone{zones === 1 ? '' : 's'}</span>
+            <Pct pct={avg} />
+            <ChevronRight size={16} />
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 

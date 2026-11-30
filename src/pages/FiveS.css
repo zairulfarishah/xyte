@@ -79,6 +79,10 @@
 
 /* Report: an A4-style page on screen; when printing only .fs-print (portalled to body) is shown */
 .fs-report-wrap { overflow-x: auto; }
+.fs-date-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.fs-date-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--border, #e2e8f0); border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fs-date-row:hover { border-color: var(--accent, #14b8a6); background: rgba(20, 184, 166, .06); }
+.fs-date-row .grow { flex: 1; font-weight: 600; }
 .fs-report { max-width: 794px; margin: 0 auto; background: #fff; color: #0f172a; padding: 36px 40px; border-radius: 14px;
   box-shadow: 0 10px 30px -14px rgba(15,23,42,.35); font-size: 12.5px; line-height: 1.45; }
 @media (max-width: 640px) { .fs-report { padding: 22px 16px; } }
