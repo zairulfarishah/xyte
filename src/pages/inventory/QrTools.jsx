@@ -40,29 +40,47 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
   }
 
   useEffect(() => {
-    let stream, timer, stopped = false
+    let stream, timer, stopped = false, n = 0
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     async function start() {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+        // Ask for a sharp picture: small labels need the pixels
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
         if (stopped) { stream.getTracks().forEach(t => t.stop()); return }
+        const track = stream.getVideoTracks()[0]
+        try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }) } catch { /* phone decides focus */ }
         const v = videoRef.current
         v.srcObject = stream
         await v.play()
-        const { default: jsQR } = await import('jsqr')
-        const tick = () => {
+
+        // The phone's own QR reader (Android Chrome) is far quicker and surer; jsQR is the fallback (iPhone)
+        let detector = null
+        try { if ('BarcodeDetector' in window && (await window.BarcodeDetector.getSupportedFormats()).includes('qr_code')) detector = new window.BarcodeDetector({ formats: ['qr_code'] }) } catch { detector = null }
+        const jsQR = detector ? null : (await import('jsqr')).default
+
+        // jsQR: read the square inside the frame at full sharpness; every third try, the whole picture
+        const readJs = () => {
+          const vw = v.videoWidth, vh = v.videoHeight
+          let sx = 0, sy = 0, sw = vw, sh = vh
+          if (n % 3 !== 2) { const side = Math.round(Math.min(vw, vh) * 0.7); sx = Math.round((vw - side) / 2); sy = Math.round((vh - side) / 2); sw = sh = side }
+          const scale = Math.min(1, 900 / Math.max(sw, sh))
+          canvas.width = Math.round(sw * scale)
+          canvas.height = Math.round(sh * scale)
+          ctx.drawImage(v, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
+          return jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' })?.data
+        }
+
+        const tick = async () => {
           if (stopped) return
           if (v.videoWidth && !pausedRef.current) {
-            const scale = Math.min(1, 800 / v.videoWidth)
-            canvas.width = Math.round(v.videoWidth * scale)
-            canvas.height = Math.round(v.videoHeight * scale)
-            ctx.drawImage(v, 0, 0, canvas.width, canvas.height)
-            const code = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' })
-            if (code?.data) {
-              const tag = tagFromScan(code.data)
+            n++
+            let text
+            try { text = detector ? (await detector.detect(v))[0]?.rawValue : readJs() } catch { text = null }
+            if (text && !stopped && !pausedRef.current) {
+              const tag = tagFromScan(text)
               const now = Date.now()
-              // the same label stays in view for a while — only count it again after 2.5 s
+              // the same label stays in view for a while — only count it again after 3 s
               if (tag && (tag !== lastRef.current.text || now - lastRef.current.at > 3000)) {
                 lastRef.current = { text: tag, at: now }
                 navigator.vibrate?.(60)
@@ -70,7 +88,7 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
               }
             }
           }
-          timer = setTimeout(tick, 220)
+          if (!stopped) timer = setTimeout(tick, 120)
         }
         tick()
       } catch (err) {
