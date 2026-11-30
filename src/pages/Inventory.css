@@ -164,6 +164,19 @@
 .iv-scan-err { color: #fff; font-size: 13px; padding: 20px; text-align: center; margin: 0; }
 .iv-scan-last { margin: 10px 0 0; font-size: 13px; color: var(--x-ink-2); }
 .iv-scan-alt { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+/* Scanned item: shown over the camera until Add / Cancel */
+.iv-scan-hit { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: x-fade .15s ease; }
+.iv-scan-hit-row { display: flex; gap: 12px; align-items: center; }
+.iv-scan-hit-ph { width: 64px; height: 64px; flex: none; border-radius: 10px; background: #f1f4f8; color: #9aa6b6; display: grid; place-items: center; overflow: hidden; }
+.iv-scan-hit-ph img { width: 100%; height: 100%; object-fit: cover; }
+.iv-scan-hit-t { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.iv-scan-hit-tag { align-self: flex-start; background: var(--x-navy, #142131); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; margin-bottom: 2px; }
+.iv-scan-hit-t b { font-size: 14px; color: var(--x-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iv-scan-hit-t small { font-size: 12px; color: var(--x-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iv-scan-hit-t .iv-scan-hit-st { color: var(--x-ink-2); font-weight: 600; }
+.iv-scan-hit-warn { margin: 10px 0 0; font-size: 12.5px; font-weight: 600; color: var(--x-danger-ink); }
+.iv-scan-hit-btns { display: flex; gap: 8px; margin-top: 12px; }
+.iv-scan-hit-btns > * { flex: 1; justify-content: center; }
 .iv-labels { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
 .iv-label { border: 1px dashed var(--x-border); border-radius: var(--x-r-sm); padding: 8px; text-align: center; min-width: 0; }
 .iv-label img { width: 100%; display: block; }

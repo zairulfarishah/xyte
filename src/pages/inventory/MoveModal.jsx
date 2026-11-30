@@ -141,6 +141,30 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
     setCart(p => p.map(l => (keyOf(l) === key ? { ...l, qty: v } : l)))
   }
 
+  // What a scanned code is, shown in the scanner before it goes in the cart
+  function describeScan(tag) {
+    const t = tag.toUpperCase()
+    const thumb = x => (x.photo_url ? <img src={x.photo_url} alt="" /> : <CatIcon category={x.category} size={30} />)
+    const i = data.items.find(x => x.tag === t)
+    if (i) {
+      const where = i.status === 'site' ? `At ${siteName(i.site_id)}` : i.status === 'issued' ? `With ${memberName(i.holder_id)}` : ITEM_STATUS[i.status]?.label
+      const sub = i.serial_no ? `SN ${i.serial_no}` : [i.brand, i.model].filter(Boolean).join(' ') || catLabel(i.category)
+      const ok = mode === 'out' ? canOut(i) : isOut(i)
+      const warn = inCart.has(`i:${i.id}`) ? 'Already in the cart.'
+        : !ok ? (mode === 'out' ? `${ITEM_STATUS[i.status]?.label} — can't be checked out.` : `Not out at the moment (${ITEM_STATUS[i.status]?.label.toLowerCase()}) — nothing to return.`)
+          : mode === 'out' && isOut(i) ? `Out now — checking out moves it from ${i.site_id ? siteName(i.site_id) : memberName(i.holder_id)}.` : null
+      return { thumb: thumb(i), title: i.name, sub, status: where, warn, canAdd: ok && !inCart.has(`i:${i.id}`) }
+    }
+    const c = data.consumables.find(x => (x.code || '').toUpperCase() === t)
+    if (c) {
+      const stock = `${Number(c.qty)} ${c.unit} in store`
+      if (mode === 'in') return { thumb: thumb(c), title: c.name, status: stock, warn: 'Consumables come back with their site — pick the site in the list instead.', canAdd: false }
+      const warn = inCart.has(`c:${c.id}`) ? 'Already in the cart — change the quantity there.' : Number(c.qty) <= 0 ? 'Out of stock.' : null
+      return { thumb: thumb(c), title: c.name, sub: catLabel(c.category), status: stock, warn, canAdd: !warn }
+    }
+    return null
+  }
+
   function onScan(tag) {
     const t = tag.toUpperCase()
     const item = data.items.find(i => i.tag === t)
@@ -424,7 +448,7 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
           </div>
         </div>
       </div>
-      {scan && <QrScanner keepOpen title="Scan items" onResult={onScan} onClose={() => setScan(false)} />}
+      {scan && <QrScanner keepOpen title="Scan items" confirm={describeScan} onResult={onScan} onClose={() => setScan(false)} />}
     </>
   )
 }

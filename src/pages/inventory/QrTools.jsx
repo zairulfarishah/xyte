@@ -6,14 +6,38 @@ import { itemLink, tagFromScan } from './invModel'
 
 // Camera QR reader. Calls onResult(tag) once per code; keeps scanning when `keepOpen`
 // (adding several items to a check-out), otherwise the caller closes it.
-export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen = false }) {
+// With `confirm(tag)` the scan is shown first — photo, name, where it is — and only goes
+// through when the person taps Add. Scanning pauses while the card is up.
+// confirm returns null (unknown code) or { thumb, title, sub, status, warn, canAdd }.
+export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen = false, confirm }) {
   const videoRef = useRef(null)
   const [error, setError] = useState(null)
   const [last, setLast] = useState('')
   const [manual, setManual] = useState('')
+  const [found, setFound] = useState(null) // { tag, info } waiting for Add / Cancel
   const lastRef = useRef({ text: '', at: 0 })
+  const pausedRef = useRef(false)
   const resultRef = useRef(onResult)
+  const handleRef = useRef(null)
   useEffect(() => { resultRef.current = onResult }, [onResult])
+
+  // Every code — camera, photo or typed — comes through here
+  function handle(tag) {
+    if (!tag) return
+    setLast(tag)
+    if (!confirm) { resultRef.current(tag); return }
+    pausedRef.current = true
+    setFound({ tag, info: confirm(tag) })
+  }
+  useEffect(() => { handleRef.current = handle })
+
+  function dismiss(add) {
+    if (add && found) resultRef.current(found.tag)
+    // the label is probably still in front of the camera — don't pop it up again straight away
+    lastRef.current = { text: found?.tag || '', at: Date.now() }
+    setFound(null)
+    pausedRef.current = false
+  }
 
   useEffect(() => {
     let stream, timer, stopped = false
@@ -29,7 +53,7 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
         const { default: jsQR } = await import('jsqr')
         const tick = () => {
           if (stopped) return
-          if (v.videoWidth) {
+          if (v.videoWidth && !pausedRef.current) {
             const scale = Math.min(1, 800 / v.videoWidth)
             canvas.width = Math.round(v.videoWidth * scale)
             canvas.height = Math.round(v.videoHeight * scale)
@@ -39,11 +63,10 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
               const tag = tagFromScan(code.data)
               const now = Date.now()
               // the same label stays in view for a while — only count it again after 2.5 s
-              if (tag && (tag !== lastRef.current.text || now - lastRef.current.at > 2500)) {
+              if (tag && (tag !== lastRef.current.text || now - lastRef.current.at > 3000)) {
                 lastRef.current = { text: tag, at: now }
-                setLast(tag)
                 navigator.vibrate?.(60)
-                resultRef.current(tag)
+                handleRef.current(tag)
               }
             }
           }
@@ -62,22 +85,41 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const found = await findQr(file)
-    if (found?.text) { setLast(tagFromScan(found.text)); onResult(tagFromScan(found.text)) }
+    const qr = await findQr(file)
+    if (qr?.text) handle(tagFromScan(qr.text))
     else setError('No QR code found in that photo. Try again closer, or type the tag.')
   }
 
+  const info = found?.info
   return (
     <Modal title={title} onClose={onClose} footer={<Button onClick={onClose}>{keepOpen ? 'Done' : 'Cancel'}</Button>}>
       <div className="iv-scan">
         {!error && <video ref={videoRef} playsInline muted />}
         {!error && <span className="iv-scan-box" aria-hidden="true" />}
         {error && <p className="iv-scan-err">{error}</p>}
+        {found && (
+          <div className="iv-scan-hit" role="dialog" aria-label={`Scanned ${found.tag}`}>
+            <div className="iv-scan-hit-row">
+              <span className="iv-scan-hit-ph">{info?.thumb}</span>
+              <div className="iv-scan-hit-t">
+                <span className="iv-scan-hit-tag">{found.tag}</span>
+                <b>{info ? info.title : 'Not in inventory'}</b>
+                {info?.sub && <small>{info.sub}</small>}
+                {info?.status && <small className="iv-scan-hit-st">{info.status}</small>}
+              </div>
+            </div>
+            {(!info || info.warn) && <p className="iv-scan-hit-warn">{info ? info.warn : `No item or consumable has the code ${found.tag}.`}</p>}
+            <div className="iv-scan-hit-btns">
+              <Button onClick={() => dismiss(false)}>{info?.canAdd ? 'Cancel' : 'OK, scan next'}</Button>
+              {info?.canAdd && <Button variant="primary" onClick={() => dismiss(true)}>Add</Button>}
+            </div>
+          </div>
+        )}
       </div>
-      {last && <p className="iv-scan-last">Read: <b>{last}</b></p>}
+      {last && !found && <p className="iv-scan-last">Read: <b>{last}</b></p>}
       <div className="iv-scan-alt">
         <label className="x-btn x-btn-secondary"><Camera />Photo of label<input type="file" accept="image/*" capture="environment" hidden onChange={fromPhoto} /></label>
-        <form onSubmit={e => { e.preventDefault(); if (manual.trim()) { onResult(manual.trim().toUpperCase()); setManual('') } }} style={{ display: 'flex', gap: 8, flex: 1 }}>
+        <form onSubmit={e => { e.preventDefault(); if (manual.trim()) { handle(manual.trim().toUpperCase()); setManual('') } }} style={{ display: 'flex', gap: 8, flex: 1 }}>
           <input className="x-control" placeholder="or type tag, e.g. CD-03" value={manual} onChange={e => setManual(e.target.value)} />
           <Button type="submit">Add</Button>
         </form>
