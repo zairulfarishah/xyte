@@ -59,11 +59,16 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
         try { if ('BarcodeDetector' in window && (await window.BarcodeDetector.getSupportedFormats()).includes('qr_code')) detector = new window.BarcodeDetector({ formats: ['qr_code'] }) } catch { detector = null }
         const jsQR = detector ? null : (await import('jsqr')).default
 
-        // jsQR: read the square inside the frame at full sharpness; every third try, the whole picture
+        // jsQR (iPhone) reads one area per try, in turn: the white square, a small square in the
+        // middle, then the whole picture. The small one matters most: it holds just the label being
+        // aimed at (jsQR reads nothing when two codes are in view, e.g. a sheet of labels) and keeps
+        // full detail when the phone is held back 20–30 cm — iPhone Pro cameras can't focus closer.
+        const AREAS = [0.7, 0.38, 0.38, 1]
         const readJs = () => {
           const vw = v.videoWidth, vh = v.videoHeight
+          const part = AREAS[n % AREAS.length]
           let sx = 0, sy = 0, sw = vw, sh = vh
-          if (n % 3 !== 2) { const side = Math.round(Math.min(vw, vh) * 0.7); sx = Math.round((vw - side) / 2); sy = Math.round((vh - side) / 2); sw = sh = side }
+          if (part < 1) { const side = Math.round(Math.min(vw, vh) * part); sx = Math.round((vw - side) / 2); sy = Math.round((vh - side) / 2); sw = sh = side }
           const scale = Math.min(1, 900 / Math.max(sw, sh))
           canvas.width = Math.round(sw * scale)
           canvas.height = Math.round(sh * scale)
@@ -113,7 +118,8 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
     <Modal title={title} onClose={onClose} footer={<Button onClick={onClose}>{keepOpen ? 'Done' : 'Cancel'}</Button>}>
       <div className="iv-scan">
         {!error && <video ref={videoRef} playsInline muted />}
-        {!error && <span className="iv-scan-box" aria-hidden="true" />}
+        {!error && <span className="iv-scan-box" aria-hidden="true"><i /></span>}
+        {!error && !found && <span className="iv-scan-tip">One label in the middle · hold 20–30 cm away</span>}
         {error && <p className="iv-scan-err">{error}</p>}
         {found && (
           <div className="iv-scan-hit" role="dialog" aria-label={`Scanned ${found.tag}`}>

@@ -161,6 +161,10 @@
 .iv-scan { position: relative; background: #0d1520; border-radius: var(--x-r-md); overflow: hidden; aspect-ratio: 4 / 3; display: grid; place-items: center; }
 .iv-scan video { width: 100%; height: 100%; object-fit: cover; }
 .iv-scan-box { position: absolute; height: 70%; aspect-ratio: 1; border: 3px solid rgba(255,255,255,.85); border-radius: 14px; box-shadow: 0 0 0 999px rgba(0,0,0,.25); }
+/* small inner square = the area read at full detail; aim the label here */
+.iv-scan-box { display: grid; place-items: center; }
+.iv-scan-box i { width: 54%; aspect-ratio: 1; border: 2px dashed rgba(255,255,255,.7); border-radius: 8px; }
+.iv-scan-tip { position: absolute; left: 0; right: 0; top: 8px; text-align: center; color: #fff; font-size: 12px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.7); pointer-events: none; }
 .iv-scan-err { color: #fff; font-size: 13px; padding: 20px; text-align: center; margin: 0; }
 .iv-scan-last { margin: 10px 0 0; font-size: 13px; color: var(--x-ink-2); }
 .iv-scan-alt { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
