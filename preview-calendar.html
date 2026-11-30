@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Calendar — 5 Concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink:#0f172a; --ink-2:#334155; --muted:#64748b; --faint:#94a3b8; --line:#e2e8f0; --line-2:#f1f5f9;
+    --blue:#2563eb; --bg:#eef3f8;
+    --shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.06);
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+
+  .chooser{position:sticky;top:0;z-index:60;background:rgba(15,23,42,.97);color:#e2e8f0}
+  .chooser-in{max-width:1440px;margin:0 auto;padding:10px 16px;display:flex;gap:6px;align-items:center;overflow-x:auto}
+  .chooser .lab{font-size:12px;font-weight:800;color:#94a3b8;margin-right:8px;white-space:nowrap}
+  .opt{padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600;color:#94a3b8;white-space:nowrap}
+  .opt:hover{color:#fff;background:rgba(255,255,255,.06)}
+  .opt.on{background:#2563eb;color:#fff}
+  .opt b{opacity:.6;margin-right:6px}
+  .opt.cmp{margin-left:auto;border:1px solid rgba(255,255,255,.15)}
+
+  .hero{background:radial-gradient(circle at 18% 0%,rgba(59,130,246,.22),transparent 40%),#071226;color:#fff}
+  .hero-in{max-width:1440px;margin:0 auto;padding:22px 16px 20px;display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
+  @media(min-width:900px){.hero-in{padding:26px 32px 24px}}
+  .hero h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+  .hero p{color:#94a3b8;font-size:13px;margin-top:4px}
+  .mnav{display:flex;gap:2px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:4px}
+  .mnav button{padding:7px 14px;border-radius:999px;font-size:13px;font-weight:600;color:#94a3b8}
+  .mnav button.on{background:#fff;color:var(--ink)}
+
+  .page{max-width:1440px;margin:0 auto;padding:18px 16px 70px}
+  @media(min-width:900px){.page{padding:22px 32px 80px}}
+  .concept{display:none;margin-bottom:40px}
+  .concept.on{display:block}
+  .compare .concept{display:block}
+  .note{background:#fff;border:1px dashed #cbd5e1;border-radius:12px;padding:12px 14px;font-size:13px;color:var(--ink-2);margin-bottom:14px;line-height:1.55}
+  .note strong{color:var(--ink)}
+  .compare .note{border-style:solid;border-color:#93c5fd;background:#eff6ff;font-size:14px}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+  .av{border-radius:50%;flex-shrink:0;display:grid;place-items:center;color:#fff;font-weight:700;overflow:hidden;border:2px solid #fff}
+  .av img{width:100%;height:100%;object-fit:cover;display:block}
+  .stack{display:flex}.stack .av{margin-left:-6px}.stack .av:first-child{margin-left:0}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+  .pic{font-size:9px;font-weight:800;background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:4px;letter-spacing:.03em}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:12px 16px}
+  .legend span{display:inline-flex;gap:6px;align-items:center}
+  .scroll{overflow-x:auto}
+
+  /* 1 timeline */
+  .tl table{border-collapse:separate;border-spacing:0;min-width:1700px;width:100%}
+  .tl th,.tl td{border-bottom:1px solid var(--line-2)}
+  .tl thead th{background:#f8fafc;font-size:10px;color:var(--faint);font-weight:700;padding:8px 0 6px;text-align:center;border-bottom:1px solid var(--line);position:sticky;top:0}
+  .tl thead th b{display:block;font-size:13px;color:var(--ink-2)}
+  .tl thead th.we b{color:#dc2626}
+  .tl thead th.today b{background:var(--blue);color:#fff;border-radius:6px;width:24px;margin:0 auto}
+  .tl .sitecol{position:sticky;left:0;z-index:2;background:#fff;min-width:300px;max-width:300px;padding:10px 14px;border-right:1px solid var(--line);text-align:left;vertical-align:top}
+  .tl thead .sitecol{background:#f8fafc;z-index:3;font-size:11px}
+  .tl .sitecol b{font-size:13px;display:block;cursor:pointer}
+  .tl .sitecol b:hover{color:var(--blue)}
+  .tl .sitecol small{font-size:11px;color:var(--muted);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tl .sitecol .row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .tl td.d{width:44px;min-width:44px;padding:4px 2px;vertical-align:middle;text-align:center;position:relative}
+  .tl td.d.we{background:#fafafa}
+  .tl td.d.today{background:#f0f6ff}
+  .tl .bar{border-radius:8px;padding:5px 3px;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+  .tl .bar.l{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:-3px}
+  .tl .bar.r{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-3px}
+  .tl .bar.m{border-radius:0;margin:0 -3px}
+  .tl .bar .ses{font-size:8px;font-weight:800;color:#fff;opacity:.9}
+  .tl .bar.empty{background:repeating-linear-gradient(45deg,#f1f5f9,#f1f5f9 4px,#e2e8f0 4px,#e2e8f0 8px)!important}
+  .tl .bar.empty .ses{color:var(--muted)}
+  .tl .sec td{background:#f8fafc;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:8px 14px}
+  .tl .ppl td.d{font-size:10px}
+  .tl .mini{display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
+
+  /* 2 month grid */
+  .mg-head{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:6px}
+  .mg-head div{text-align:center;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:6px 0}
+  .mg{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .mg .cell{background:#fff;border:1px solid var(--line);border-radius:12px;min-height:150px;padding:8px;display:flex;flex-direction:column;gap:5px;cursor:pointer;transition:box-shadow .15s}
+  .mg .cell:hover{box-shadow:0 6px 18px rgba(15,23,42,.1)}
+  .mg .cell.out{opacity:.35;pointer-events:none}
+  .mg .cell.we{background:#fbfcfd}
+  .mg .cell.today{border:2px solid var(--blue)}
+  .mg .cell.sel{box-shadow:0 0 0 3px rgba(37,99,235,.25)}
+  .mg .num{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800}
+  .mg .num small{font-size:10px;color:var(--faint);font-weight:600}
+  .mg .ev{border-radius:7px;padding:5px 7px;color:#fff;font-size:11px;font-weight:700;line-height:1.25}
+  .mg .ev .t{display:flex;justify-content:space-between;gap:4px}
+  .mg .ev .t span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mg .ev .who{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:10px;font-weight:600;opacity:.95}
+  .mg .foot{margin-top:auto;display:flex;flex-wrap:wrap;gap:3px}
+  .mg .tag{font-size:9px;font-weight:700;padding:2px 5px;border-radius:4px}
+  .mg-wrap{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:1200px){.mg-wrap{grid-template-columns:minmax(0,1fr) 340px}}
+  .daypanel{padding:18px;align-self:start;position:sticky;top:64px}
+  .daypanel h3{font-size:16px;font-weight:800}
+  .daypanel h4{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 8px}
+
+  /* shared detail block */
+  .dcard{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;cursor:pointer}
+  .dcard:hover{border-color:#93c5fd}
+  .dcard b{font-size:14px}
+  .dcard .meta{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5}
+  .dcard .crew{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .person{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px 3px 3px;border:1px solid var(--line);border-radius:999px;background:#fff}
+  .pills{display:flex;flex-wrap:wrap;gap:6px}
+
+  /* 3 crew schedule */
+  .cs table{border-collapse:separate;border-spacing:0;min-width:1500px;width:100%}
+  .cs thead th{background:#f8fafc;font-size:10px;color:var(--faint);font-weight:700;padding:8px 0 6px;text-align:center;border-bottom:1px solid var(--line)}
+  .cs thead th b{display:block;font-size:13px;color:var(--ink-2)}
+  .cs thead th.we b{color:#dc2626}
+  .cs thead th.today b{background:var(--blue);color:#fff;border-radius:6px;width:24px;margin:0 auto}
+  .cs .who{position:sticky;left:0;background:#fff;z-index:2;min-width:170px;padding:8px 14px;border-right:1px solid var(--line);text-align:left}
+  .cs thead .who{background:#f8fafc;z-index:3}
+  .cs .who div{display:flex;gap:9px;align-items:center;font-size:13px;font-weight:700}
+  .cs .who small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+  .cs td{border-bottom:1px solid var(--line-2);height:58px}
+  .cs td.d{width:42px;min-width:42px;padding:3px 2px;text-align:center}
+  .cs td.d.we{background:#fafafa}
+  .cs td.d.today{background:#f0f6ff}
+  .cs .blk{border-radius:7px;height:100%;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;cursor:pointer;line-height:1.1;gap:2px}
+  .cs .blk small{font-size:8px;font-weight:700;opacity:.85}
+  .cs .blk.store{background:#eff6ff;color:#1d4ed8}
+  .cs .blk.off{background:#f1f5f9;color:var(--faint)}
+  .cs .blk.leave{background:#fee2e2;color:#991b1b}
+  .cs tfoot td{font-size:11px;font-weight:700;color:var(--muted);text-align:center;background:#f8fafc;height:auto;padding:8px 0}
+  .sitekey{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;padding:14px 16px;border-top:1px solid var(--line-2)}
+  .sitekey div{display:flex;gap:10px;align-items:flex-start;font-size:12px;cursor:pointer;padding:6px;border-radius:8px}
+  .sitekey div:hover{background:#f8fafc}
+  .sitekey i{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:10px;font-style:normal;flex-shrink:0}
+  .sitekey b{font-size:13px;display:block}
+  .sitekey small{color:var(--muted)}
+
+  /* 4 agenda */
+  .ag{display:flex;flex-direction:column;gap:18px}
+  .wk h3{font-size:13px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+  .ag .day{display:grid;grid-template-columns:76px 1fr;gap:14px;padding:14px;border-top:1px solid var(--line-2)}
+  .ag .day:first-of-type{border-top:0}
+  .ag .day.today{background:#f5f9ff}
+  .ag .date{text-align:center}
+  .ag .date small{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase}
+  .ag .date b{display:block;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+  .ag .day.today .date b{color:var(--blue)}
+  .ag .date em{display:block;font-size:10px;color:#dc2626;font-style:normal;font-weight:700;margin-top:2px}
+  .ag .items{display:grid;grid-template-columns:1fr;gap:10px}
+  @media(min-width:900px){.ag .items{grid-template-columns:repeat(2,1fr)}}
+  .ag .it{border:1px solid var(--line);border-left:4px solid;border-radius:12px;padding:12px 14px;cursor:pointer;background:#fff}
+  .ag .it:hover{box-shadow:0 6px 18px rgba(15,23,42,.08)}
+  .ag .it .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .ag .it b{font-size:14px}
+  .ag .it .meta{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5}
+  .ag .it .scope{font-size:12px;color:var(--ink-2);margin-top:6px;background:#f8fafc;border-radius:8px;padding:7px 9px;white-space:pre-line}
+  .ag .it .crew{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .ag .rest{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--muted);align-items:center}
+  .ag .empty{color:var(--faint);font-size:13px;padding:6px 0}
+
+  /* 5 split */
+  .sp{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:1000px){.sp{grid-template-columns:380px minmax(0,1fr)}}
+  .mini{padding:16px;align-self:start}
+  .mini-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+  .mini-g .h{font-size:10px;font-weight:800;color:var(--faint);text-align:center;padding:4px 0}
+  .mini-g button{aspect-ratio:1;border-radius:10px;font-size:13px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;border:1px solid transparent}
+  .mini-g button:hover{background:#f1f5f9}
+  .mini-g button.today{border-color:var(--blue);color:var(--blue)}
+  .mini-g button.sel{background:var(--ink);color:#fff}
+  .mini-g button.we{color:#dc2626}
+  .mini-g button.sel.we{color:#fff}
+  .mini-g .dots{display:flex;gap:2px}
+  .mini-g .dots i{width:5px;height:5px;border-radius:50%}
+  .heat{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--muted);margin-top:14px}
+  .heat i{width:14px;height:8px;border-radius:3px}
+  .spd{padding:20px}
+  .spd h2{font-size:22px;font-weight:800;letter-spacing:-.02em}
+  .spd .sub{font-size:13px;color:var(--muted);margin-top:4px}
+  .spd h4{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:20px 0 10px}
+  .board{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:760px){.board{grid-template-columns:repeat(2,1fr)}}
+  .big-ev{border-radius:14px;overflow:hidden;border:1px solid var(--line);cursor:pointer}
+  .big-ev .hd{padding:14px 16px;color:#fff}
+  .big-ev .hd b{font-size:16px;display:block}
+  .big-ev .hd small{font-size:12px;opacity:.85}
+  .big-ev .bd{padding:12px 16px;font-size:12px;color:var(--ink-2);display:flex;flex-direction:column;gap:8px}
+  .big-ev .bd .k{display:grid;grid-template-columns:70px 1fr;gap:4px 8px}
+  .big-ev .bd .k span:nth-child(odd){color:var(--faint);font-weight:600}
+  .avail{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .avail div{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:12px;font-size:13px;font-weight:600}
+  .avail small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+  .wkstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:6px}
+  .wkstrip button{border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:left;background:#fff;font-size:11px;min-height:70px}
+  .wkstrip button.sel{border-color:var(--ink);box-shadow:0 0 0 2px rgba(15,23,42,.12)}
+  .wkstrip b{font-size:13px;display:block;margin-bottom:4px}
+  .wkstrip i{display:block;height:5px;border-radius:3px;margin-top:3px}
+
+  /* drawer */
+  .dbg{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:80;display:none}
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:#fff;z-index:90;transform:translateX(100%);transition:transform .25s;overflow-y:auto;box-shadow:-20px 0 40px rgba(15,23,42,.15)}
+  .open .dbg{display:block}.open .drawer{transform:none}
+  .drawer .ph{height:150px;position:relative;color:#fff;padding:18px 20px;display:flex;flex-direction:column;justify-content:flex-end}
+  .drawer .ph h2{font-size:20px;font-weight:800;line-height:1.2}
+  .drawer .ph .x{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.2);font-size:18px;color:#fff}
+  .drawer .bd{padding:18px 20px}
+  .drawer h4{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px}
+  .kv{display:grid;grid-template-columns:96px 1fr;gap:8px 12px;font-size:13px}
+  .kv span:nth-child(odd){color:var(--faint);font-weight:600}
+  .dayrow{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;font-size:13px}
+  .dayrow .d{width:70px;font-weight:700;color:var(--muted);font-size:12px;flex-shrink:0}
+  .scope{white-space:pre-line;background:#f8fafc;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;color:var(--ink-2)}
+</style>
+</head>
+<body>
+
+<div class="chooser"><div class="chooser-in">
+  <span class="lab">CALENDAR CONCEPTS</span>
+  <button class="opt on" data-c="1"><b>1</b>Timeline</button>
+  <button class="opt" data-c="2"><b>2</b>Month Grid</button>
+  <button class="opt" data-c="3"><b>3</b>Crew Schedule</button>
+  <button class="opt" data-c="4"><b>4</b>Agenda</button>
+  <button class="opt" data-c="5"><b>5</b>Day Planner</button>
+  <button class="opt cmp" id="cmp">Compare all ↕</button>
+</div></div>
+
+<header class="hero"><div class="hero-in">
+  <div><h1>Calendar</h1><p>October 2026 · real sites, crew, leave and Saturday rota</p></div>
+  <div class="mnav"><button>‹</button><button class="on">October 2026</button><button>›</button></div>
+</div></header>
+
+<div class="page" id="page">
+  <section class="concept on" id="c1">
+    <div class="note"><strong>1 · Timeline</strong> — the current list view, upgraded. One row per site with company, location and scope in a frozen left column; a continuous bar runs across its days showing the session and the crew's faces for that day (hatched = no crew set yet). People rows below show who is at store, off or on leave each day.</div>
+    <div class="card"><div class="scroll tl" id="tl"></div><div class="legend" id="tlLeg"></div></div>
+  </section>
+
+  <section class="concept" id="c2">
+    <div class="note"><strong>2 · Month Grid</strong> — a classic month you can read at a glance. Each day shows site cards (type colour, session, PIC + crew), and leave / off tags at the bottom. Click a day to see everything for that day in the side panel; click a site for its full details.</div>
+    <div class="mg-wrap">
+      <div><div class="mg-head" id="mgHead"></div><div class="mg" id="mg"></div></div>
+      <div class="card daypanel" id="mgPanel"></div>
+    </div>
+  </section>
+
+  <section class="concept" id="c3">
+    <div class="note"><strong>3 · Crew Schedule</strong> — people × days for the whole month: every cell says where that person is (site code + session), at store, off, or on leave. Best for spotting free people and double-bookings. Site key with full details underneath.</div>
+    <div class="card"><div class="scroll cs" id="cs"></div><div class="sitekey" id="csKey"></div></div>
+  </section>
+
+  <section class="concept" id="c4">
+    <div class="note"><strong>4 · Agenda</strong> — week by week, day by day, with every detail written out: company, location, scope, session, status, report, PIC and crew names. Nothing hidden behind a click — great on phones and for printing.</div>
+    <div class="ag" id="ag"></div>
+  </section>
+
+  <section class="concept" id="c5">
+    <div class="note"><strong>5 · Day Planner</strong> — a mini month on the left (dots = how busy each day is), a big detailed view of the chosen day on the right: each site as a full card plus where every team member is. A week strip lets you hop between days.</div>
+    <div class="sp">
+      <div class="card mini" id="spMini"></div>
+      <div class="card spd" id="spDay"></div>
+    </div>
+  </section>
+</div>
+
+<div class="dbg" id="dbg"></div>
+<aside class="drawer" id="drawer"></aside>
+
+<script>
+const DATA = {"members":[{"s":"Zairul","f":"Zairul Farishah","a":"68b60ffb-0dbe-48ad-a19b-e1b6216d095e.jpg"},{"s":"Abu","f":"Abu Hafizuddin","a":"00e679ea-bba7-4860-8525-0c44ca337ae9_1777206017331.jpg"},{"s":"Kailash","f":"Kailash Pal Singh","a":"80c2b939-55cb-49bb-8098-5462cf637c1b.jpg"},{"s":"Akmal","f":"Muhammad Nurakmal","a":"46536cca-643d-4a31-9f2e-373434852bd2.PNG"},{"s":"Izni","f":"Nurul Izni","a":"1236228c-3e97-43f7-a983-341b462047f6_1777206010858.jpeg"},{"s":"Aiman","f":"Muhammad Aiman Bin Ahmad Ridzuan","a":null},{"s":"Hakim","f":"Lukmanul Hakim Bin Muhammad Halel","a":null}],"sites":[{"n":"MOF Inc Tower","loc":"Kuala Lumpur, Malaysia","co":"Cubebee Design Sdn bhd","scope":"Scan 2 nos of slab (1m x 1m)","start":"2026-10-01","end":"2026-10-01","ses":"Full Day","type":"site_scanning","st":"completed","rep":"approved","photo":true,"a":[[2,1,null]]},{"n":"Miranda Hill","loc":"Miranda Hill North Kiara (U/C), Segambut, Kepong, Kuala Lumpur, Malaysia","co":"Evergreen Venture Engineering Sdn Bhd","scope":"Scan coring location on side of beam - 1200nos","start":"2026-10-01","end":"2026-10-10","ses":null,"type":"site_scanning","st":"ongoing","rep":"not_applicable","photo":true,"a":[[0,0,"2026-10-02"],[3,0,"2026-10-02"],[4,0,"2026-10-02"],[1,0,"2026-10-02"],[0,1,"2026-10-01"],[1,0,"2026-10-01"],[3,0,"2026-10-01"],[4,0,"2026-10-01"],[2,1,"2026-10-06"],[6,0,"2026-10-06"],[5,0,"2026-10-06"]]},{"n":"Prima 10 Cyberjaya","loc":"Prima Avenue, Cyber 6, Cyberjaya, Sepang, Selangor, Malaysia","co":"Perunding SSE","scope":"Scan:\n1 nos slab \n1 nos column\n\nRebound Hammer:\n2 rebound hammer on the \n1 nos slab\n1 column\n\nScan Purpose:\nStructural Analysis","start":"2026-10-02","end":"2026-10-02","ses":"Full Day","type":"site_scanning","st":"completed","rep":"in_progress","photo":true,"a":[[3,1,null],[2,0,null],[4,0,null],[0,0,null],[6,0,null],[5,0,null]]},{"n":"Seminar on Integrated Structural Refurbishment Engineering","loc":"Holiday Villa, Jalan Dato Sulaiman, Century Garden, Johor Bahru, Johor, 80250, Malaysia","co":"Sonicon Construction Sdn Bhd","scope":"This seminar provides civil and structural engineers with practical insights into total demolition, structural assessment, repair, and strengthening; all increasingly relevant in refurbishment, site clearance, and infrastructure upgrade projects.","start":"2026-10-03","end":"2026-10-03","ses":"AM","type":"meeting","st":"upcoming","rep":"not_applicable","photo":true,"a":[[1,1,null]]},{"n":"Nestle Chembong","loc":"Kawasan Perindustrian Chembong, Chembong, Rembau, Negeri Sembilan, Malaysia","co":"YS Jaya Construction Sdn Bhd","scope":"1) Scan slab - 5 location\n2) Vibration Monitoring - 5 location\n3) Rebound hammer - 5 location (this on 6th Oct)","start":"2026-10-05","end":"2026-10-05","ses":"Full Day","type":"site_scanning","st":"upcoming","rep":"pending","photo":true,"a":[[4,1,null],[3,0,null]]},{"n":"Jotun Paints (Nilai Factory)","loc":"Nilai, Seremban, Negeri Sembilan, 71800, Malaysia","co":"Laison Engineering Sdn Bhd","scope":"Scanning:\nColumn 2 nos (2 side 600mm height)\nBeam 8 nos (End & Mid Span)\nSlab 1 nos (600mmx600mm)\n\nRebound Hammer Test \n(5 Nos - 1 Slab, 1 Column, 3 Beam)\n\nstructural details for as built","start":"2026-10-06","end":"2026-10-07","ses":null,"type":"site_scanning","st":"upcoming","rep":"pending","photo":true,"a":[[3,1,"2026-10-06"],[0,0,"2026-10-06"],[4,0,"2026-10-06"],[0,1,"2026-10-07"],[4,0,"2026-10-07"],[5,0,"2026-10-07"],[6,0,"2026-10-07"]]},{"n":"Bangunan Public Bank","loc":"Kuala Lumpur, Malaysia","co":"Syarikat Ong Yok Lin","scope":"determine the beam","start":"2026-10-07","end":"2026-10-07","ses":"Full Day","type":"site_scanning","st":"upcoming","rep":"pending","photo":true,"a":[[2,1,null],[3,0,null]]},{"n":"PMU Bintang","loc":"Cameron Highlands, Pahang, Malaysia","co":"Orasko","scope":"Scan 2 nos of plinth","start":"2026-10-08","end":"2026-10-09","ses":null,"type":"site_scanning","st":"upcoming","rep":"pending","photo":true,"a":[[0,1,null]]},{"n":"Dr Mike Coaching Session","loc":"Sunway, Jalan Ampang, Kampung Hujung Pasir, Kampung Paya, Kampung Cendana, Kuala Lumpur, 50250, Malaysia","co":"Sonicon Construction","scope":null,"start":"2026-10-23","end":"2026-10-23","ses":"Full Day","type":"meeting","st":"upcoming","rep":"not_applicable","photo":true,"a":[[0,1,null]]},{"n":"PMU Gurun - Betapac","loc":"Gurun, Kuala Muda, Kedah, 08300, Malaysia","co":null,"scope":null,"start":"2026-10-30","end":"2026-10-30","ses":"Full Day","type":"site_scanning","st":"postponed","rep":"pending","photo":true,"a":[]}],"leaves":[[0,"ANNUAL LEAVE","FULL_DAY","2026-09-28","2026-09-29",""],[5,"OFF DAY","FULL_DAY","2026-10-03","2026-10-03",""],[3,"OFF DAY","FULL_DAY","2026-10-03","2026-10-03",""],[2,"OFF DAY","FULL_DAY","2026-10-03","2026-10-03",""],[6,"OFF DAY","FULL_DAY","2026-10-03","2026-10-03",""],[1,"OFF DAY","FULL_DAY","2026-10-10","2026-10-10",""],[4,"OFF DAY","FULL_DAY","2026-10-10","2026-10-10",""],[0,"OFF DAY","FULL_DAY","2026-10-10","2026-10-10",""],[0,"ANNUAL LEAVE","FULL_DAY","2026-10-12","2026-10-13",""],[5,"OFF DAY","FULL_DAY","2026-10-17","2026-10-17",""],[3,"OFF DAY","FULL_DAY","2026-10-17","2026-10-17",""],[2,"OFF DAY","FULL_DAY","2026-10-17","2026-10-17",""],[6,"OFF DAY","FULL_DAY","2026-10-17","2026-10-17",""],[1,"OFF DAY","FULL_DAY","2026-10-24","2026-10-24",""],[4,"OFF DAY","FULL_DAY","2026-10-24","2026-10-24",""],[0,"OFF DAY","FULL_DAY","2026-10-24","2026-10-24",""]]}
+const AV = 'https://ipaxoqsoiouzrwjhsvgj.supabase.co/storage/v1/object/public/team-avatars/'
+const TODAY = '2026-10-05'
+const M_COLORS = ['#2563eb','#059669','#d97706','#7c3aed','#db2777','#0891b2','#dc2626']
+const TYPE = { site_scanning:{c:'#2563eb',bg:'linear-gradient(135deg,#1e3a8a,#2563eb 60%,#0891b2)',l:'Site Scanning'}, site_visit:{c:'#059669',bg:'linear-gradient(135deg,#065f46,#059669)',l:'Site Visit'}, meeting:{c:'#7c3aed',bg:'linear-gradient(135deg,#4c1d95,#7c3aed)',l:'Meeting'} }
+const SES = { 'Full Day':'#16a34a', AM:'#d97706', PM:'#ea580c', 'Night Work':'#6366f1' }
+const STATUS = { upcoming:['#f59e0b','Upcoming'], ongoing:['#2563eb','Ongoing'], completed:['#16a34a','Completed'], postponed:['#94a3b8','Postponed'], cancelled:['#ef4444','Cancelled'] }
+const REPORT = { pending:'Report pending', in_progress:'Report in progress', submitted:'Report submitted', approved:'Report approved', not_applicable:'No report' }
+const SITE_PAL = ['#2563eb','#0891b2','#7c3aed','#db2777','#059669','#d97706','#dc2626','#4f46e5','#0d9488','#64748b']
+
+const members = DATA.members.map((m,i)=>({ ...m, i, color:M_COLORS[i%M_COLORS.length], url:m.a?AV+m.a:null }))
+const sites = DATA.sites.map((s,i)=>({ ...s, i, color:SITE_PAL[i%SITE_PAL.length], code:s.n.replace(/\(.*\)/,'').split(/[\s-]+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase() }))
+const leaves = DATA.leaves.map(([m,type,ses,start,end,note])=>({m,type,ses,start,end,note}))
+const days = Array.from({length:31},(_,i)=>`2026-10-${String(i+1).padStart(2,'0')}`)
+
+const $ = s => document.querySelector(s)
+const dow = d => new Date(d+'T00:00:00').getDay()
+const dn = d => Number(d.slice(8))
+const DN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+const fmt = d => `${DN[dow(d)]} ${dn(d)} Oct`
+const tc = s => (s||'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+const ini = m => m.f.split(' ').filter(Boolean).map(p=>p[0]).join('').slice(0,2).toUpperCase()
+const av = (m,size=22) => `<div class="av" title="${esc(m.s)}" style="width:${size}px;height:${size}px;font-size:${size*.38}px;background:${m.color}">${m.url?`<img src="${m.url}" alt="">`:ini(m)}</div>`
+
+const onSite = (s,d) => d>=s.start && d<=s.end && s.st!=='cancelled'
+const perDay = s => s.a.some(a=>a[2])
+function crewOn(s,d){
+  if(!onSite(s,d)) return null
+  const rows = perDay(s) ? s.a.filter(a=>a[2]===d) : s.a.filter(a=>!a[2])
+  const pic = rows.filter(r=>r[1]).map(r=>members[r[0]])
+  const crew = rows.filter(r=>!r[1]).map(r=>members[r[0]]).filter(m=>!pic.includes(m))
+  return { pic, crew, all:[...pic,...crew] }
+}
+const sitesOn = d => sites.filter(s=>onSite(s,d))
+const leaveOn = (mi,d) => leaves.find(l=>l.m===mi && d>=l.start && d<=l.end && l.type!=='OFF DAY') || leaves.find(l=>l.m===mi && d>=l.start && d<=l.end)
+function statusOf(mi,d){
+  const jobs = sitesOn(d).map(s=>({s,c:crewOn(s,d)})).filter(x=>x.c.all.includes(members[mi]))
+  if(jobs.length) return { k:'site', jobs:jobs.map(x=>({s:x.s, pic:x.c.pic.includes(members[mi])})) }
+  const l = leaveOn(mi,d)
+  if(l) return l.type==='OFF DAY' ? {k:'off',l:'Off'} : {k:'leave',l:tc(l.type),abbr:l.type==='ANNUAL LEAVE'?'AL':l.type==='MEDICAL'?'MC':'LV'}
+  if(dow(d)===0) return {k:'off',l:'Sunday'}
+  return {k:'store',l:'At store'}
+}
+const sesLabel = s => s.start===s.end ? (s.ses||'Full Day') : 'Multi-day'
+const sesColor = s => s.start===s.end ? (SES[s.ses]||SES['Full Day']) : TYPE[s.type]?.c || '#2563eb'
+const statusChip = s => { const [c,l]=STATUS[s.st]||['#64748b',s.st]; return `<span class="chip" style="background:${c}18;color:${c}"><i class="dot" style="background:${c}"></i>${l}</span>` }
+const typeChip = s => `<span class="chip" style="background:${TYPE[s.type].c}14;color:${TYPE[s.type].c}">${TYPE[s.type].l}</span>`
+const people = (c,size=22) => c ? [...c.pic.map(m=>`<span class="person">${av(m,size)}${esc(m.s)} <span class="pic">PIC</span></span>`), ...c.crew.map(m=>`<span class="person">${av(m,size)}${esc(m.s)}</span>`)].join('') || '<span style="font-size:12px;color:var(--faint)">No crew set for this day</span>' : ''
+const legendHTML = () => Object.values(TYPE).map(t=>`<span><i class="dot" style="background:${t.c}"></i>${t.l}</span>`).join('') + Object.entries(SES).map(([k,c])=>`<span><i class="dot" style="background:${c}"></i>${k}</span>`).join('') + `<span><i class="dot" style="background:#fecaca"></i>Leave</span><span><i class="dot" style="background:#e2e8f0"></i>Off</span><span><i class="dot" style="background:#dbeafe"></i>At store</span>`
+
+/* drawer */
+function openSite(i, focusDay){
+  const s = sites[i], t = TYPE[s.type]
+  const sd = days.filter(d=>onSite(s,d))
+  $('#drawer').innerHTML = `
+    <div class="ph" style="background:${t.bg}"><button class="x" onclick="closeD()">×</button>
+      <div style="display:flex;gap:6px;margin-bottom:8px">${statusChip(s).replace('18;','30;')}<span class="chip" style="background:rgba(255,255,255,.2);color:#fff">${t.l}</span></div>
+      <h2>${esc(s.n)}</h2></div>
+    <div class="bd">
+      <div class="kv">
+        <span>Company</span><span>${esc(s.co)||'—'}</span>
+        <span>Location</span><span>${esc(s.loc)||'—'}</span>
+        <span>Dates</span><span>${s.start===s.end?fmt(s.start):`${fmt(s.start)} – ${fmt(s.end)} (${sd.length} days)`}</span>
+        <span>Session</span><span>${sesLabel(s)}</span>
+        <span>Report</span><span>${REPORT[s.rep]||'—'}</span>
+      </div>
+      <h4>Scope of work</h4><div class="scope">${esc(s.scope)||'—'}</div>
+      <h4>Crew by day</h4>
+      ${sd.map(d=>{const c=crewOn(s,d);return `<div class="dayrow" style="${d===focusDay?'border-color:#93c5fd;background:#f5f9ff':''}"><span class="d">${fmt(d)}</span><div class="pills">${people(c,20)}</div></div>`}).join('')}
+    </div>`
+  document.body.classList.add('open')
+}
+function closeD(){ document.body.classList.remove('open') }
+$('#dbg').onclick = closeD
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeD() })
+
+/* 1 timeline */
+function renderTL(){
+  const head = `<thead><tr><th class="sitecol">SITE · COMPANY · SCOPE</th>${days.map(d=>`<th class="${[0,6].includes(dow(d))?'we':''} ${d===TODAY?'today':''}">${DN[dow(d)][0]}<b>${dn(d)}</b></th>`).join('')}</tr></thead>`
+  const rows = sites.map(s=>{
+    const cells = days.map((d,j)=>{
+      const cls = `${[0,6].includes(dow(d))?'we':''} ${d===TODAY?'today':''}`
+      if(!onSite(s,d)) return `<td class="d ${cls}"></td>`
+      const c = crewOn(s,d), prev = j>0 && onSite(s,days[j-1]), next = j<30 && onSite(s,days[j+1])
+      const shape = prev&&next?'m':prev?'r':next?'l':''
+      const empty = !c.all.length
+      return `<td class="d ${cls}"><div class="bar ${shape} ${empty?'empty':''}" style="background:${sesColor(s)}" onclick="openSite(${s.i},'${d}')" title="${esc(s.n)} · ${fmt(d)}">
+        <span class="ses">${s.start===s.end?(s.ses||'FULL').replace('Full Day','FULL').replace('Night Work','NIGHT'):empty?'—':'DAY '+(days.filter(x=>onSite(s,x)).indexOf(d)+1)}</span>
+        ${c.all.length?`<div class="mini">${c.all.slice(0,3).map(m=>av(m,16)).join('')}${c.all.length>3?`<span style="font-size:9px;color:#fff;font-weight:800">+${c.all.length-3}</span>`:''}</div>`:''}
+      </div></td>`
+    }).join('')
+    return `<tr><td class="sitecol"><b onclick="openSite(${s.i})">${esc(s.n)}</b><small>${esc(s.co)||'—'} · ${esc(s.loc)||''}</small><small>${esc((s.scope||'').split('\n')[0])||'—'}</small><div class="row">${statusChip(s)}${typeChip(s)}</div></td>${cells}</tr>`
+  }).join('')
+  const pRow = (label, test, render) => `<tr class="ppl"><td class="sitecol"><b style="cursor:default">${label}</b></td>${days.map(d=>{const ppl=members.filter(m=>test(statusOf(m.i,d),d)); return `<td class="d ${[0,6].includes(dow(d))?'we':''} ${d===TODAY?'today':''}"><div class="mini">${ppl.map(m=>render(m,d)).join('')}</div></td>`}).join('')}</tr>`
+  $('#tl').innerHTML = `<table>${head}<tbody>${rows}
+    <tr class="sec"><td colspan="${days.length+1}">People</td></tr>
+    ${pRow('At store', s=>s.k==='store', m=>av(m,16))}
+    ${pRow('Off', (s,d)=>s.k==='off' && dow(d)!==0, m=>av(m,16))}
+    ${pRow('On leave', s=>s.k==='leave', m=>`<span title="${esc(m.s)}" class="chip" style="background:#fee2e2;color:#991b1b;padding:1px 4px;font-size:9px">${esc(m.s)}</span>`)}
+  </tbody></table>`
+  $('#tlLeg').innerHTML = legendHTML() + '<span>Hatched = days with no crew assigned yet</span>'
+}
+
+/* 2 month grid */
+let mgSel = TODAY
+function renderMG(){
+  $('#mgHead').innerHTML = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div>${d}</div>`).join('')
+  const lead = (dow(days[0])+6)%7
+  const cells = Array(lead).fill('<div class="cell out"></div>')
+  days.forEach(d=>{
+    const ss = sitesOn(d)
+    const off = members.filter(m=>statusOf(m.i,d).k==='off' && dow(d)!==0)
+    const lv = members.filter(m=>statusOf(m.i,d).k==='leave')
+    cells.push(`<div class="cell ${[0,6].includes(dow(d))?'we':''} ${d===TODAY?'today':''} ${d===mgSel?'sel':''}" onclick="mgSel='${d}';renderMG()">
+      <div class="num">${dn(d)}<small>${ss.length?ss.length+' site'+(ss.length>1?'s':''):''}</small></div>
+      ${ss.map(s=>{const c=crewOn(s,d);return `<div class="ev" style="background:${TYPE[s.type].bg}" onclick="event.stopPropagation();openSite(${s.i},'${d}')">
+        <div class="t"><span>${esc(s.n)}</span><span style="opacity:.8;font-size:9px">${s.start===s.end?(s.ses||'Full'):`D${days.filter(x=>onSite(s,x)).indexOf(d)+1}`}</span></div>
+        <div class="who">${c.pic.length?`${av(c.pic[0],14)}${esc(c.pic[0].s)}`:'<span style="opacity:.75">No PIC</span>'}${c.crew.length?`<span class="stack" style="margin-left:2px">${c.crew.slice(0,3).map(m=>av(m,14)).join('')}</span>${c.crew.length>3?`+${c.crew.length-3}`:''}`:''}</div></div>`}).join('')}
+      <div class="foot">${lv.map(m=>`<span class="tag" style="background:#fee2e2;color:#991b1b">${esc(m.s)} · leave</span>`).join('')}${off.length?`<span class="tag" style="background:#f1f5f9;color:#64748b">Off: ${off.map(m=>esc(m.s)).join(', ')}</span>`:''}</div>
+    </div>`)
+  })
+  $('#mg').innerHTML = cells.join('')
+  const d = mgSel, ss = sitesOn(d)
+  const group = k => members.filter(m=>statusOf(m.i,d).k===k)
+  $('#mgPanel').innerHTML = `<h3>${fmt(d)}${d===TODAY?' · Today':''}</h3><div style="font-size:13px;color:var(--muted);margin-top:3px">${ss.length} site${ss.length===1?'':'s'} · ${group('site').length} on site</div>
+    <h4>Sites</h4>${ss.length?ss.map(s=>{const c=crewOn(s,d);return `<div class="dcard" onclick="openSite(${s.i},'${d}')"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(s.n)}</b>${statusChip(s)}</div><div class="meta">${esc(s.co)||'—'}<br>${esc(s.loc)||''} · ${sesLabel(s)}</div><div class="crew">${people(c,20)}</div></div>`}).join(''):'<div style="font-size:13px;color:var(--faint)">No sites.</div>'}
+    <h4>Everyone else</h4>
+    ${[['store','At store'],['off','Off'],['leave','On leave']].map(([k,l])=>{const g=group(k);return g.length?`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13px"><span style="font-weight:600;color:var(--ink-2)">${l}</span><div class="pills">${g.map(m=>`<span class="person">${av(m,20)}${esc(m.s)}</span>`).join('')}</div></div>`:''}).join('')}`
+}
+
+/* 3 crew schedule */
+function renderCS(){
+  const head = `<thead><tr><th class="who">Member</th>${days.map(d=>`<th class="${[0,6].includes(dow(d))?'we':''} ${d===TODAY?'today':''}">${DN[dow(d)][0]}<b>${dn(d)}</b></th>`).join('')}</tr></thead>`
+  const rows = members.map(m=>{
+    const siteDays = days.filter(d=>statusOf(m.i,d).k==='site').length
+    return `<tr><td class="who"><div>${av(m,30)}<span>${esc(m.s)}<small>${siteDays} site days</small></span></div></td>${days.map(d=>{
+      const st = statusOf(m.i,d), cls=`d ${[0,6].includes(dow(d))?'we':''} ${d===TODAY?'today':''}`
+      if(st.k==='site'){ const j=st.jobs[0]; return `<td class="${cls}"><div class="blk" style="background:${j.s.color}" onclick="openSite(${j.s.i},'${d}')" title="${esc(j.s.n)}${j.pic?' (PIC)':''}">${j.s.code}${st.jobs.length>1?'+':''}<small>${j.pic?'PIC':j.s.start===j.s.end?(j.s.ses||'Full').replace('Full Day','Full'):'Crew'}</small></div></td>` }
+      if(st.k==='leave') return `<td class="${cls}"><div class="blk leave" title="${st.l}">${st.abbr}</div></td>`
+      if(st.k==='off') return `<td class="${cls}"><div class="blk off">${dow(d)===0?'':'OFF'}</div></td>`
+      return `<td class="${cls}"><div class="blk store" title="At store">S</div></td>`
+    }).join('')}</tr>`
+  }).join('')
+  const foot = `<tfoot><tr><td class="who" style="font-size:11px">On site</td>${days.map(d=>`<td>${members.filter(m=>statusOf(m.i,d).k==='site').length||''}</td>`).join('')}</tr></tfoot>`
+  $('#cs').innerHTML = `<table>${head}<tbody>${rows}</tbody>${foot}</table>`
+  $('#csKey').innerHTML = sites.map(s=>`<div onclick="openSite(${s.i})"><i style="background:${s.color}">${s.code}</i><span><b>${esc(s.n)}</b><small>${esc(s.co)||'—'} · ${s.start===s.end?fmt(s.start):`${dn(s.start)}–${dn(s.end)} Oct`} · ${sesLabel(s)}</small></span></div>`).join('') + `<div style="cursor:default"><i style="background:#dbeafe;color:#1d4ed8">S</i><span><b>At store</b><small>Not on site, not off</small></span></div><div style="cursor:default"><i style="background:#fee2e2;color:#991b1b">AL</i><span><b>Leave</b><small>AL annual · MC medical</small></span></div>`
+}
+
+/* 4 agenda */
+function renderAG(){
+  const weeks = []
+  days.forEach(d=>{ const wk = Math.floor((dn(d)+((dow(days[0])+6)%7)-1)/7); (weeks[wk] ||= []).push(d) })
+  $('#ag').innerHTML = weeks.map(w=>`<div class="wk"><h3>${fmt(w[0])} – ${fmt(w[w.length-1])}</h3><div class="card">${w.map(d=>{
+    const ss = sitesOn(d)
+    const rest = [['store','At store','#dbeafe','#1d4ed8'],['off','Off','#f1f5f9','#64748b'],['leave','Leave','#fee2e2','#991b1b']].map(([k,l,bg,c])=>{const g=members.filter(m=>statusOf(m.i,d).k===k); return g.length&&!(k==='off'&&dow(d)===0)?`<span class="chip" style="background:${bg};color:${c}">${l}: ${g.map(m=>esc(m.s)).join(', ')}</span>`:''}).join('')
+    return `<div class="day ${d===TODAY?'today':''}"><div class="date"><small>${DN[dow(d)]}</small><b>${dn(d)}</b>${d===TODAY?'<em style="color:var(--blue)">TODAY</em>':''}</div>
+      <div class="items">${ss.length?ss.map(s=>{const c=crewOn(s,d);return `<div class="it" style="border-left-color:${TYPE[s.type].c}" onclick="openSite(${s.i},'${d}')">
+        <div class="top"><b>${esc(s.n)}</b>${statusChip(s)}</div>
+        <div class="meta">🏢 ${esc(s.co)||'—'}<br>📍 ${esc(s.loc)||'—'}<br>🕘 ${s.start===s.end?(s.ses||'Full Day'):`Day ${days.filter(x=>onSite(s,x)).indexOf(d)+1} of ${days.filter(x=>onSite(s,x)).length}`} · ${TYPE[s.type].l} · ${REPORT[s.rep]||''}</div>
+        ${s.scope?`<div class="scope">${esc(s.scope.length>140?s.scope.slice(0,140)+'…':s.scope)}</div>`:''}
+        <div class="crew">${people(c,20)}</div></div>`}).join(''):`<div class="empty">${dow(d)===0?'Sunday':'No site work'}</div>`}
+        ${rest?`<div class="rest">${rest}</div>`:''}</div></div>`
+  }).join('')}</div></div>`).join('')
+}
+
+/* 5 day planner */
+let spSel = TODAY
+function renderSP(){
+  const lead = (dow(days[0])+6)%7
+  const maxLoad = Math.max(...days.map(d=>members.filter(m=>statusOf(m.i,d).k==='site').length))
+  $('#spMini').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">October 2026</b><span style="font-size:12px;color:var(--muted)">${sites.length} sites</span></div>
+    <div class="mini-g">${['M','T','W','T','F','S','S'].map(h=>`<div class="h">${h}</div>`).join('')}${'<span></span>'.repeat(lead)}${days.map(d=>{const ss=sitesOn(d);return `<button class="${d===TODAY?'today':''} ${d===spSel?'sel':''} ${dow(d)===0?'we':''}" onclick="spSel='${d}';renderSP()">${dn(d)}<span class="dots">${ss.slice(0,4).map(s=>`<i style="background:${d===spSel?'#fff':TYPE[s.type].c}"></i>`).join('')}</span></button>`}).join('')}</div>
+    <div class="heat">${Object.values(TYPE).map(t=>`<i style="background:${t.c}"></i>${t.l}`).join(' ')}</div>
+    <h4 style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px">Coming up</h4>
+    ${sites.filter(s=>s.end>=TODAY).slice(0,6).map(s=>`<div class="dcard" style="padding:9px 11px" onclick="spSel='${s.start<TODAY?TODAY:s.start}';renderSP()"><b style="font-size:13px">${esc(s.n)}</b><div class="meta">${s.start===s.end?fmt(s.start):`${fmt(s.start)} – ${fmt(s.end)}`}</div></div>`).join('')}`
+  const d = spSel, ss = sitesOn(d)
+  const wkStart = days.indexOf(d) - ((dow(d)+6)%7)
+  const wk = Array.from({length:7},(_,i)=>days[wkStart+i]).filter(Boolean)
+  $('#spDay').innerHTML = `<h2>${DN[dow(d)]}day, ${dn(d)} October${d===TODAY?' · Today':''}</h2>
+    <div class="sub">${ss.length} site${ss.length===1?'':'s'} · ${members.filter(m=>statusOf(m.i,d).k==='site').length} of ${members.length} people on site</div>
+    <div class="wkstrip">${wk.map(x=>`<button class="${x===d?'sel':''}" onclick="spSel='${x}';renderSP()"><b>${DN[dow(x)]} ${dn(x)}</b>${sitesOn(x).map(s=>`<i style="background:${TYPE[s.type].c}" title="${esc(s.n)}"></i>`).join('')||'<span style="color:var(--faint)">—</span>'}</button>`).join('')}</div>
+    <h4>Sites</h4>
+    <div class="board">${ss.length?ss.map(s=>{const c=crewOn(s,d);return `<div class="big-ev" onclick="openSite(${s.i},'${d}')"><div class="hd" style="background:${TYPE[s.type].bg}"><b>${esc(s.n)}</b><small>${esc(s.co)||'—'}</small></div>
+      <div class="bd"><div class="k"><span>Where</span><span>${esc(s.loc)||'—'}</span><span>Session</span><span>${s.start===s.end?(s.ses||'Full Day'):`Day ${days.filter(x=>onSite(s,x)).indexOf(d)+1} of ${days.filter(x=>onSite(s,x)).length}`}</span><span>Status</span><span>${(STATUS[s.st]||[])[1]||s.st} · ${REPORT[s.rep]||''}</span><span>Scope</span><span>${esc((s.scope||'—').split('\n').slice(0,2).join(' · '))}</span></div><div class="pills">${people(c,20)}</div></div></div>`}).join(''):'<div style="color:var(--faint);font-size:14px">No site work on this day.</div>'}</div>
+    <h4>Where everyone is</h4>
+    <div class="avail">${members.map(m=>{const st=statusOf(m.i,d);const txt=st.k==='site'?st.jobs.map(j=>j.s.n+(j.pic?' (PIC)':'')).join(', '):st.l;const c=st.k==='site'?st.jobs[0].s.color:st.k==='leave'?'#dc2626':st.k==='store'?'#2563eb':'#94a3b8';return `<div style="border-left:3px solid ${c}">${av(m,28)}<span>${esc(m.s)}<small>${esc(txt)}</small></span></div>`}).join('')}</div>`
+}
+
+renderTL(); renderMG(); renderCS(); renderAG(); renderSP()
+
+document.querySelectorAll('.opt[data-c]').forEach(b=>b.onclick=()=>{
+  document.getElementById('page').classList.remove('compare'); $('#cmp').classList.remove('on')
+  document.querySelectorAll('.opt[data-c]').forEach(x=>x.classList.toggle('on',x===b))
+  document.querySelectorAll('.concept').forEach(c=>c.classList.toggle('on',c.id==='c'+b.dataset.c))
+  window.scrollTo({top:0})
+})
+$('#cmp').onclick=()=>{
+  const on = document.getElementById('page').classList.toggle('compare')
+  $('#cmp').classList.toggle('on',on)
+  document.querySelectorAll('.opt[data-c]').forEach(x=>x.classList.toggle('on',!on && x.dataset.c==='1'))
+  if(!on) document.querySelectorAll('.concept').forEach(c=>c.classList.toggle('on',c.id==='c1'))
+}
+</script>
+</body>
+</html>

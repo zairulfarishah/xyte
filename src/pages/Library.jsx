@@ -109,6 +109,9 @@ export default function Library() {
   const [lockedMemberId, setLockedMemberId]   = useState(null)
   const [files, setFiles]                     = useState([])
   const [combine, setCombine]                 = useState(true)
+  const [replacing, setReplacing]             = useState(null)
+  const [cleaning, setCleaning]               = useState(false)
+  const [cleanError, setCleanError]           = useState(null)
   const [uploadError, setUploadError]         = useState(null)
 
   const [preview, setPreview]                 = useState(null)
@@ -158,9 +161,10 @@ export default function Library() {
     rememberPage('library', { docs: d || [], members: m || [], custom, formSubs })
   }
 
-  function openUploadFor(sectionKey, subcat = '', forceMemberId = null, dropped = []) {
+  function openUploadFor(sectionKey, subcat = '', forceMemberId = null, dropped = [], replace = null) {
     const sec = allSections.find(s => s.key === sectionKey)
     setLockedMemberId(forceMemberId)
+    setReplacing(replace)
     setForm({
       section: sectionKey,
       member_id: forceMemberId || (sec?.type === 'member' ? myMemberId || '' : ''),
@@ -176,6 +180,7 @@ export default function Library() {
 
   function openUploadBlank() {
     setLockedMemberId(null)
+    setReplacing(null)
     setForm({ section: '', member_id: '', subcategory: '', expires_on: '' })
     setFiles([])
     setCombine(true)
@@ -240,10 +245,42 @@ export default function Library() {
       }
     }
 
+    if (replacing) {
+      const { error } = await supabase.from('library_documents').delete().eq('id', replacing.id)
+      if (error) {
+        setFiles([])
+        setUploadError(`New file uploaded, but the old one could not be removed: ${error.message}`)
+        setUploading(false)
+        fetchAll()
+        return
+      }
+      await supabase.storage.from('library').remove([replacing.file_path])
+    }
+
     setUploading(false)
     setShowUpload(false)
     setSelected(form.section)
     fetchAll()
+  }
+
+  // Before several files per member were allowed, Replace only hid the old file.
+  // Those leftovers are every non-newest member file uploaded before that change.
+  const MULTI_FILE_SINCE = '2026-10-29T08:50:47Z'
+  const oldCopies = docs.filter(d =>
+    d.member_id && new Date(d.created_at) < new Date(MULTI_FILE_SINCE) &&
+    docs.some(n => n.section === d.section && n.member_id === d.member_id && n.created_at > d.created_at))
+
+  async function handleCleanOldCopies() {
+    const list = oldCopies.map(d => `• ${allSections.find(s => s.key === d.section)?.label} · ${d.team_members?.full_name} · ${d.file_name}`).join('\n')
+    if (!confirm(`Permanently delete ${oldCopies.length} old replaced file${oldCopies.length !== 1 ? 's' : ''}? Each person keeps their newest file.\n\n${list}`)) return
+    setCleaning(true); setCleanError(null)
+    for (const doc of oldCopies) {
+      const { error } = await supabase.from('library_documents').delete().eq('id', doc.id)
+      if (error) { setCleanError(`${doc.file_name}: ${error.message}`); break }
+      await supabase.storage.from('library').remove([doc.file_path])
+      setDocs(prev => prev.filter(d => d.id !== doc.id))
+    }
+    setCleaning(false)
   }
 
   async function handleDownload(doc) {
@@ -462,7 +499,18 @@ export default function Library() {
     }
 
     if (sec.type === 'member') {
-      return rosterFor(sec.key).map(m => {
+      const leftovers = oldCopies.filter(d => d.section === sec.key).length
+      return <>
+      {isZairul && (leftovers > 0 || cleanError) && (
+        <div style={{ ...rowStyle, background: '#fffbeb', flexWrap: 'wrap' }}>
+          <p style={{ fontSize: '12px', color: '#92400e', flex: 1, minWidth: '200px' }}>
+            {leftovers > 0 ? `${oldCopies.length} old replaced file${oldCopies.length !== 1 ? 's' : ''} across the card folders (${leftovers} here) were hidden by the old Replace button.` : 'Clean-up stopped.'}
+          </p>
+          {leftovers > 0 && <button onClick={handleCleanOldCopies} disabled={cleaning} style={{ ...dashBtn, borderStyle: 'solid', borderColor: '#f59e0b', color: '#92400e', opacity: cleaning ? 0.5 : 1 }}><Trash2 size={12} /> {cleaning ? 'Deleting…' : 'Review & delete old files'}</button>}
+          {cleanError && <p style={{ width: '100%', fontSize: '12px', color: '#ef4444', background: '#fee2e2', padding: '8px 12px', borderRadius: '8px' }}>{cleanError}</p>}
+        </div>
+      )}
+      {rosterFor(sec.key).map(m => {
         const memberDocs = getMemberDocs(sec.key, m.id)
         const doc = memberDocs[0]
         const avatar = (
@@ -491,7 +539,7 @@ export default function Library() {
                 <span style={{ fontSize: '11px', color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{doc.file_name}</span>
               </div>
             </div>
-            <DocActions doc={doc} />
+            <DocActions doc={doc} onReplace={() => openUploadFor(sec.key, '', m.id, [], doc)} />
             {addBtn}
           </div>
         )
@@ -512,13 +560,14 @@ export default function Library() {
                   <span style={{ fontSize: '12px', color: '#334155', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{d.file_name}</span>
                   <ExpiryTag doc={d} sec={sec} />
                 </div>
-                <DocActions doc={d} />
+                <DocActions doc={d} onReplace={() => openUploadFor(sec.key, '', m.id, [], d)} />
               </div>
             ))}
             <div style={{ height: '6px' }} />
           </div>
         )
-      })
+      })}
+      </>
     }
 
     if (sec.type === 'sub') {
@@ -699,7 +748,10 @@ export default function Library() {
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 4000, padding: '16px' }} onClick={e => e.target === e.currentTarget && setShowUpload(false)}>
           <div style={{ background: 'white', borderRadius: '20px', width: '100%', maxWidth: '440px', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 24px 64px rgba(15,23,42,.18)' }}>
             <div style={{ padding: '20px 24px', borderBottom: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-              <p style={{ fontWeight: '700', fontSize: '16px', color: '#0f172a' }}>Upload Document</p>
+              <div style={{ minWidth: 0 }}>
+                <p style={{ fontWeight: '700', fontSize: '16px', color: '#0f172a' }}>{replacing ? 'Replace File' : 'Upload Document'}</p>
+                {replacing && <p style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Replaces {replacing.file_name}</p>}
+              </div>
               <button onClick={() => setShowUpload(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', display: 'flex', padding: 0 }}><X size={18} /></button>
             </div>
             <div style={{ padding: isMobile ? '16px 18px' : '20px 24px', display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto' }}>

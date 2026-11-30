@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rebar Overlay</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
+<style>
+/* Layout: drawing card (2D / 3D) on the left, settings cards on the right; stacks on phones. */
+:root{
+  --page:#f3f5f9;--card:#fff;--ink:#13213d;--ink2:#3c4a66;--ink3:#5d6b85;--grid:#e7ecf3;--line:#d8dfea;
+  --side:#141c2e;--accent:#f07c1e;--accent-soft:#fdf0e4;--alert:#c4261e;--stage:#e9edf3;
+  /* Xradar marking colour code */
+  --top:#12a150;--bot:#1f5fd6;--obj:#d9201c;--yel:#f2c200;--blk:#111;--obs:#6b7280;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--page);color:var(--ink2);font:13px/1.45 Poppins,system-ui,sans-serif;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:10px;padding:14px 20px 10px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px;font-weight:600;color:var(--ink)}
+header .sub{color:var(--ink3);font-size:12px}
+header .sp{flex:1}
+.pill{font:inherit;font-weight:500;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.pill:hover{border-color:var(--ink3)}
+.pill.on{background:var(--side);border-color:var(--side);color:#fff}
+.pill.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.pill:disabled{opacity:.4;cursor:not-allowed}
+.pill:focus-visible,input:focus-visible,select:focus-visible,.mini:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{flex:1;min-height:0;display:flex;gap:16px;padding:0 20px 20px}
+.card{background:var(--card);border-radius:16px;box-shadow:0 1px 3px rgba(19,33,61,.06),0 6px 20px rgba(19,33,61,.05)}
+#stageCard{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.toolbar{display:flex;gap:6px;padding:12px 14px;border-bottom:1px solid var(--grid);flex-wrap:wrap;align-items:center}
+.toolbar .sep{width:1px;height:24px;background:var(--grid);margin:0 4px}
+.toolbar .sw{width:14px;height:4px;border-radius:2px}
+.toolbar .sw.hat{height:10px;width:12px;border:1.5px solid var(--obs);background:repeating-linear-gradient(45deg,var(--obs) 0 1.5px,transparent 1.5px 4px)}
+.seg2{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px}
+.seg2 button{font:inherit;font-weight:600;border:0;background:none;color:var(--ink);border-radius:999px;padding:5px 14px;cursor:pointer}
+.seg2 button.on{background:var(--accent);color:#fff}
+#stage{flex:1;position:relative;min-height:320px;background:var(--stage);touch-action:none}
+#svg{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none}
+#svg.pan{cursor:grab}#svg.aim{cursor:crosshair}
+#three{position:absolute;inset:0}
+#three canvas{display:block}
+.ctl3d{position:absolute;left:12px;top:12px;background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px rgba(19,33,61,.12);display:grid;gap:6px;font-size:12px;color:var(--ink);min-width:200px}
+.ctl3d input[type=range]{width:100%;accent-color:var(--accent);padding:0;border:0}
+.hud{position:absolute;left:12px;bottom:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;flex-wrap:wrap}
+.hud span{background:#fff;color:var(--ink);border-radius:999px;padding:5px 12px;font-size:12px;box-shadow:0 2px 8px rgba(19,33,61,.12)}
+.hud .xy{font-variant-numeric:tabular-nums}
+.hud .tip{background:var(--side);color:#fff}
+.legend{position:absolute;right:12px;top:12px;background:#fff;border-radius:12px;padding:8px 12px;box-shadow:0 2px 8px rgba(19,33,61,.12);display:grid;gap:3px;font-size:11.5px;color:var(--ink)}
+.legend div{display:flex;align-items:center;gap:8px}
+.legend i{width:22px;height:0;border-top:3px solid;display:inline-block}
+.legend i.hat{height:10px;border:1.5px solid var(--obs);background:repeating-linear-gradient(45deg,var(--obs) 0 1.5px,transparent 1.5px 4px)}
+aside{width:390px;flex:none;overflow:auto;display:grid;gap:12px;align-content:start}
+aside .card{padding:14px 16px}
+.ct{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 10px;font-size:14px;font-weight:600;color:var(--ink)}
+.ct small{font-size:11px;font-weight:400;color:var(--ink3)}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.row+.row{margin-top:8px}
+label.f{display:grid;gap:3px;font-size:11px;color:var(--ink3);flex:1;min-width:70px}
+input,select{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.layer{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--grid)}
+.layer:first-of-type{border-top:0;padding-top:0}
+.layer .nm{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--ink);cursor:pointer}
+.layer .nm input{width:auto;accent-color:var(--accent)}
+.layer .swl{width:26px;height:0;border-top:4px solid}
+.layer .cnt{font-size:11px;color:var(--ink3)}
+.layer .pat{grid-column:1/-1;display:grid;grid-template-columns:62px 1fr 1fr auto;gap:6px;align-items:end}
+.layer .pat label.f{min-width:0}
+.layer.act{background:linear-gradient(90deg,var(--accent-soft),transparent 70%);margin:0 -16px;padding-left:16px;padding-right:16px}
+.mini{font:inherit;font-size:12px;font-weight:500;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.mini:hover{border-color:var(--ink3)}
+.mini.danger{color:var(--alert)}
+.note{margin:0;font-size:12px;color:var(--ink3)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button{font:inherit;font-size:12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:4px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.tabs button.on{background:var(--side);border-color:var(--side);color:#fff}
+.tabs i{width:12px;height:0;border-top:3px solid}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:11px;font-weight:500;color:var(--ink3);text-align:left;padding:4px 6px;border-bottom:1px solid var(--grid)}
+td{padding:5px 6px;border-bottom:1px solid var(--grid);color:var(--ink);vertical-align:top}
+td.r,th.r{text-align:right}
+tr.sel td{background:#fff4ea}
+tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:#f6f8fb}
+tr.off td{color:var(--alert)}
+.gw{max-height:300px;overflow:auto}
+.selbox{display:grid;gap:8px}
+.selbox .hd{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
+.selbox .hd i{width:22px;height:0;border-top:4px solid}
+.pts{display:grid;gap:4px;max-height:200px;overflow:auto}
+.pts .pt{display:grid;grid-template-columns:22px 1fr 1fr auto;gap:6px;align-items:center;font-size:11px;color:var(--ink3)}
+details.card>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--ink);list-style:none;display:flex;justify-content:space-between;align-items:baseline}
+details.card>summary small{font-size:11px;font-weight:400;color:var(--ink3)}
+details.card[open]>summary{margin-bottom:10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--side);color:#fff;padding:9px 16px;border-radius:999px;font-size:12.5px;z-index:3300;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100% - 32px)}
+#printSheet{display:none}
+@media (max-width:980px){
+  main{flex-direction:column;padding:0 16px 16px}
+  header{padding:12px 16px 8px}
+  #stageCard{flex:none;height:64vh}
+  aside{width:auto}
+  .legend{display:none}
+}
+@media print{
+  @page{size:A3 landscape;margin:0}
+  body{background:#fff;display:block}
+  header,main,#toast{display:none!important}
+  #printSheet{display:block}
+  #printSheet svg{display:block}
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+<header>
+  <h1>Rebar Overlay</h1>
+  <span class="sub">Preview with made-up project data. Nothing is saved.</span>
+  <span class="sp"></span>
+  <label class="f" style="flex:none;min-width:0;grid-auto-flow:column;align-items:center;gap:6px">Scale
+    <select id="scaleSel" style="width:auto"><option value="0">Auto</option><option>20</option><option>25</option><option>50</option><option>75</option><option>100</option><option>200</option></select></label>
+  <button class="pill" id="dxfBtn">Export DXF</button>
+  <button class="pill" id="svgBtn">Export drawing</button>
+  <button class="pill primary" id="printBtn">Print / PDF</button>
+</header>
+<main>
+  <section class="card" id="stageCard">
+    <div class="toolbar" id="tools">
+      <span class="seg2"><button class="on" data-mode="2d">2D</button><button data-mode="3d">3D</button></span>
+      <span class="sep"></span>
+      <span id="tools2d" style="display:contents">
+        <button class="pill on" data-tool="select">Select / edit</button>
+        <button class="pill" data-tool="bar">Add bar</button>
+        <span class="sep"></span>
+        <button class="pill" data-tool="conduit"><span class="sw" style="background:var(--obj)"></span>Conduit</button>
+        <button class="pill" data-tool="unknown"><span class="sw" style="background:var(--obj)"></span>Unknown</button>
+        <button class="pill" data-tool="yellow"><span class="sw" style="background:var(--yel)"></span>Scan boundary</button>
+        <button class="pill" data-tool="black"><span class="sw" style="background:var(--blk)"></span>Structure boundary</button>
+        <button class="pill" data-tool="obst"><span class="sw hat"></span>Obstruction</button>
+        <span class="sep"></span>
+        <button class="pill" id="fitBtn">Fit</button>
+      </span>
+    </div>
+    <div id="stage">
+      <svg id="svg" class="pan"></svg>
+      <div id="three" hidden></div>
+      <div class="ctl3d" id="ctl3d" hidden>
+        <label>Thickness exaggeration <b id="exV">×4</b><input id="ex" type="range" min="1" max="12" step="1" value="4"></label>
+        <label style="display:flex;gap:6px;align-items:center"><input id="thick" type="checkbox" checked style="width:auto;accent-color:var(--accent)">Draw bars 2× thicker</label>
+        <button class="mini" id="reset3d">Reset view</button>
+        <span class="note" id="threeMsg" hidden>3D needs an internet connection to load.</span>
+      </div>
+      <div class="legend" id="legend">
+        <div><i style="border-color:var(--top)"></i>Top reinforcement</div>
+        <div><i style="border-color:var(--bot);border-top-style:dashed"></i>Bottom reinforcement</div>
+        <div><i style="border-color:var(--obj)"></i>Conduit / unknown</div>
+        <div><i style="border-color:var(--yel)"></i>Scan boundary</div>
+        <div><i style="border-color:var(--blk)"></i>Structure boundary</div>
+        <div><i class="hat"></i>Obstruction (not scanned)</div>
+      </div>
+      <div class="hud"><span class="xy" id="xy">x — · y — mm from datum A</span><span class="tip" id="tip"></span></div>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <p class="ct">Slab <small>datum A = bottom-left corner</small></p>
+      <div class="row">
+        <label class="f" style="flex-basis:100%">Name<input id="slabName"></label>
+      </div>
+      <div class="row">
+        <label class="f">Length X (mm)<input id="slabW" type="number" step="50"></label>
+        <label class="f">Width Y (mm)<input id="slabH" type="number" step="50"></label>
+        <label class="f">Thickness (mm)<input id="slabT" type="number" step="5"></label>
+      </div>
+      <div class="row">
+        <label class="f">Top cover (mm)<input id="covT" type="number" step="5"></label>
+        <label class="f">Bottom cover (mm)<input id="covB" type="number" step="5"></label>
+        <span class="note" style="flex:1;min-width:70px" id="depthNote"></span>
+      </div>
+    </div>
+    <div class="card" id="selCard" hidden><div class="selbox" id="selBox"></div></div>
+    <div class="card">
+      <p class="ct">Reinforcement <small>size · spacing · first bar from edge</small></p>
+      <div id="layers"></div>
+      <p class="note" style="margin-top:8px">Generate lays out bars at the pattern. Real bars move, so drag any bar to where the scan found it, or use Add bar to tap each one in. Bars stop at obstructions.</p>
+    </div>
+    <div class="card">
+      <p class="ct">Marking guide <small>tape from datum edges</small></p>
+      <div class="tabs" id="gTabs"></div>
+      <div class="gw" id="guide"></div>
+    </div>
+    <details class="card" id="tbCard">
+      <summary>Title block <small>shown on drawing and DXF</small></summary>
+      <div id="tbFields"></div>
+    </details>
+  </aside>
+</main>
+<div id="printSheet"></div>
+<div id="toast" hidden></div>
+
+<script>
+// Preview only: made-up project, nothing is saved. All lengths are millimetres from datum A (bottom-left).
+const C = { top:'#12a150', bot:'#1f5fd6', obj:'#d9201c', yel:'#f2c200', blk:'#111111', obs:'#6b7280', sel:'#f07c1e' }
+const S = {
+  slab:{ name:'L3 slab, Bay C–D / 4–7', w:14500, h:3500, t:200, covT:30, covB:25 },
+  layers:[
+    { id:'tx', label:'Top · X-bars', top:true,  dir:'x', size:'T12', spacing:200, start:75,  show:true, bars:[] },
+    { id:'ty', label:'Top · Y-bars', top:true,  dir:'y', size:'T10', spacing:250, start:100, show:true, bars:[] },
+    { id:'bx', label:'Bottom · X-bars', top:false, dir:'x', size:'T12', spacing:150, start:50,  show:true, bars:[] },
+    { id:'by', label:'Bottom · Y-bars', top:false, dir:'y', size:'T12', spacing:200, start:125, show:true, bars:[] },
+  ],
+  objs:[
+    { id:'o3', type:'zone', color:'yel', x:300, y:250, w:13900, h:3000, note:'Scanned area' },
+    { id:'o4', type:'zone', color:'blk', x:11800, y:0, w:450, h:3500, note:'Beam B4 below, no coring' },
+    { id:'o5', type:'obst', x:5200, y:1750, w:1200, h:1000, height:450, note:'Existing plinth' },
+    { id:'o1', type:'conduit', pts:[[2100,0],[2100,1400],[4600,1400],[7600,1200],[14500,1200]], depth:60, note:'25 mm PVC' },
+    { id:'o2', type:'unknown', x:9650, y:2500, d:240, depth:90, note:'Strong reflection, possible anchor plate' },
+  ],
+  tb:{ company:'XRADAR ASIA', service:'GPR SCANNING · REINFORCEMENT MARKING', project:'Proposed M&E openings, Block B', location:'Level 3, Bay C–D / 4–7', client:'Sample Client Sdn Bhd', title:'', dwgNo:'XR-RO-001', rev:'A', drawn:'ZF', scanned:'AH', date:new Date().toLocaleDateString('en-GB'), equipment:'GPR 2.0 GHz' },
+}
+let tool = 'select', active = 'tx', guideTab = 'tx', sel = null, view = null, drag = null, draft = null, uid = 10, mode = '2d', userView = false, lastTap = null
+const $ = id => document.getElementById(id)
+const svg = $('svg')
+const L = id => S.layers.find(l => l.id === id)
+const O = id => S.objs.find(o => o.id === id)
+const fmt = n => Math.round(n).toLocaleString('en-MY')
+const snap = v => Math.round(v / 5) * 5
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+const colorOf = l => l.top ? C.top : C.bot
+const extentOf = l => l.dir === 'x' ? S.slab.h : S.slab.w   // bars are placed across this distance
+const dia = l => +((/\d+/.exec(l.size) || [12])[0])
+const isRect = o => o.type === 'zone' || o.type === 'obst'
+const OBJ_NAME = o => o.type === 'conduit' ? 'Conduit' : o.type === 'unknown' ? 'Unknown object' : o.type === 'obst' ? 'Obstruction' : o.color === 'yel' ? 'Scan boundary' : 'Structure boundary'
+const OBJ_COL = o => o.type === 'zone' ? (o.color === 'yel' ? C.yel : C.blk) : o.type === 'obst' ? C.obs : C.obj
+
+function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+function generate(l, jitter = 0, seed = 1){
+  const r = rng(seed), out = [], max = extentOf(l)
+  for (let p = l.start; p <= max - 20; p += l.spacing) out.push({ id: 'b' + (++uid), p: snap(Math.min(max, Math.max(0, p + (jitter ? (r() - .5) * 2 * jitter : 0)))) })
+  l.bars = out
+}
+S.layers.forEach((l, i) => generate(l, 18, i + 3))
+
+// Parts of a bar that are not under an obstruction: [[from, to], ...] along the bar.
+function cuts(l, b){
+  let parts = [[0, l.dir === 'x' ? S.slab.w : S.slab.h]]
+  for (const o of S.objs) {
+    if (o.type !== 'obst') continue
+    const [lo, hi, a, z] = l.dir === 'x' ? [o.y, o.y + o.h, o.x, o.x + o.w] : [o.x, o.x + o.w, o.y, o.y + o.h]
+    if (b.p < lo || b.p > hi) continue
+    parts = parts.flatMap(([s, e]) => e <= a || s >= z ? [[s, e]] : [s < a ? [s, a] : null, e > z ? [z, e] : null].filter(Boolean))
+  }
+  return parts
+}
+// Bar centre heights above the slab soffit: top X sits outermost, top Y under it; bottom X outermost, bottom Y above it.
+function elevs(){
+  const { t, covT, covB } = S.slab, d = id => dia(L(id))
+  return { tx: t - covT - d('tx') / 2, ty: t - covT - d('tx') - d('ty') / 2, bx: covB + d('bx') / 2, by: covB + d('bx') + d('by') / 2 }
+}
+
+// ── 2D view (svg units = mm, svg y grows down so slab y is flipped) ──
+const PAD = { l:1400, r:700, t:800, b:1100 }
+function fit(){
+  const r = svg.getBoundingClientRect(); if (!r.width) return
+  const W = S.slab.w + PAD.l + PAD.r, H = S.slab.h + PAD.t + PAD.b
+  const k = Math.max(W / r.width, H / r.height)
+  view = { x: -PAD.l - (r.width * k - W) / 2, y: -PAD.t - (r.height * k - H) / 2, k }
+  draw()
+}
+const sy = y => S.slab.h - y
+function toMM(e){
+  const r = svg.getBoundingClientRect()
+  return { x: view.x + (e.clientX - r.left) * view.k, y: S.slab.h - (view.y + (e.clientY - r.top) * view.k) }
+}
+
+// u = mm per screen pixel (or per ~0.25 paper mm when printing)
+function scene(u, forPrint){
+  const { w, h } = S.slab, o = [], hid = forPrint ? 'hatP' : 'hat'
+  const fs = 11 * u, hit = !forPrint
+  o.push(`<defs><pattern id="${hid}" patternUnits="userSpaceOnUse" width="${9*u}" height="${9*u}" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="${9*u}" stroke="${C.obs}" stroke-width="${1.3*u}"/></pattern></defs>`)
+  o.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="#fbfbf8" stroke="${C.blk}" stroke-width="${2.2*u}"/>`)
+  if (!forPrint) for (let x = 1000; x < w; x += 1000) o.push(`<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="#e3e7ee" stroke-width="${u}"/>`)
+  const isSel = ob => sel?.kind === 'obj' && sel.id === ob.id
+  for (const ob of S.objs.filter(o => o.type === 'zone' && o.color === 'blk')) o.push(`<rect x="${ob.x}" y="${sy(ob.y + ob.h)}" width="${ob.w}" height="${ob.h}" fill="rgba(0,0,0,.06)"/>`)
+  for (const l of [...S.layers].sort((a, b) => a.top - b.top)) {
+    if (!l.show) continue
+    const col = colorOf(l)
+    for (const b of l.bars) {
+      const bs = sel?.kind === 'bar' && sel.id === b.id
+      const seg = (s, e) => l.dir === 'x' ? [s, sy(b.p), e, sy(b.p)] : [b.p, sy(s), b.p, sy(e)]
+      for (const [s, e] of cuts(l, b)) {
+        const [x1, y1, x2, y2] = seg(s, e)
+        if (bs) o.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${C.sel}" stroke-opacity=".35" stroke-width="${9*u}"/>`)
+        o.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${(l.top ? 2 : 1.8) * u}" ${l.top ? '' : `stroke-dasharray="${10*u} ${5*u}"`}/>`)
+      }
+      const [x1, y1, x2, y2] = seg(0, l.dir === 'x' ? w : h)
+      if (hit) o.push(`<line data-k="bar" data-l="${l.id}" data-id="${b.id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="${10*u}" style="cursor:${l.dir === 'x' ? 'ns-resize' : 'ew-resize'}"/>`)
+      if (bs) o.push(`<g font-size="${fs*1.1}" font-weight="600" fill="${C.sel}">${l.dir === 'x' ? `<text x="${-60*u}" y="${y1 + 4*u}" text-anchor="end">${fmt(b.p)}</text>` : `<text x="${x1}" y="${h + 30*u}" text-anchor="middle">${fmt(b.p)}</text>`}</g>`)
+    }
+  }
+  // boundaries sit over the rebar so the marking crew can see them
+  for (const ob of S.objs.filter(o => o.type === 'zone')) {
+    o.push(`<rect x="${ob.x}" y="${sy(ob.y + ob.h)}" width="${ob.w}" height="${ob.h}" fill="none" stroke="${OBJ_COL(ob)}" stroke-width="${3.2*u}" stroke-dasharray="${ob.color === 'yel' ? `${14*u} ${6*u}` : 'none'}"/>`)
+    if (hit) o.push(`<rect data-k="obj" data-id="${ob.id}" x="${ob.x}" y="${sy(ob.y + ob.h)}" width="${ob.w}" height="${ob.h}" fill="none" stroke="transparent" stroke-width="${12*u}" pointer-events="stroke" style="cursor:move"/>`)
+  }
+  for (const ob of S.objs.filter(o => o.type === 'obst')) {
+    const y = sy(ob.y + ob.h)
+    o.push(`<rect x="${ob.x}" y="${y}" width="${ob.w}" height="${ob.h}" fill="#eceef1"/><rect x="${ob.x}" y="${y}" width="${ob.w}" height="${ob.h}" fill="url(#${hid})" stroke="${C.obs}" stroke-width="${2.2*u}"/>`)
+    if (ob.w / u > 80 && ob.h / u > 26) o.push(`<text x="${ob.x + ob.w/2}" y="${y + ob.h/2 + 4*u}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="#374151" font-family="Poppins,system-ui,sans-serif" paint-order="stroke" stroke="#fff" stroke-width="${3*u}">OBSTRUCTION</text>`)
+    if (hit) o.push(`<rect data-k="obj" data-id="${ob.id}" x="${ob.x}" y="${y}" width="${ob.w}" height="${ob.h}" fill="transparent" style="cursor:move"/>`)
+  }
+  for (const ob of S.objs) {
+    if (ob.type === 'conduit') {
+      const pts = ob.pts.map(p => `${p[0]},${sy(p[1])}`).join(' ')
+      if (isSel(ob)) o.push(`<polyline points="${pts}" fill="none" stroke="${C.sel}" stroke-opacity=".3" stroke-width="${10*u}"/>`)
+      o.push(`<polyline points="${pts}" fill="none" stroke="${C.obj}" stroke-width="${3*u}" stroke-linejoin="round"/>`)
+      if (hit) o.push(`<polyline data-k="obj" data-id="${ob.id}" points="${pts}" fill="none" stroke="transparent" stroke-width="${12*u}" style="cursor:move"/>`)
+    } else if (ob.type === 'unknown') {
+      const r = ob.d / 2, cx = ob.x, cy = sy(ob.y)
+      o.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(217,32,28,.12)" stroke="${C.obj}" stroke-width="${2.5*u}"/>`)
+      o.push(`<path d="M${cx-r*.6} ${cy-r*.6}L${cx+r*.6} ${cy+r*.6}M${cx+r*.6} ${cy-r*.6}L${cx-r*.6} ${cy+r*.6}" stroke="${C.obj}" stroke-width="${2.5*u}"/>`)
+      if (hit) o.push(`<circle data-k="obj" data-id="${ob.id}" cx="${cx}" cy="${cy}" r="${Math.max(r, 10*u)}" fill="transparent" style="cursor:move"/>`)
+    }
+  }
+  if (draft?.type === 'conduit' && draft.pts.length) {
+    const pts = [...draft.pts, draft.hover].filter(Boolean).map(p => `${p[0]},${sy(p[1])}`).join(' ')
+    o.push(`<polyline points="${pts}" fill="none" stroke="${C.obj}" stroke-width="${3*u}" stroke-dasharray="${8*u} ${5*u}"/>`)
+  }
+  if (draft?.type === 'rect' && draft.b) {
+    const x = Math.min(draft.a.x, draft.b.x), y = Math.max(draft.a.y, draft.b.y)
+    o.push(`<rect x="${x}" y="${sy(y)}" width="${Math.abs(draft.b.x - draft.a.x)}" height="${Math.abs(draft.b.y - draft.a.y)}" fill="none" stroke="${draft.kind === 'obst' ? C.obs : draft.kind === 'yel' ? C.yel : C.blk}" stroke-width="${3*u}" stroke-dasharray="${10*u} ${6*u}"/>`)
+  }
+  // edit handles for the selected item
+  if (hit && sel?.kind === 'obj') {
+    const ob = O(sel.id), hs = 10 * u, H = []
+    const sq = (x, y, k, cur) => H.push(`<rect data-k="h" data-h="${k}" x="${x - hs/2}" y="${y - hs/2}" width="${hs}" height="${hs}" rx="${2*u}" fill="#fff" stroke="${C.sel}" stroke-width="${2*u}" style="cursor:${cur}"/>`)
+    if (ob && isRect(ob)) {
+      const x1 = ob.x, x2 = ob.x + ob.w, y1 = sy(ob.y), y2 = sy(ob.y + ob.h), xm = (x1 + x2) / 2, ym = (y1 + y2) / 2
+      H.push(`<rect x="${x1}" y="${y2}" width="${ob.w}" height="${ob.h}" fill="none" stroke="${C.sel}" stroke-width="${1.5*u}" stroke-dasharray="${5*u} ${4*u}" pointer-events="none"/>`)
+      sq(x1, y2, 'nw', 'nwse-resize'); sq(xm, y2, 'n', 'ns-resize'); sq(x2, y2, 'ne', 'nesw-resize'); sq(x2, ym, 'e', 'ew-resize')
+      sq(x2, y1, 'se', 'nwse-resize'); sq(xm, y1, 's', 'ns-resize'); sq(x1, y1, 'sw', 'nesw-resize'); sq(x1, ym, 'w', 'ew-resize')
+    } else if (ob?.type === 'conduit') {
+      ob.pts.forEach((p, i) => {
+        const q = ob.pts[i + 1]
+        if (q) H.push(`<circle data-k="m" data-i="${i}" cx="${(p[0] + q[0]) / 2}" cy="${sy((p[1] + q[1]) / 2)}" r="${4*u}" fill="${C.sel}" fill-opacity=".55" style="cursor:copy"/>`)
+      })
+      ob.pts.forEach((p, i) => H.push(`<circle data-k="v" data-i="${i}" cx="${p[0]}" cy="${sy(p[1])}" r="${6.5*u}" fill="#fff" stroke="${C.sel}" stroke-width="${2.2*u}" style="cursor:move"/>`))
+    } else if (ob?.type === 'unknown') {
+      sq(ob.x + ob.d / 2, sy(ob.y), 'r', 'ew-resize')
+    }
+    o.push(H.join(''))
+  }
+  // dimensions
+  const d = []
+  const step = w / u > 1400 ? 500 : 1000
+  for (let x = 0; x <= w; x += step) {
+    d.push(`<line x1="${x}" y1="${h + 40*u}" x2="${x}" y2="${h + (x % 1000 ? 48 : 56)*u}" stroke="#5d6b85" stroke-width="${u}"/>`)
+    if (x % 1000 === 0) d.push(`<text x="${x}" y="${h + 72*u}" text-anchor="middle">${x / 1000}</text>`)
+  }
+  d.push(`<line x1="0" y1="${h + 40*u}" x2="${w}" y2="${h + 40*u}" stroke="#5d6b85" stroke-width="${u}"/>`)
+  for (let y = 0; y <= h; y += 500) {
+    d.push(`<line x1="${-40*u}" y1="${sy(y)}" x2="${-(y % 1000 ? 48 : 56)*u}" y2="${sy(y)}" stroke="#5d6b85" stroke-width="${u}"/>`)
+    if (y % 1000 === 0) d.push(`<text x="${-62*u}" y="${sy(y) + 4*u}" text-anchor="end">${y / 1000}</text>`)
+  }
+  d.push(`<line x1="${-40*u}" y1="0" x2="${-40*u}" y2="${h}" stroke="#5d6b85" stroke-width="${u}"/>`)
+  d.push(`<text x="${w/2}" y="${-24*u}" text-anchor="middle" font-weight="600" fill="#13213d">${fmt(w)} mm</text>`)
+  d.push(`<text x="${w + 24*u}" y="${h/2}" font-weight="600" fill="#13213d" transform="rotate(90 ${w + 24*u} ${h/2})" text-anchor="middle">${fmt(h)} mm</text>`)
+  d.push(`<text x="${w}" y="${h + 92*u}" text-anchor="end">metres from A</text>`)
+  d.push(`<circle cx="0" cy="${h}" r="${7*u}" fill="${C.sel}"/><text x="${-12*u}" y="${h + 22*u}" text-anchor="end" font-weight="600" fill="#13213d">A</text>`)
+  o.push(`<g font-size="${fs}" fill="#5d6b85" font-family="Poppins,system-ui,sans-serif" pointer-events="none">${d.join('')}</g>`)
+  return o.join('')
+}
+function draw(){
+  if (!view || mode !== '2d') return
+  const r = svg.getBoundingClientRect()
+  svg.setAttribute('viewBox', `${view.x} ${view.y} ${r.width * view.k} ${r.height * view.k}`)
+  svg.innerHTML = scene(view.k, false)
+}
+function refresh(){ draw(); renderLayers(); renderSel(); renderGuide(); depthNote(); if (mode === '3d') build3d() }
+
+// ── side panel ──
+function renderLayers(){
+  $('layers').innerHTML = S.layers.map(l => `
+    <div class="layer ${l.id === active ? 'act' : ''}" data-l="${l.id}">
+      <label class="nm"><input type="checkbox" data-show ${l.show ? 'checked' : ''}><span class="swl" style="border-color:${colorOf(l)};${l.top ? '' : 'border-top-style:dashed'}"></span>${l.label}</label>
+      <span class="cnt">${l.bars.length} bars</span>
+      <button class="mini" data-act title="Add bar and Marking guide use this layer">${l.id === active ? 'Active' : 'Use'}</button>
+      <div class="pat">
+        <label class="f">Size<input data-f="size" value="${esc(l.size)}"></label>
+        <label class="f">Spacing<input data-f="spacing" type="number" step="5" value="${l.spacing}"></label>
+        <label class="f">First bar<input data-f="start" type="number" step="5" value="${l.start}"></label>
+        <button class="mini" data-gen>Generate</button>
+      </div>
+    </div>`).join('')
+}
+$('layers').addEventListener('click', e => {
+  const row = e.target.closest('.layer'); if (!row) return
+  const l = L(row.dataset.l)
+  if (e.target.matches('[data-show]')) { l.show = e.target.checked; draw(); if (mode === '3d') build3d(); return }
+  if (e.target.closest('[data-act]')) { active = guideTab = l.id; refresh(); return }
+  if (e.target.closest('[data-gen]')) {
+    if (l.bars.length && !confirm(`Replace the ${l.bars.length} ${l.label} bars with a fresh ${l.size}@${l.spacing} layout?`)) return
+    generate(l); sel = null; refresh(); toast(`${l.label}: ${l.bars.length} bars at ${l.size}@${l.spacing}`)
+  }
+})
+$('layers').addEventListener('change', e => {
+  const f = e.target.dataset.f; if (!f) return
+  const l = L(e.target.closest('.layer').dataset.l)
+  l[f] = f === 'size' ? e.target.value : Math.max(f === 'spacing' ? 25 : 0, +e.target.value || 0)
+  if (f === 'size') { depthNote(); if (mode === '3d') build3d() }
+})
+function depthNote(){
+  const e = elevs(), t = S.slab.t
+  $('depthNote').textContent = `Bar centres from top: T-X ${fmt(t - e.tx)}, T-Y ${fmt(t - e.ty)}, B-Y ${fmt(t - e.by)}, B-X ${fmt(t - e.bx)} mm`
+}
+
+function num(label, key, val, step = 5){ return `<label class="f">${label}<input data-o="${key}" type="number" step="${step}" value="${Math.round(val)}"></label>` }
+function renderSel(){
+  const box = $('selBox')
+  if (!sel) { $('selCard').hidden = true; return }
+  $('selCard').hidden = false
+  if (sel.kind === 'bar') {
+    const l = L(sel.layer), b = l.bars.find(b => b.id === sel.id)
+    if (!b) { sel = null; $('selCard').hidden = true; return }
+    const ord = [...l.bars].sort((a, b) => a.p - b.p), n = ord.indexOf(b)
+    const prev = ord[n - 1], edge = l.dir === 'x' ? 'bottom edge' : 'left edge'
+    box.innerHTML = `
+      <div class="hd"><i style="border-color:${colorOf(l)};${l.top ? '' : 'border-top-style:dashed'}"></i>${l.label} ${esc(l.size)} · bar ${n + 1} of ${ord.length}</div>
+      <div class="row">
+        <label class="f">From ${edge} (mm)<input id="selP" type="number" step="5" value="${b.p}"></label>
+        <label class="f">Gap to previous<input disabled value="${prev ? fmt(b.p - prev.p) : '—'}"></label>
+      </div>
+      <div class="row"><button class="mini" id="nudgeM">−5</button><button class="mini" id="nudgeP">+5</button><span style="flex:1"></span><button class="mini danger" id="delSel">Delete bar</button></div>
+      <p class="note">Arrow keys nudge 5 mm, Shift + arrow 25 mm.</p>`
+    $('selP').onchange = e => { b.p = snap(Math.max(0, Math.min(extentOf(l), +e.target.value || 0))); refresh() }
+    $('nudgeM').onclick = () => nudge(-5); $('nudgeP').onclick = () => nudge(5)
+  } else {
+    const ob = O(sel.id)
+    if (!ob) { sel = null; $('selCard').hidden = true; return }
+    let body = ''
+    if (isRect(ob)) {
+      body = `<div class="row">${num('From left x', 'x', ob.x)}${num('From bottom y', 'y', ob.y)}</div>
+        <div class="row">${num('Length (X)', 'w', ob.w)}${num('Width (Y)', 'h', ob.h)}${ob.type === 'obst' ? num('Height', 'height', ob.height) : ''}</div>
+        <p class="note">Drag the white squares to resize, or drag the edge to move.${ob.type === 'obst' ? ' Rebar is not drawn under an obstruction because it could not be scanned.' : ''}</p>`
+    } else if (ob.type === 'unknown') {
+      body = `<div class="row">${num('Centre x', 'x', ob.x)}${num('Centre y', 'y', ob.y)}</div>
+        <div class="row">${num('Size Ø', 'd', ob.d, 10)}${num('Depth from top', 'depth', ob.depth)}</div>`
+    } else {
+      body = `<div class="row">${num('Depth from top (mm)', 'depth', ob.depth)}<span class="note" style="flex:1;min-width:70px">${fmt(len(ob.pts))} mm long</span></div>
+        <div class="pts">${ob.pts.map((p, i) => `<div class="pt"><span>${i + 1}</span><input data-pi="${i}" data-ax="0" type="number" step="5" value="${p[0]}" aria-label="Point ${i + 1} x"><input data-pi="${i}" data-ax="1" type="number" step="5" value="${p[1]}" aria-label="Point ${i + 1} y"><button class="mini danger" data-rm="${i}" ${ob.pts.length < 3 ? 'disabled' : ''} title="Remove this bend">×</button></div>`).join('')}</div>
+        <p class="note">Drag the white dots to move bends. Drag an orange dot between bends to add a bend. Double-tap a white dot to remove it.</p>`
+    }
+    box.innerHTML = `<div class="hd"><i style="border-color:${OBJ_COL(ob)}"></i>${OBJ_NAME(ob)}</div>${body}
+      <label class="f">Note<input id="selNote" value="${esc(ob.note)}" placeholder="Size, depth, what it might be"></label>
+      <div class="row"><span style="flex:1"></span><button class="mini danger" id="delSel">Delete</button></div>`
+    $('selNote').oninput = e => { ob.note = e.target.value; renderGuide() }
+  }
+  $('delSel').onclick = delSel
+}
+$('selBox').addEventListener('change', e => {
+  const ob = sel?.kind === 'obj' && O(sel.id); if (!ob) return
+  const t = e.target, v = +t.value || 0
+  if (t.dataset.o) {
+    const k = t.dataset.o
+    ob[k] = ['w', 'h', 'd'].includes(k) ? Math.max(50, v) : Math.max(0, v)
+    if (isRect(ob)) { ob.x = Math.min(ob.x, S.slab.w - 50); ob.y = Math.min(ob.y, S.slab.h - 50); ob.w = Math.min(ob.w, S.slab.w - ob.x); ob.h = Math.min(ob.h, S.slab.h - ob.y) }
+  } else if (t.dataset.pi) ob.pts[+t.dataset.pi][+t.dataset.ax] = snap(Math.max(0, Math.min(t.dataset.ax === '0' ? S.slab.w : S.slab.h, v)))
+  refresh()
+})
+$('selBox').addEventListener('click', e => {
+  const b = e.target.closest('[data-rm]'); if (!b) return
+  const ob = O(sel.id); if (ob.pts.length > 2) { ob.pts.splice(+b.dataset.rm, 1); refresh() }
+})
+const len = pts => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0)
+function nudge(dv){
+  if (sel?.kind !== 'bar') return
+  const l = L(sel.layer), b = l.bars.find(b => b.id === sel.id)
+  b.p = Math.max(0, Math.min(extentOf(l), b.p + dv)); refresh()
+}
+function delSel(){
+  if (!sel) return
+  if (sel.kind === 'bar') { const l = L(sel.layer); l.bars = l.bars.filter(b => b.id !== sel.id) }
+  else S.objs = S.objs.filter(o => o.id !== sel.id)
+  sel = null; refresh()
+}
+
+function renderGuide(){
+  $('gTabs').innerHTML = S.layers.map(l => `<button data-g="${l.id}" class="${guideTab === l.id ? 'on' : ''}"><i style="border-color:${colorOf(l)}"></i>${l.top ? 'Top' : 'Btm'} ${l.dir.toUpperCase()}</button>`).join('')
+    + `<button data-g="obj" class="${guideTab === 'obj' ? 'on' : ''}"><i style="border-color:${C.obj}"></i>Objects</button>`
+  if (guideTab === 'obj') {
+    $('guide').innerHTML = `<table><thead><tr><th>Item</th><th>Position from A (x, y mm)</th></tr></thead><tbody>${S.objs.map(o => {
+      const pos = o.type === 'conduit' ? o.pts.map(p => `(${fmt(p[0])}, ${fmt(p[1])})`).join(' → ') + ` · ${o.depth} deep`
+        : o.type === 'unknown' ? `(${fmt(o.x)}, ${fmt(o.y)}) · Ø${o.d} · ${o.depth} deep` : `(${fmt(o.x)}, ${fmt(o.y)}) to (${fmt(o.x + o.w)}, ${fmt(o.y + o.h)})`
+      return `<tr data-o="${o.id}" class="${sel?.id === o.id ? 'sel' : ''}"><td>${OBJ_NAME(o)}</td><td>${pos}${o.note ? `<br><span class="note">${esc(o.note)}</span>` : ''}</td></tr>`
+    }).join('')}</tbody></table>`
+    return
+  }
+  const l = L(guideTab), ord = [...l.bars].sort((a, b) => a.p - b.p), edge = l.dir === 'x' ? 'bottom edge' : 'left edge'
+  const full = l.dir === 'x' ? S.slab.w : S.slab.h
+  $('guide').innerHTML = `<p class="note" style="margin-bottom:6px">${l.label} ${esc(l.size)}, measured from the ${edge}. Red = gap more than 25 mm off the ${l.spacing} spacing.</p>
+    <table><thead><tr><th>#</th><th class="r">From ${edge}</th><th class="r">Gap</th><th>Note</th></tr></thead><tbody>${ord.map((b, i) => {
+      const gap = i ? b.p - ord[i - 1].p : null, off = gap != null && Math.abs(gap - l.spacing) > 25
+      const c = cuts(l, b), cut = c.length !== 1 || c[0][1] - c[0][0] < full
+      return `<tr data-b="${b.id}" class="${sel?.id === b.id ? 'sel' : ''} ${off ? 'off' : ''}"><td>${i + 1}</td><td class="r">${fmt(b.p)}</td><td class="r">${gap == null ? '—' : fmt(gap)}</td><td class="note">${cut ? 'stops at obstruction' : ''}</td></tr>`
+    }).join('')}</tbody></table>`
+}
+$('gTabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { guideTab = b.dataset.g; renderGuide() } })
+$('guide').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-b],tr[data-o]'); if (!tr) return
+  sel = tr.dataset.b ? { kind:'bar', layer:guideTab, id:tr.dataset.b } : { kind:'obj', id:tr.dataset.o }
+  refresh()
+})
+
+// ── tools + pointer ──
+const TIPS = {
+  select:'Click any item to edit it · drag empty space to pan · scroll to zoom',
+  bar:() => `Tap the drawing to add a ${L(active).label} bar`,
+  conduit:'Tap each bend of the conduit · double-tap or Enter to finish · Esc to cancel',
+  unknown:'Tap where the unknown object is',
+  yellow:'Drag to draw the scan boundary', black:'Drag to draw a structure boundary (beam, column, edge)',
+  obst:'Drag to draw an obstruction on top of the slab (plinth, equipment). Rebar is not drawn under it.',
+}
+function setTool(t){
+  tool = t; draft = null
+  document.querySelectorAll('#tools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t))
+  svg.className.baseVal = t === 'select' ? 'pan' : 'aim'
+  const tip = TIPS[t]; $('tip').textContent = typeof tip === 'function' ? tip() : tip
+  draw()
+}
+$('tools').addEventListener('click', e => {
+  const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool)
+  const m = e.target.closest('[data-mode]'); if (m) setMode(m.dataset.mode)
+})
+$('fitBtn').onclick = () => { userView = false; fit() }
+
+const inSlab = p => ({ x: snap(Math.max(0, Math.min(S.slab.w, p.x))), y: snap(Math.max(0, Math.min(S.slab.h, p.y))) })
+svg.addEventListener('pointerdown', e => {
+  if (e.button === 2) return
+  const p = toMM(e), t = e.target, q = inSlab(p), k = t.dataset.k
+  svg.setPointerCapture(e.pointerId)
+  if (tool === 'select') {
+    if (k === 'h') { drag = { type:'handle', h:t.dataset.h }; return }
+    if (k === 'v') {
+      const i = +t.dataset.i, now = Date.now(), ob = O(sel.id)
+      if (lastTap && lastTap.i === i && now - lastTap.t < 380 && ob.pts.length > 2) { ob.pts.splice(i, 1); lastTap = null; refresh(); return }
+      lastTap = { i, t: now }; drag = { type:'vertex', i }; return
+    }
+    if (k === 'm') { const ob = O(sel.id), i = +t.dataset.i + 1; ob.pts.splice(i, 0, [q.x, q.y]); drag = { type:'vertex', i }; refresh(); return }
+    if (k === 'bar') { sel = { kind:'bar', layer:t.dataset.l, id:t.dataset.id }; drag = { type:'bar' }; guideTab = t.dataset.l }
+    else if (k === 'obj') { sel = { kind:'obj', id:t.dataset.id }; drag = { type:'obj', last:p }; guideTab = 'obj' }
+    else { userView = true; drag = { type:'pan', cx:e.clientX, cy:e.clientY, vx:view.x, vy:view.y }; sel = null }
+    refresh(); return
+  }
+  if (tool === 'bar') {
+    const l = L(active), b = { id:'b' + (++uid), p: l.dir === 'x' ? q.y : q.x }
+    l.bars.push(b); sel = { kind:'bar', layer:l.id, id:b.id }; guideTab = l.id; refresh(); return
+  }
+  if (tool === 'unknown') {
+    const o = { id:'o' + (++uid), type:'unknown', x:q.x, y:q.y, d:200, depth:80, note:'' }
+    S.objs.push(o); sel = { kind:'obj', id:o.id }; guideTab = 'obj'; setTool('select'); refresh(); return
+  }
+  if (tool === 'conduit') {
+    draft ??= { type:'conduit', pts:[] }
+    const last = draft.pts.at(-1)
+    if (!last || Math.hypot(last[0] - q.x, last[1] - q.y) > 30) draft.pts.push([q.x, q.y])
+    draw(); return
+  }
+  if (tool === 'yellow' || tool === 'black' || tool === 'obst') { draft = { type:'rect', kind: tool === 'yellow' ? 'yel' : tool === 'black' ? 'blk' : 'obst', a:q, b:null }; return }
+})
+svg.addEventListener('pointermove', e => {
+  const p = toMM(e), q = inSlab(p)
+  $('xy').textContent = `x ${fmt(p.x)} · y ${fmt(p.y)} mm from datum A`
+  if (draft?.type === 'conduit') { draft.hover = [q.x, q.y]; draw(); return }
+  if (draft?.type === 'rect' && e.buttons) { draft.b = q; draw(); return }
+  if (!drag) return
+  if (drag.type === 'pan') { view.x = drag.vx - (e.clientX - drag.cx) * view.k; view.y = drag.vy - (e.clientY - drag.cy) * view.k; draw(); return }
+  if (drag.type === 'bar') { const l = L(sel.layer), b = l.bars.find(b => b.id === sel.id); b.p = l.dir === 'x' ? q.y : q.x; draw(); renderSel(); return }
+  const ob = O(sel?.id); if (!ob) return
+  if (drag.type === 'vertex') { ob.pts[drag.i] = [q.x, q.y]; draw(); return }
+  if (drag.type === 'handle') {
+    if (ob.type === 'unknown') { ob.d = Math.max(50, snap(Math.abs(p.x - ob.x) * 2)); draw(); return }
+    let x1 = ob.x, x2 = ob.x + ob.w, y1 = ob.y, y2 = ob.y + ob.h; const h = drag.h
+    if (h.includes('w')) x1 = Math.min(q.x, x2 - 50)
+    if (h.includes('e')) x2 = Math.max(q.x, x1 + 50)
+    if (h.includes('n')) y2 = Math.max(q.y, y1 + 50)
+    if (h.includes('s')) y1 = Math.min(q.y, y2 - 50)
+    Object.assign(ob, { x:x1, y:y1, w:x2 - x1, h:y2 - y1 }); draw(); return
+  }
+  if (drag.type === 'obj') {
+    let dx = snap(p.x - drag.last.x), dy = snap(p.y - drag.last.y)
+    if (!dx && !dy) return
+    if (ob.type === 'conduit') ob.pts = ob.pts.map(([x, y]) => [x + dx, y + dy])
+    else if (isRect(ob)) { dx = Math.max(-ob.x, Math.min(S.slab.w - ob.x - ob.w, dx)); dy = Math.max(-ob.y, Math.min(S.slab.h - ob.y - ob.h, dy)); ob.x += dx; ob.y += dy }
+    else { ob.x += dx; ob.y += dy }
+    drag.last = { x: drag.last.x + dx, y: drag.last.y + dy }; draw(); return
+  }
+})
+svg.addEventListener('pointerup', () => {
+  if (drag && drag.type !== 'pan') { renderSel(); renderGuide() }
+  drag = null
+  if (draft?.type === 'rect') {
+    const { a, b } = draft
+    if (b && Math.abs(b.x - a.x) > 50 && Math.abs(b.y - a.y) > 50) {
+      const o = { id:'o' + (++uid), x:Math.min(a.x, b.x), y:Math.min(a.y, b.y), w:Math.abs(b.x - a.x), h:Math.abs(b.y - a.y), note:'' }
+      Object.assign(o, draft.kind === 'obst' ? { type:'obst', height:300 } : { type:'zone', color:draft.kind })
+      S.objs.push(o); sel = { kind:'obj', id:o.id }; guideTab = 'obj'
+    }
+    draft = null; setTool('select'); refresh()
+  }
+})
+svg.addEventListener('dblclick', () => finishConduit())
+function finishConduit(){
+  if (draft?.type !== 'conduit') return
+  if (draft.pts.length >= 2) {
+    const o = { id:'o' + (++uid), type:'conduit', pts:draft.pts, depth:60, note:'' }
+    S.objs.push(o); sel = { kind:'obj', id:o.id }; guideTab = 'obj'
+  }
+  draft = null; setTool('select'); refresh()
+}
+svg.addEventListener('wheel', e => {
+  e.preventDefault()
+  const r = svg.getBoundingClientRect(), f = Math.exp(e.deltaY * 0.0015)
+  const mx = view.x + (e.clientX - r.left) * view.k, my = view.y + (e.clientY - r.top) * view.k
+  userView = true
+  view.k = Math.min(60, Math.max(0.3, view.k * f))
+  view.x = mx - (e.clientX - r.left) * view.k; view.y = my - (e.clientY - r.top) * view.k
+  draw()
+}, { passive:false })
+svg.addEventListener('pointerleave', () => { $('xy').textContent = 'x — · y — mm from datum A' })
+addEventListener('keydown', e => {
+  if (e.target.matches('input,select')) return
+  if (e.key === 'Enter') finishConduit()
+  if (e.key === 'Escape') { draft = null; setTool('select') }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); delSel() }
+  if (sel?.kind === 'bar' && e.key.startsWith('Arrow')) {
+    e.preventDefault()
+    const l = L(sel.layer), up = l.dir === 'x' ? ['ArrowUp', 'ArrowDown'] : ['ArrowRight', 'ArrowLeft'], st = e.shiftKey ? 25 : 5
+    if (e.key === up[0]) nudge(st); else if (e.key === up[1]) nudge(-st)
+  }
+})
+
+// ── slab + title block inputs ──
+const SLAB_IN = { slabName:'name', slabW:'w', slabH:'h', slabT:'t', covT:'covT', covB:'covB' }
+for (const [id, k] of Object.entries(SLAB_IN)) {
+  $(id).value = S.slab[k]
+  $(id).onchange = e => {
+    if (k === 'name') { S.slab.name = e.target.value; return }
+    const min = { w:500, h:500, t:50, covT:0, covB:0 }[k]
+    S.slab[k] = Math.max(min, +e.target.value || min); e.target.value = S.slab[k]
+    if (k === 'w' || k === 'h') { S.layers.forEach(l => l.bars = l.bars.filter(b => b.p <= extentOf(l))); sel = null; userView = false; fit() }
+    refresh(); if (mode === '3d') build3d(true)
+  }
+}
+const TB = [['company','Company'],['service','Service line'],['project','Project'],['location','Location'],['client','Client'],['title','Drawing title (blank = slab name)'],['dwgNo','Drawing no.'],['rev','Rev'],['drawn','Drawn by'],['scanned','Scanned by'],['date','Date'],['equipment','Equipment']]
+$('tbFields').innerHTML = `<div class="row">${TB.map(([k, l]) => `<label class="f" style="flex-basis:${['company','service','project','title'].includes(k) ? '100%' : '40%'}">${l}<input data-tb="${k}" value="${esc(S.tb[k])}"></label>`).join('')}</div>`
+$('tbFields').addEventListener('input', e => { if (e.target.dataset.tb) S.tb[e.target.dataset.tb] = e.target.value })
+
+// ── 3D ──
+let T = null
+function setMode(m){
+  mode = m
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m))
+  const is3 = m === '3d'
+  svg.hidden = is3; $('three').hidden = !is3; $('ctl3d').hidden = !is3
+  $('tools2d').style.display = is3 ? 'none' : 'contents'
+  $('xy').hidden = is3
+  $('tip').textContent = is3 ? 'Drag to orbit · right-drag to pan · scroll to zoom' : TIPS.select
+  if (is3) build3d(!T); else { draft = null; setTool(tool); draw() }
+}
+function ensure3d(){
+  if (T) return true
+  if (!window.THREE || !THREE.OrbitControls) { $('threeMsg').hidden = false; return false }
+  const el = $('three'), renderer = new THREE.WebGLRenderer({ antialias:true })
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio)); el.appendChild(renderer.domElement)
+  const scene3 = new THREE.Scene(); scene3.background = new THREE.Color('#e9edf3')
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.02, 400)
+  const controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true
+  scene3.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.95))
+  const dl = new THREE.DirectionalLight(0xffffff, 0.55); dl.position.set(6, 12, 8); scene3.add(dl)
+  const group = new THREE.Group(); scene3.add(group)
+  T = { renderer, scene:scene3, camera, controls, group, el }
+  const size = () => { const r = el.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix() }
+  new ResizeObserver(size).observe(el); size()
+  const loop = () => { if (mode === '3d') { controls.update(); renderer.render(scene3, camera) } requestAnimationFrame(loop) }
+  loop()
+  return true
+}
+function build3d(resetCam){
+  if (!ensure3d()) return
+  const g = T.group
+  while (g.children.length) { const c = g.children.pop(); c.geometry?.dispose(); c.material?.dispose?.() }
+  const s = 0.001, ex = +$('ex').value, th = $('thick').checked ? 2 : 1, { w, h, t } = S.slab
+  const E = v => v * s * ex, X = x => x * s, Z = y => -y * s
+  const slabGeo = new THREE.BoxGeometry(w * s, E(t), h * s)
+  const slab = new THREE.Mesh(slabGeo, new THREE.MeshStandardMaterial({ color:0xbdb8ae, transparent:true, opacity:.2, depthWrite:false }))
+  slab.position.set(X(w / 2), E(t / 2), Z(h / 2)); g.add(slab)
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(slabGeo), new THREE.LineBasicMaterial({ color:0x333333 }))
+  edges.position.copy(slab.position); g.add(edges)
+  const el = elevs()
+  for (const l of S.layers) {
+    if (!l.show) continue
+    const mat = new THREE.MeshStandardMaterial({ color:colorOf(l), roughness:.6 }), r = dia(l) / 2 * s * th
+    for (const b of l.bars) for (const [a, z] of cuts(l, b)) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, (z - a) * s, 8), mat)
+      if (l.dir === 'x') { m.rotation.z = Math.PI / 2; m.position.set(X((a + z) / 2), E(el[l.id]), Z(b.p)) }
+      else { m.rotation.x = Math.PI / 2; m.position.set(X(b.p), E(el[l.id]), Z((a + z) / 2)) }
+      g.add(m)
+    }
+  }
+  const red = new THREE.MeshStandardMaterial({ color:C.obj, roughness:.5 })
+  for (const o of S.objs) {
+    if (o.type === 'conduit') {
+      const path = new THREE.CurvePath(), y = E(t - o.depth)
+      for (let i = 1; i < o.pts.length; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(X(o.pts[i-1][0]), y, Z(o.pts[i-1][1])), new THREE.Vector3(X(o.pts[i][0]), y, Z(o.pts[i][1]))))
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(path, o.pts.length * 12, 12.5 * s * th, 8, false), red))
+    } else if (o.type === 'unknown') {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(o.d / 2 * s, 20, 14), new THREE.MeshStandardMaterial({ color:C.obj, transparent:true, opacity:.55 }))
+      m.scale.y = Math.min(1, ex * .4); m.position.set(X(o.x), E(t - o.depth), Z(o.y)); g.add(m)
+    } else if (o.type === 'obst') {
+      // real height: the exaggeration is only there to pull the rebar layers apart
+      const geo = new THREE.BoxGeometry(o.w * s, o.height * s, o.h * s)
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color:0x8b9099, transparent:true, opacity:.8 }))
+      m.position.set(X(o.x + o.w / 2), E(t) + o.height * s / 2, Z(o.y + o.h / 2)); g.add(m)
+      const e2 = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color:0x374151 })); e2.position.copy(m.position); g.add(e2)
+    } else if (o.type === 'zone') {
+      const y = E(t) + 0.003, pts = [[o.x, o.y], [o.x + o.w, o.y], [o.x + o.w, o.y + o.h], [o.x, o.y + o.h], [o.x, o.y]].map(([a, b]) => new THREE.Vector3(X(a), y, Z(b)))
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: o.color === 'yel' ? 0xe0b000 : 0x111111 })))
+    }
+  }
+  const dat = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshStandardMaterial({ color:C.sel })); dat.position.set(0, E(t), 0); g.add(dat)
+  if (resetCam) {
+    T.controls.target.set(X(w / 2), 0, Z(h / 2))
+    T.camera.position.set(X(w * .2), X(Math.max(w, h)) * .45, X(h) + X(w) * .45)
+    T.controls.update()
+  }
+}
+$('ex').oninput = e => { $('exV').textContent = '×' + e.target.value; build3d() }
+$('thick').onchange = () => build3d()
+$('reset3d').onclick = () => build3d(true)
+
+// ── drawing sheet (A3 with title block), shared by Print, SVG and DXF ──
+const SCALES = [10, 20, 25, 50, 75, 100, 125, 200, 250, 500]
+function pickScale(){
+  const v = +$('scaleSel').value; if (v) return v
+  return SCALES.find(sc => (S.slab.w + 2200) / sc <= 390 && (S.slab.h + 2200) / sc <= 205) || 500
+}
+// Paper layout in mm, y up from the sheet's bottom-left. Drawing area sits above the title band.
+const SHEET = { w:420, h:297, m:10, band:52 }
+function sheetLayout(sc){
+  const cx = 210, cy = (SHEET.m + SHEET.band + SHEET.h - SHEET.m) / 2
+  return { sc, px0: cx - S.slab.w / sc / 2, py0: cy - S.slab.h / sc / 2 }
+}
+function tbCells(sc){
+  const tb = S.tb, x0 = 230, y0 = SHEET.m
+  return [
+    { x:x0, y:y0+40, w:180, h:12, label:'', value:tb.company, big:true, sub:tb.service },
+    { x:x0, y:y0+31, w:180, h:9, label:'PROJECT', value:tb.project },
+    { x:x0, y:y0+22, w:110, h:9, label:'LOCATION', value:tb.location },
+    { x:x0+110, y:y0+22, w:70, h:9, label:'CLIENT', value:tb.client },
+    { x:x0, y:y0+13, w:120, h:9, label:'DRAWING TITLE', value:tb.title || S.slab.name },
+    { x:x0+120, y:y0+13, w:60, h:9, label:'EQUIPMENT', value:tb.equipment },
+    { x:x0, y:y0, w:30, h:13, label:'DRAWN', value:tb.drawn },
+    { x:x0+30, y:y0, w:30, h:13, label:'SCANNED', value:tb.scanned },
+    { x:x0+60, y:y0, w:34, h:13, label:'DATE', value:tb.date },
+    { x:x0+94, y:y0, w:26, h:13, label:'SCALE (A3)', value:`1:${sc}` },
+    { x:x0+120, y:y0, w:44, h:13, label:'DRAWING NO.', value:tb.dwgNo },
+    { x:x0+164, y:y0, w:16, h:13, label:'REV', value:tb.rev },
+  ]
+}
+const LEGEND = [
+  { label:'Top reinforcement', color:C.top, aci:3, layer:'REBAR_TOP' },
+  { label:'Bottom reinforcement', color:C.bot, aci:5, layer:'REBAR_BOTTOM', dash:true },
+  { label:'Conduit / unknown object', color:C.obj, aci:1, layer:'CONDUIT' },
+  { label:'Scan boundary', color:C.yel, aci:2, layer:'BOUNDARY_SCAN' },
+  { label:'Structure boundary', color:C.blk, aci:7, layer:'BOUNDARY_STRUCTURE' },
+  { label:'Obstruction (not scanned)', color:C.obs, aci:8, layer:'OBSTRUCTION' },
+]
+function notes(){
+  const e = S.slab
+  return [
+    '1. All dimensions in mm, measured from datum A (bottom-left corner).',
+    `2. Slab ${fmt(e.w)} x ${fmt(e.h)} x ${fmt(e.t)} thk. Cover: top ${e.covT}, bottom ${e.covB}.`,
+    '3. ' + S.layers.map(l => `${l.top ? 'T' : 'B'}-${l.dir.toUpperCase()} ${l.size}@${l.spacing}`).join(', ') + ' (as scanned).',
+    '4. Positions are from GPR scan. Verify on site before coring or cutting.',
+  ]
+}
+function sheetSVG(){
+  const sc = pickScale(), { px0, py0 } = sheetLayout(sc), H = SHEET.h, Y = y => H - y, o = []
+  o.push(`<rect x="0" y="0" width="420" height="297" fill="#fff"/>`)
+  o.push(`<rect x="${SHEET.m}" y="${SHEET.m}" width="${420 - 2*SHEET.m}" height="${297 - 2*SHEET.m}" fill="none" stroke="#000" stroke-width=".5"/>`)
+  o.push(`<g transform="translate(${px0} ${Y(py0) - S.slab.h / sc}) scale(${1 / sc})">${scene(sc * 0.25, true)}</g>`)
+  o.push(`<line x1="${SHEET.m}" y1="${Y(SHEET.m + SHEET.band)}" x2="${420 - SHEET.m}" y2="${Y(SHEET.m + SHEET.band)}" stroke="#000" stroke-width=".35"/>`)
+  for (const c of tbCells(sc)) {
+    o.push(`<rect x="${c.x}" y="${Y(c.y + c.h)}" width="${c.w}" height="${c.h}" fill="none" stroke="#000" stroke-width=".3"/>`)
+    if (c.big) o.push(`<text x="${c.x + 2}" y="${Y(c.y + 6.5)}" font-size="5" font-weight="700">${esc(c.value)}</text><text x="${c.x + 2}" y="${Y(c.y + 2.2)}" font-size="2.6">${esc(c.sub)}</text>`)
+    else o.push(`<text x="${c.x + 1.5}" y="${Y(c.y + c.h - 2.6)}" font-size="1.9" fill="#444">${c.label}</text><text x="${c.x + 1.5}" y="${Y(c.y + 1.8)}" font-size="${c.h > 10 ? 3 : 2.7}">${esc(c.value)}</text>`)
+  }
+  o.push(`<rect x="${SHEET.m}" y="${Y(SHEET.m + SHEET.band)}" width="218" height="${SHEET.band}" fill="none" stroke="#000" stroke-width=".3"/>`)
+  o.push(`<text x="${SHEET.m + 2}" y="${Y(SHEET.m + SHEET.band - 5)}" font-size="2.8" font-weight="700">LEGEND</text>`)
+  LEGEND.forEach((g, i) => {
+    const y = Y(SHEET.m + SHEET.band - 11 - i * 6.2)
+    o.push(g.layer === 'OBSTRUCTION'
+      ? `<rect x="${SHEET.m + 2}" y="${y - 2}" width="12" height="4" fill="#eceef1" stroke="${g.color}" stroke-width=".4"/>` + [2, 5, 8, 11, 14].map(k => `<line x1="${SHEET.m + 2 + Math.max(0, k - 4)}" y1="${y + 2 - Math.min(k, 4)}" x2="${SHEET.m + 2 + Math.min(k, 12)}" y2="${y + 2 - Math.max(0, k - 12)}" stroke="${g.color}" stroke-width=".25"/>`).join('')
+      : `<line x1="${SHEET.m + 2}" y1="${y}" x2="${SHEET.m + 14}" y2="${y}" stroke="${g.color}" stroke-width="1" ${g.dash ? 'stroke-dasharray="2 1"' : ''}/>`)
+    o.push(`<text x="${SHEET.m + 17}" y="${y + 1}" font-size="2.5">${g.label}</text>`)
+  })
+  o.push(`<text x="${SHEET.m + 82}" y="${Y(SHEET.m + SHEET.band - 5)}" font-size="2.8" font-weight="700">NOTES</text>`)
+  notes().forEach((n, i) => o.push(`<text x="${SHEET.m + 82}" y="${Y(SHEET.m + SHEET.band - 11 - i * 6.2) + 1}" font-size="2.2">${esc(n)}</text>`))
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 420 297" font-family="Poppins, Arial, sans-serif">${o.join('')}</svg>`
+}
+
+// ── DXF (R12 ASCII, mm). Model space at 1:1, with an A3 sheet frame and title block drawn at the chosen scale. ──
+function makeDXF(){
+  const sc = pickScale(), { px0, py0 } = sheetLayout(sc), out = []
+  const g = (c, v) => out.push(c, typeof v === 'number' ? (Number.isInteger(v) ? v : +v.toFixed(3)) : v)
+  // sheet paper mm -> model mm, with the slab at its real coordinates
+  const PX = x => (x - px0) * sc, PY = y => (y - py0) * sc
+  const line = (ly, x1, y1, x2, y2) => { g(0,'LINE'); g(8,ly); g(10,x1); g(20,y1); g(30,0); g(11,x2); g(21,y2); g(31,0) }
+  const rect = (ly, x, y, w, h) => { line(ly,x,y,x+w,y); line(ly,x+w,y,x+w,y+h); line(ly,x+w,y+h,x,y+h); line(ly,x,y+h,x,y) }
+  const text = (ly, x, y, ht, s, align = 0) => { g(0,'TEXT'); g(8,ly); g(10,x); g(20,y); g(30,0); g(40,ht); g(1,String(s ?? '').replace(/[\r\n]+/g, ' ')); if (align) { g(72,align); g(11,x); g(21,y); g(31,0) } }
+  const { w, h } = S.slab
+  const LAYERS = [['SLAB_EDGE',7,'CONTINUOUS'], ...LEGEND.map(l => [l.layer, l.aci, l.dash ? 'DASHED' : 'CONTINUOUS']), ['DIMENSIONS',8,'CONTINUOUS'], ['NOTES',7,'CONTINUOUS'], ['SHEET',7,'CONTINUOUS'], ['TITLE_BLOCK',7,'CONTINUOUS']]
+  g(0,'SECTION'); g(2,'HEADER'); g(9,'$ACADVER'); g(1,'AC1009'); g(9,'$LTSCALE'); g(40,sc)
+  g(9,'$EXTMIN'); g(10,PX(0)); g(20,PY(0)); g(30,0); g(9,'$EXTMAX'); g(10,PX(420)); g(20,PY(297)); g(30,0); g(0,'ENDSEC')
+  g(0,'SECTION'); g(2,'TABLES')
+  g(0,'TABLE'); g(2,'LTYPE'); g(70,2)
+  g(0,'LTYPE'); g(2,'CONTINUOUS'); g(70,0); g(3,'Solid line'); g(72,65); g(73,0); g(40,0)
+  g(0,'LTYPE'); g(2,'DASHED'); g(70,0); g(3,'__ __ __'); g(72,65); g(73,2); g(40,4.5); g(49,3); g(49,-1.5)
+  g(0,'ENDTAB')
+  g(0,'TABLE'); g(2,'LAYER'); g(70,LAYERS.length)
+  for (const [n, c, lt] of LAYERS) { g(0,'LAYER'); g(2,n); g(70,0); g(62,c); g(6,lt) }
+  g(0,'ENDTAB'); g(0,'ENDSEC')
+  g(0,'SECTION'); g(2,'ENTITIES')
+  rect('SLAB_EDGE', 0, 0, w, h)
+  for (const l of S.layers) for (const b of l.bars) for (const [a, z] of cuts(l, b))
+    l.dir === 'x' ? line(l.top ? 'REBAR_TOP' : 'REBAR_BOTTOM', a, b.p, z, b.p) : line(l.top ? 'REBAR_TOP' : 'REBAR_BOTTOM', b.p, a, b.p, z)
+  const th = 2.5 * sc
+  for (const o of S.objs) {
+    if (o.type === 'conduit') { for (let i = 1; i < o.pts.length; i++) line('CONDUIT', ...o.pts[i-1], ...o.pts[i]); text('CONDUIT', o.pts[0][0] + th * .4, o.pts[0][1] + th * .4, th * .8, `CONDUIT ${o.depth} DEEP ${o.note || ''}`.trim()) }
+    if (o.type === 'unknown') { g(0,'CIRCLE'); g(8,'CONDUIT'); g(10,o.x); g(20,o.y); g(30,0); g(40,o.d / 2); text('CONDUIT', o.x + o.d / 2 + th * .3, o.y, th * .8, `UNKNOWN ${o.depth} DEEP ${o.note || ''}`.trim()) }
+    if (o.type === 'zone') rect(o.color === 'yel' ? 'BOUNDARY_SCAN' : 'BOUNDARY_STRUCTURE', o.x, o.y, o.w, o.h)
+    if (o.type === 'obst') {
+      rect('OBSTRUCTION', o.x, o.y, o.w, o.h)
+      const st = 3 * sc   // hatch lines every 3 mm on paper, clipped to the box
+      for (let k = st; k < o.w + o.h; k += st) {
+        const x1 = o.x + Math.max(0, k - o.h), y1 = o.y + Math.min(k, o.h), x2 = o.x + Math.min(k, o.w), y2 = o.y + Math.max(0, k - o.w)
+        line('OBSTRUCTION', x1, y1, x2, y2)
+      }
+      text('OBSTRUCTION', o.x + o.w / 2, o.y + o.h / 2, th * .9, `OBSTRUCTION H=${o.height}`, 1)
+    }
+  }
+  // dimensions along bottom and left
+  const off = 8 * sc
+  line('DIMENSIONS', 0, -off, w, -off)
+  for (let x = 0; x <= w; x += 1000) { line('DIMENSIONS', x, -off, x, -off - 2 * sc); text('DIMENSIONS', x, -off - 5.5 * sc, th * .9, String(x), 1) }
+  line('DIMENSIONS', -off, 0, -off, h)
+  for (let y = 0; y <= h; y += 500) { line('DIMENSIONS', -off, y, -off - 2 * sc, y); text('DIMENSIONS', -off - 3 * sc, y - th * .35, th * .9, String(y), 3) }
+  text('DIMENSIONS', w / 2, h + 4 * sc, th, `${w} mm`, 1)
+  text('DIMENSIONS', -off - 3 * sc, -off - 5.5 * sc, th, 'A (0,0)', 3)
+  // sheet frame, legend, notes, title block
+  rect('SHEET', PX(0), PY(0), 420 * sc, 297 * sc)
+  rect('SHEET', PX(SHEET.m), PY(SHEET.m), 400 * sc, 277 * sc)
+  line('SHEET', PX(SHEET.m), PY(SHEET.m + SHEET.band), PX(420 - SHEET.m), PY(SHEET.m + SHEET.band))
+  rect('TITLE_BLOCK', PX(SHEET.m), PY(SHEET.m), 218 * sc, SHEET.band * sc)
+  text('NOTES', PX(SHEET.m + 2), PY(SHEET.m + SHEET.band - 5), 2.8 * sc, 'LEGEND')
+  LEGEND.forEach((lg, i) => {
+    const y = SHEET.m + SHEET.band - 11 - i * 6.2
+    line(lg.layer, PX(SHEET.m + 2), PY(y), PX(SHEET.m + 14), PY(y))
+    text('NOTES', PX(SHEET.m + 17), PY(y - .9), 2.5 * sc, lg.label)
+  })
+  text('NOTES', PX(SHEET.m + 82), PY(SHEET.m + SHEET.band - 5), 2.8 * sc, 'NOTES')
+  notes().forEach((n, i) => text('NOTES', PX(SHEET.m + 82), PY(SHEET.m + SHEET.band - 11 - i * 6.2 - .9), 2.2 * sc, n))
+  for (const c of tbCells(sc)) {
+    rect('TITLE_BLOCK', PX(c.x), PY(c.y), c.w * sc, c.h * sc)
+    if (c.big) { text('TITLE_BLOCK', PX(c.x + 2), PY(c.y + 5), 5 * sc, c.value); text('TITLE_BLOCK', PX(c.x + 2), PY(c.y + 1.5), 2.6 * sc, c.sub) }
+    else { text('TITLE_BLOCK', PX(c.x + 1.5), PY(c.y + c.h - 2.6), 1.9 * sc, c.label); text('TITLE_BLOCK', PX(c.x + 1.5), PY(c.y + 1.8), (c.h > 10 ? 3 : 2.7) * sc, c.value) }
+  }
+  g(0,'ENDSEC'); g(0,'EOF')
+  return out.join('\r\n') + '\r\n'
+}
+
+function download(name, data, type){
+  const url = URL.createObjectURL(new Blob([data], { type })), a = document.createElement('a')
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+const fileBase = () => (S.tb.dwgNo || 'rebar-overlay').replace(/[^\w.-]+/g, '_')
+$('dxfBtn').onclick = () => { download(fileBase() + '.dxf', makeDXF(), 'application/dxf'); toast(`DXF exported at 1:${pickScale()} on an A3 frame. Model is in mm, datum A at 0,0.`) }
+$('svgBtn').onclick = () => { download(fileBase() + '.svg', sheetSVG(), 'image/svg+xml'); toast(`Drawing exported, A3 at 1:${pickScale()}`) }
+$('printBtn').onclick = () => {
+  const sc = pickScale()
+  if ((S.slab.w + 2200) / sc > 400 || (S.slab.h + 2200) / sc > 225) { toast(`At 1:${sc} the slab does not fit on A3. Pick Auto or a larger scale.`); return }
+  $('printSheet').innerHTML = sheetSVG()
+  setTimeout(() => print(), 50)
+}
+let tt
+function toast(m){ const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 3800) }
+
+new ResizeObserver(() => (!view || !userView) ? fit() : draw()).observe(svg)
+setTool('select'); fit(); refresh()
+if (location.hash === '#3d') setMode('3d')
+</script>
+</body>
+</html>

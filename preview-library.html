@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Library — 5 Designs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{--ink:#0f172a;--ink-2:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--line-2:#f1f5f9;--blue:#2563eb;--bg:#dde4ed;--shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.06)}
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+  svg{flex-shrink:0}
+
+  .chooser{position:sticky;top:0;z-index:60;background:rgba(15,23,42,.97)}
+  .chooser-in{max-width:1400px;margin:0 auto;padding:10px 16px;display:flex;gap:6px;align-items:center;overflow-x:auto}
+  .chooser .lab{font-size:12px;font-weight:800;color:#94a3b8;margin-right:8px;white-space:nowrap}
+  .opt{padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600;color:#94a3b8;white-space:nowrap}
+  .opt:hover{color:#fff;background:rgba(255,255,255,.06)}
+  .opt.on{background:var(--blue);color:#fff}
+  .opt b{opacity:.6;margin-right:6px}
+  .hero{background:#071226;color:#fff}
+  .hero-in{max-width:1400px;margin:0 auto;padding:22px 16px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  @media(min-width:900px){.hero-in{padding:24px 40px 22px}}
+  .hero h1{font-size:22px;font-weight:700}
+  .hero p{color:#94a3b8;font-size:13px;margin-top:3px}
+  .page{max-width:1400px;margin:0 auto;padding:18px 16px 90px}
+  @media(min-width:900px){.page{padding:20px 40px 90px}}
+  .concept{display:none}.concept.on{display:block}
+  .note{background:#fff;border:1px dashed #94a3b8;border-radius:12px;padding:12px 14px;font-size:13px;color:var(--ink-2);margin-bottom:14px;line-height:1.55}
+  .note strong{color:var(--ink)}
+  .card{background:#fff;border:1px solid #cbd5e1;border-radius:14px;box-shadow:var(--shadow)}
+
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;font-size:13px;font-weight:600;white-space:nowrap}
+  .btn.pri{background:var(--blue);color:#fff}.btn.pri:hover{background:#1d4ed8}
+  .btn.sec{background:#f1f5f9;border:1px solid var(--line);color:#475569}.btn.sec:hover{background:#e2e8f0}
+  .btn.ghost{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff}
+  .btn.sm{padding:5px 10px;font-size:12px;border-radius:7px}
+  .ib{width:30px;height:30px;border-radius:8px;display:inline-grid;place-items:center;color:#64748b}
+  .ib:hover{background:#f1f5f9;color:var(--ink)}
+  .badge{display:inline-block;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .av{border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-weight:700;flex-shrink:0}
+  .muted{color:var(--muted)}.faint{color:var(--faint)}
+  .trunc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:0 12px;color:var(--faint)}
+  .search input{border:0;outline:0;padding:10px 0;font-size:14px;flex:1;min-width:0;background:none;color:var(--ink)}
+  .chip{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:#fff;border:1px solid var(--line);color:#475569;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+
+  .drop{border:2px dashed #93c5fd;background:#f8fbff;border-radius:14px;display:flex;align-items:center;gap:14px;padding:16px 18px;color:#1e40af;transition:.15s}
+  .drop.over{background:#dbeafe;border-color:var(--blue)}
+  .drop .dz-i{width:44px;height:44px;border-radius:12px;background:#dbeafe;display:grid;place-items:center;color:var(--blue)}
+  .drop b{font-size:14px;display:block}.drop small{font-size:12px;color:#64748b}
+
+  /* file row (shared) */
+  .frow{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line-2)}
+  .frow:last-child{border-bottom:0}
+  .frow:hover{background:#f8fafc}
+  .frow .nm{font-size:13px;font-weight:600}
+  .frow .sub{font-size:11px;color:var(--faint);margin-top:2px}
+  .frow .acts{margin-left:auto;display:flex;gap:2px;align-items:center}
+  .missing{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line-2);background:repeating-linear-gradient(135deg,#fff,#fff 8px,#fafafa 8px,#fafafa 16px)}
+  .uplink{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:7px;border:1px dashed #94a3b8;font-size:12px;font-weight:600;color:#475569;background:#fff}
+  .uplink:hover{border-color:var(--blue);color:var(--blue)}
+
+  /* 1 · folders */
+  .folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:14px 0}
+  .fold{text-align:left;background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow);transition:.12s;position:relative}
+  .fold:hover{transform:translateY(-2px);border-color:var(--c)}
+  .fold.on{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}
+  .fold .fi{width:42px;height:42px;border-radius:11px;background:var(--bg);color:var(--c);display:grid;place-items:center;margin-bottom:8px}
+  .fold b{font-size:14px}.fold small{font-size:12px;color:var(--faint)}
+  .fold .bar{height:5px;border-radius:9px;background:#f1f5f9;margin-top:8px;overflow:hidden}
+  .fold .bar i{display:block;height:100%;background:var(--c);border-radius:9px}
+  .fold.add{border-style:dashed;background:transparent;box-shadow:none;align-items:center;justify-content:center;color:var(--muted);font-weight:600;font-size:13px;min-height:130px}
+  .panel-h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .crumb{font-size:13px;color:var(--faint);display:flex;align-items:center;gap:4px}
+  .crumb b{color:var(--ink);font-size:15px}
+  .grp{padding:8px 16px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:#f8fafc;border-bottom:1px solid var(--line-2);display:flex;justify-content:space-between;align-items:center}
+
+  /* 2 · explorer */
+  .ex{display:grid;grid-template-columns:240px 1fr;min-height:560px;overflow:hidden}
+  .side{border-right:1px solid var(--line);padding:12px 10px;background:#fbfcfe}
+  .side h6{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:12px 10px 6px}
+  .nav{width:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:600;color:#475569;text-align:left}
+  .nav:hover{background:#f1f5f9}
+  .nav.on{background:#eff6ff;color:var(--blue)}
+  .nav .sw{width:9px;height:9px;border-radius:3px}
+  .nav em{margin-left:auto;font-style:normal;font-size:11px;color:var(--faint);font-weight:600}
+  .ex-main{display:flex;flex-direction:column;min-width:0}
+  .ex-tool{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+  .ex-tool .search{flex:1;min-width:180px}
+  .tbl{width:100%;border-collapse:collapse;font-size:13px}
+  .tbl th{text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:10px 16px;border-bottom:1px solid var(--line);background:#f8fafc;position:sticky;top:0}
+  .tbl td{padding:10px 16px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+  .tbl tr:hover td{background:#f8fafc}
+  .who{display:flex;align-items:center;gap:8px}
+  @media(max-width:820px){
+    .ex{grid-template-columns:1fr}
+    .side{border-right:0;border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:8px}
+    .side h6{display:none}
+    .nav{width:auto;white-space:nowrap}
+    .tbl .hm{display:none}
+  }
+
+  /* 3 · matrix */
+  .mx-wrap{overflow:auto}
+  .mx{border-collapse:separate;border-spacing:0;width:100%;min-width:720px}
+  .mx th{background:#f8fafc;font-size:12px;font-weight:700;padding:12px 10px;border-bottom:2px solid var(--line);text-align:center}
+  .mx th.pin,.mx td.pin{position:sticky;left:0;background:#fff;text-align:left;z-index:1;border-right:1px solid var(--line);min-width:200px}
+  .mx th.pin{background:#f8fafc}
+  .mx th .pct{display:block;font-size:11px;font-weight:600;margin-top:4px}
+  .mx th .pbar{height:4px;border-radius:9px;background:#e2e8f0;margin:6px auto 0;width:70%;overflow:hidden}
+  .mx th .pbar i{display:block;height:100%}
+  .mx td{padding:8px 10px;border-bottom:1px solid var(--line-2);text-align:center}
+  .cell{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600}
+  .cell.ok{background:var(--bg);color:var(--c)}
+  .cell.ok:hover{outline:2px solid var(--c)}
+  .cell.no{border:1px dashed #cbd5e1;color:#94a3b8;background:#fff}
+  .cell.no:hover{border-color:var(--blue);color:var(--blue)}
+  .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+  .stat{padding:14px 16px}
+  .stat b{font-size:24px;font-weight:800;display:block}
+  .stat span{font-size:12px;color:var(--muted);font-weight:600}
+  .shared{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}
+  .sh{padding:16px;display:flex;flex-direction:column;gap:10px}
+  .sh-h{display:flex;align-items:center;gap:10px}
+  .sh-h .fi{width:36px;height:36px;border-radius:10px;display:grid;place-items:center}
+  .subchips{display:flex;flex-wrap:wrap;gap:6px}
+  .subchips span{font-size:12px;font-weight:600;padding:4px 10px;border-radius:7px;background:#f1f5f9;color:#475569}
+
+  /* 4 · feed */
+  .feed-top{max-width:820px;margin:0 auto}
+  .feed-top .search{padding:2px 16px;border-radius:14px;box-shadow:var(--shadow);border-color:#cbd5e1}
+  .feed-top .search input{font-size:16px;padding:14px 0}
+  .pinned{display:flex;gap:10px;overflow-x:auto;margin:14px 0 4px;padding-bottom:4px}
+  .pin-c{min-width:230px;display:flex;align-items:center;gap:10px;padding:12px 14px}
+  .day{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:20px 4px 8px}
+  .act{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line-2);align-items:flex-start}
+  .act:last-child{border-bottom:0}
+  .act p{font-size:13px;color:var(--ink-2);line-height:1.5}
+  .act .fcard{margin-top:8px;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fbfcfe;max-width:460px}
+  .fab{position:fixed;right:22px;bottom:22px;z-index:50;display:none;align-items:center;gap:8px;padding:14px 20px;border-radius:999px;background:var(--blue);color:#fff;font-weight:700;font-size:14px;box-shadow:0 12px 30px rgba(37,99,235,.4)}
+  .fab.on{display:inline-flex}
+
+  /* 5 · bento */
+  .bento{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;grid-auto-rows:minmax(120px,auto)}
+  .bt{padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .bt h4{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .bt h4 .more{margin-left:auto;font-size:12px;color:var(--blue);font-weight:600}
+  .span2{grid-column:span 2}.row2{grid-row:span 2}
+  .bt.upl{background:linear-gradient(135deg,#1d4ed8,#2563eb 50%,#3b82f6);color:#fff;border:0;justify-content:center;align-items:flex-start;gap:10px;position:relative;overflow:hidden}
+  .bt.upl.over{outline:3px dashed #fff;outline-offset:-10px}
+  .bt.upl h3{font-size:22px;font-weight:800;line-height:1.2}
+  .bt.upl p{font-size:13px;opacity:.85;max-width:300px}
+  .bt.upl .btn{background:#fff;color:var(--blue)}
+  .big{font-size:34px;font-weight:800;line-height:1}
+  .mini{display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 0;border-bottom:1px solid var(--line-2)}
+  .mini:last-child{border-bottom:0}
+  .ring{width:84px;height:84px}
+  @media(max-width:1000px){.bento{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:560px){.bento{grid-template-columns:1fr}.span2{grid-column:auto}.row2{grid-row:auto}}
+
+  /* modal + toast */
+  .ov{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+  .ov.on{display:flex}
+  .modal{background:#fff;border-radius:20px;width:100%;max-width:480px;box-shadow:0 24px 64px rgba(15,23,42,.25);overflow:hidden;max-height:92vh;display:flex;flex-direction:column}
+  .modal-h{padding:18px 22px;border-bottom:1px solid var(--line-2);display:flex;align-items:center;justify-content:space-between}
+  .modal-h b{font-size:16px}
+  .modal-b{padding:18px 22px;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+  .modal label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+  .modal select{width:100%;padding:9px 12px;border-radius:9px;border:1px solid var(--line);font-size:13px;background:#fff}
+  .mdrop{border:2px dashed #cbd5e1;border-radius:14px;padding:22px;text-align:center;color:var(--muted);font-size:13px}
+  .mdrop.over{border-color:var(--blue);background:#eff6ff}
+  .mdrop b{color:var(--blue)}
+  .flist{display:flex;flex-direction:column;gap:6px}
+  .flist div{display:flex;align-items:center;gap:8px;font-size:12px;background:#f8fafc;border-radius:8px;padding:7px 10px}
+  .asyou{display:flex;align-items:center;gap:8px;font-size:12px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:8px 10px}
+  .err{font-size:12px;color:#b91c1c;font-weight:600}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transition:.2s;z-index:200;pointer-events:none}
+  .toast.on{opacity:1;transform:translateX(-50%)}
+  .new{animation:flash 2s ease}
+  @keyframes flash{0%{background:#fef9c3}100%{background:transparent}}
+</style>
+</head>
+<body>
+
+<div class="chooser"><div class="chooser-in">
+  <span class="lab">LIBRARY LAYOUT</span>
+  <button class="opt on" data-c="1"><b>1</b>Folders</button>
+  <button class="opt" data-c="2"><b>2</b>Explorer</button>
+  <button class="opt" data-c="3"><b>3</b>Cert Matrix</button>
+  <button class="opt" data-c="4"><b>4</b>Search &amp; Feed</button>
+  <button class="opt" data-c="5"><b>5</b>Bento</button>
+</div></div>
+
+<div class="hero"><div class="hero-in">
+  <div><h1>Library</h1><p>Team documents &amp; templates</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn ghost" onclick="toast('Compile & Export (unchanged)')">Compile &amp; Export</button>
+    <button class="btn ghost" onclick="toast('New List (unchanged)')"><span data-i="plus" data-s="14"></span>New List</button>
+    <button class="btn pri" onclick="openUpload()"><span data-i="upload" data-s="14"></span>Upload</button>
+  </div>
+</div></div>
+
+<div class="page">
+  <section class="concept on" id="c1">
+    <div class="note"><strong>1 · Folders.</strong> Every section is a folder tile showing its file count, and personal-cert folders show how many members are covered. Click a tile to open its files underneath. A drop zone at the top lets anyone drag files straight in.</div>
+    <div id="r1"></div>
+  </section>
+
+  <section class="concept" id="c2">
+    <div class="note"><strong>2 · Explorer.</strong> Like Windows Explorer or Google Drive: sections in a sidebar, and one sortable table with search, file-type filter and an <em>Uploaded by</em> column. On a phone the sidebar turns into a row of scrollable tabs.</div>
+    <div class="card ex" id="r2"></div>
+  </section>
+
+  <section class="concept" id="c3">
+    <div class="note"><strong>3 · Cert Matrix.</strong> Personal documents become a grid of members × certificate. You can see at a glance who is missing CIDB, NTSP, ANSP and so on, and an empty cell is an Upload button. Shared documents sit below as cards.</div>
+    <div id="r3"></div>
+  </section>
+
+  <section class="concept" id="c4">
+    <div class="note"><strong>4 · Search &amp; Feed.</strong> Starts with a big search box. Under it, an activity feed (“Siti uploaded NTSP_Siti.pdf to NTSP”) grouped by day, so everyone sees what's new. The round Upload button stays in the corner, which suits phones on site.</div>
+    <div id="r4"></div>
+  </section>
+
+  <section class="concept" id="c5">
+    <div class="note"><strong>5 · Bento.</strong> A dashboard-style overview: a big upload tile, totals, missing certs, the latest Xradar Namelist, form templates and recent uploads. Each tile links through to its full list.</div>
+    <div id="r5"></div>
+  </section>
+</div>
+
+<button class="fab" id="fab" onclick="openUpload()"><span data-i="upload" data-s="18"></span>Upload</button>
+
+<!-- Upload modal (shared by all 5) -->
+<div class="ov" id="ov" onclick="if(event.target===this)closeUpload()">
+  <div class="modal">
+    <div class="modal-h"><b>Upload documents</b><button class="ib" onclick="closeUpload()"><span data-i="x" data-s="18"></span></button></div>
+    <div class="modal-b">
+      <div class="mdrop" id="mdrop">
+        <span data-i="upload" data-s="26"></span>
+        <p style="margin-top:6px">Drag files here or <b style="cursor:pointer" onclick="document.getElementById('fin').click()">browse</b></p>
+        <p class="faint" style="font-size:11px;margin-top:4px">PDF, Word, Excel, images, ZIP · multiple files OK</p>
+        <input type="file" id="fin" multiple hidden />
+      </div>
+      <div class="flist" id="flist"></div>
+      <div><label>Section *</label><select id="usec"></select></div>
+      <div id="usubw" hidden><label>Sub-section *</label><select id="usub"></select></div>
+      <div id="umemw" hidden><label>Team member *</label><select id="umem"></select></div>
+      <div class="asyou"><span data-i="check" data-s="14"></span>Uploading as <b>You</b>. Every team member can upload to any section.</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn pri" style="flex:1;justify-content:center;padding:11px" onclick="doUpload()">Upload</button>
+        <button class="btn sec" style="flex:1;justify-content:center;padding:11px" onclick="closeUpload()">Cancel</button>
+      </div>
+      <p class="err" id="uerr"></p>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const ICONS={
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  chev:'<path d="m9 18 6-6-6-6"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  alert:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+  pin:'<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+}
+const ic=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`
+const hydrate=root=>root.querySelectorAll('[data-i]').forEach(e=>{e.outerHTML=ic(e.dataset.i,+e.dataset.s||16)})
+
+const S=[
+  {key:'xradar',label:'Xradar Namelist',color:'#2563eb',bg:'#eff6ff',kind:'single',group:'Team'},
+  {key:'cidb',label:'CIDB',color:'#7c3aed',bg:'#faf5ff',kind:'member',group:'Personal'},
+  {key:'ic',label:'Identity Card',color:'#db2777',bg:'#fdf2f8',kind:'member',group:'Personal'},
+  {key:'ntsp',label:'NTSP',color:'#059669',bg:'#f0fdf4',kind:'member',group:'Personal'},
+  {key:'ansp',label:'ANSP',color:'#0891b2',bg:'#ecfeff',kind:'member',group:'Personal'},
+  {key:'ogsp',label:'OGSP',color:'#d97706',bg:'#fffbeb',kind:'member',group:'Personal'},
+  {key:'form',label:'Form Template',color:'#0f172a',bg:'#f1f5f9',kind:'sub',group:'Templates'},
+  {key:'drawing',label:'Drawing Template',color:'#475569',bg:'#f1f5f9',kind:'multi',group:'Templates'},
+  {key:'msd',label:'Malaysia Standard Docs',color:'#dc2626',bg:'#fef2f2',kind:'multi',group:'Lists'},
+]
+const SUBS=['Beam','Slab','Column','Plinth']
+const MEMBERS=['Ahmad Faiz','Siti Aisyah','Muhd Hafiz','Lim Wei Jie','Raj Kumar','Nurul Huda','Azman Ismail','Tan Mei Ling']
+const CERTS=S.filter(s=>s.kind==='member')
+const MISSING=new Set(['2:ansp','3:ogsp','5:ntsp','6:ansp','6:ogsp','7:cidb','1:ogsp','7:ansp'])
+const AVC=['#2563eb','#7c3aed','#db2777','#059669','#0891b2','#d97706','#dc2626','#475569']
+const TYPE={pdf:['#fee2e2','#991b1b'],docx:['#eff6ff','#1d4ed8'],zip:['#fef9c3','#854d0e'],xlsx:['#dcfce7','#166534'],jpg:['#f3e8ff','#6b21a8'],png:['#f3e8ff','#6b21a8'],dwg:['#f1f5f9','#334155']}
+
+let FILES=[],nid=1
+const add=o=>FILES.push({id:nid++,...o})
+add({name:'Xradar_Namelist_Oct2026.xlsx',ext:'xlsx',section:'xradar',by:'Zairul',days:2,size:48})
+MEMBERS.forEach((m,i)=>CERTS.forEach((c,j)=>{
+  if(MISSING.has(i+':'+c.key))return
+  const ext=c.key==='ic'?'jpg':'pdf'
+  add({name:`${c.label.replace(/ /g,'_')}_${m.split(' ')[0]}.${ext}`,ext,section:c.key,member:m,by:(i+j)%3===0?'Zairul':m,days:(i*5+j*7)%45,size:180+((i*7+j*13)%9)*90})
+}))
+SUBS.forEach((s,i)=>{
+  add({name:`${s}_Inspection_Form.docx`,ext:'docx',section:'form',sub:s,by:'Zairul',days:20+i*4,size:64})
+  if(i<3)add({name:`${s}_Borang_Semakan_BM.pdf`,ext:'pdf',section:'form',sub:s,by:MEMBERS[i+1],days:6+i*5,size:210})
+})
+add({name:'Typical_Beam_Scan_Layout.pdf',ext:'pdf',section:'drawing',by:'Lim Wei Jie',days:1,size:820})
+add({name:'Slab_Grid_Template.dwg',ext:'dwg',section:'drawing',by:'Zairul',days:15,size:1430})
+add({name:'Site_Drawings_Pack.zip',ext:'zip',section:'drawing',by:'Raj Kumar',days:33,size:9200})
+add({name:'MS_1553_Wind_Loading.pdf',ext:'pdf',section:'msd',by:'Nurul Huda',days:4,size:2400})
+add({name:'JKR_Standard_Spec_2020.pdf',ext:'pdf',section:'msd',by:'Zairul',days:27,size:5100})
+let lastNew=new Set()
+
+const sec=k=>S.find(s=>s.key===k)
+const inSec=k=>FILES.filter(f=>f.section===k).sort((a,b)=>a.days-b.days)
+const memberDoc=(k,m)=>FILES.find(f=>f.section===k&&f.member===m)
+const holders=k=>MEMBERS.filter(m=>memberDoc(k,m)).length
+const badge=e=>{const t=TYPE[e]||['#f1f5f9','#475569'];return `<span class="badge" style="background:${t[0]};color:${t[1]}">${e}</span>`}
+const initials=n=>n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()
+const avc=n=>n==='You'?'#0f172a':AVC[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%AVC.length]
+const av=(n,s=28)=>`<span class="av" style="width:${s}px;height:${s}px;font-size:${Math.round(s*.38)}px;background:${avc(n)}">${initials(n)}</span>`
+const when=d=>d===0?'Today':d===1?'Yesterday':d<7?`${d} days ago`:new Date(Date.UTC(2026,9,29-d)).toLocaleDateString('en-GB',{day:'numeric',month:'short'})
+const size=k=>k>=1024?(k/1024).toFixed(1)+' MB':k+' KB'
+const where=f=>{const s=sec(f.section);return s.label+(f.member?' · '+f.member:'')+(f.sub?' · '+f.sub:'')}
+const acts=f=>`<div class="acts">${f.ext!=='zip'?`<button class="ib" title="Preview" onclick="toast('Preview ${f.name}')">${ic('eye',15)}</button>`:''}<button class="ib" title="Download" onclick="toast('Download ${f.name}')">${ic('download',15)}</button></div>`
+const fileRow=(f,showWhere)=>`<div class="frow ${lastNew.has(f.id)?'new':''}">${ic('file',18).replace('<svg','<svg style="color:'+sec(f.section).color+'"')}<div class="trunc"><div class="nm trunc">${f.name}</div><div class="sub">${showWhere?where(f)+' · ':''}${size(f.size)} · ${f.by} · ${when(f.days)}</div></div>${badge(f.ext)}${acts(f)}</div>`
+const missRow=(k,m)=>`<div class="missing">${av(m,26)}<div class="trunc"><div style="font-size:13px;font-weight:600">${m}</div><div class="sub" style="font-size:11px;color:#b45309">No ${sec(k).label} on file</div></div><div style="margin-left:auto"><button class="uplink" onclick="openUpload('${k}','${m}')">${ic('upload',12)}Upload</button></div></div>`
+const memMi=k=>MEMBERS.filter(m=>!memberDoc(k,m))
+
+/* ---------- 1 · folders ---------- */
+let s1='cidb'
+function r1(){
+  let h=`<div class="drop" data-drop><div class="dz-i">${ic('upload',22)}</div><div><b>Drop files anywhere here to upload</b><small>Anyone in the team can add documents. You pick the folder in the next step.</small></div><button class="btn pri" style="margin-left:auto" onclick="openUpload()">${ic('upload',14)}Browse</button></div>`
+  h+=`<div class="folders">`+S.map(s=>{
+    const n=inSec(s.key).length
+    const meta=s.kind==='member'?`${holders(s.key)}/${MEMBERS.length} members`:s.kind==='sub'?`${SUBS.length} sub-folders`:s.kind==='single'?'Latest version':''
+    const bar=s.kind==='member'?`<div class="bar"><i style="width:${holders(s.key)/MEMBERS.length*100}%"></i></div>`:''
+    return `<button class="fold ${s1===s.key?'on':''}" style="--c:${s.color};--bg:${s.bg}" onclick="s1='${s.key}';r1()"><span class="fi">${ic('folder',22)}</span><b>${s.label}</b><small>${n} file${n!==1?'s':''}${meta?' · '+meta:''}</small>${bar}</button>`
+  }).join('')+`<button class="fold add" onclick="toast('New List')">${ic('plus',18)} New list</button></div>`
+  const s=sec(s1),fs=inSec(s1)
+  h+=`<div class="card" style="overflow:hidden"><div class="panel-h"><div class="crumb">Library ${ic('chev',14)} <b>${s.label}</b></div><span class="faint" style="font-size:12px">${fs.length} files</span><button class="btn pri sm" style="margin-left:auto" onclick="openUpload('${s1}')">${ic('upload',13)}Upload to ${s.label}</button></div>`
+  if(s.kind==='member'){h+=MEMBERS.map(m=>{const f=memberDoc(s1,m);return f?fileRow(f):missRow(s1,m)}).join('')}
+  else if(s.kind==='sub'){h+=SUBS.map(sb=>{const sf=fs.filter(f=>f.sub===sb);return `<div class="grp">${sb} · ${sf.length}<button class="uplink" onclick="openUpload('form',null,'${sb}')">${ic('upload',12)}Upload</button></div>`+(sf.map(f=>fileRow(f)).join('')||'<div class="frow faint" style="font-size:12px">No files yet</div>')}).join('')}
+  else h+=fs.map(f=>fileRow(f)).join('')||'<div class="frow faint">No files yet</div>'
+  h+='</div>'
+  document.getElementById('r1').innerHTML=h
+}
+
+/* ---------- 2 · explorer ---------- */
+let s2='all',q2='',t2='all'
+function r2(){
+  const groups=[['','all','All files',FILES.length,'#64748b']]
+  let side=`<button class="nav ${s2==='all'?'on':''}" onclick="s2='all';r2()">${ic('folder',15)}All files<em>${FILES.length}</em></button>`
+  let lastG=''
+  S.forEach(s=>{
+    if(s.group!==lastG){side+=`<h6>${s.group}</h6>`;lastG=s.group}
+    side+=`<button class="nav ${s2===s.key?'on':''}" onclick="s2='${s.key}';r2()"><span class="sw" style="background:${s.color}"></span>${s.label}<em>${inSec(s.key).length}</em></button>`
+  })
+  const types=['all',...new Set(FILES.map(f=>f.ext))]
+  const tool=`<div class="ex-tool"><div class="search">${ic('search',16)}<input id="q2" placeholder="Search files, members, sections…" value="${q2}"/></div><div class="chips">${types.map(t=>`<button class="chip ${t2===t?'on':''}" onclick="t2='${t}';r2()">${t==='all'?'All types':t.toUpperCase()}</button>`).join('')}</div><button class="btn pri" onclick="openUpload(${s2==='all'?'':`'${s2}'`})">${ic('upload',14)}Upload</button></div>`
+  document.getElementById('r2').innerHTML=`<aside class="side">${side}</aside><div class="ex-main">${tool}<div style="overflow:auto;flex:1" id="r2t"></div></div>`
+  const inp=document.getElementById('q2')
+  inp.oninput=e=>{q2=e.target.value;r2t()}
+  r2t()
+}
+function r2t(){
+  const q=q2.toLowerCase()
+  const fs=FILES.filter(f=>(s2==='all'||f.section===s2)&&(t2==='all'||f.ext===t2)&&(!q||(f.name+where(f)+f.by).toLowerCase().includes(q))).sort((a,b)=>a.days-b.days)
+  let h=`<table class="tbl"><thead><tr><th>Name</th><th class="hm">Location</th><th class="hm">Uploaded by</th><th class="hm">Date</th><th></th></tr></thead><tbody>`
+  h+=fs.map(f=>`<tr class="${lastNew.has(f.id)?'new':''}"><td><div class="who">${badge(f.ext)}<span class="trunc" style="font-weight:600;max-width:320px">${f.name}</span></div></td><td class="hm muted">${where(f)}</td><td class="hm"><div class="who">${av(f.by,22)}<span>${f.by}</span></div></td><td class="hm muted">${when(f.days)}</td><td style="text-align:right">${acts(f)}</td></tr>`).join('')
+  h+='</tbody></table>'
+  if(!fs.length)h+='<p class="faint" style="padding:30px;text-align:center;font-size:13px">No files match.</p>'
+  const s=sec(s2)
+  if(s&&s.kind==='member'&&memMi(s2).length)h+=`<div class="grp" style="border-top:1px solid var(--line)">Missing ${s.label} · ${memMi(s2).length}</div>`+memMi(s2).map(m=>missRow(s2,m)).join('')
+  document.getElementById('r2t').innerHTML=h
+}
+
+/* ---------- 3 · matrix ---------- */
+function r3(){
+  const total=MEMBERS.length*CERTS.length,have=CERTS.reduce((a,c)=>a+holders(c.key),0)
+  let h=`<div class="stat-row"><div class="card stat"><b>${have}/${total}</b><span>Certificates on file</span></div><div class="card stat"><b style="color:#b45309">${total-have}</b><span>Missing, click an empty cell to upload</span></div><div class="card stat"><b>${FILES.length}</b><span>Files in library</span></div><div class="card stat"><b>${FILES.filter(f=>f.days<7).length}</b><span>Uploaded this week</span></div></div>`
+  h+=`<div class="card mx-wrap"><table class="mx"><thead><tr><th class="pin">Member</th>${CERTS.map(c=>{const p=holders(c.key)/MEMBERS.length;return `<th style="color:${c.color}">${c.label}<span class="pct" style="color:var(--muted)">${holders(c.key)}/${MEMBERS.length}</span><div class="pbar"><i style="width:${p*100}%;background:${c.color}"></i></div></th>`}).join('')}</tr></thead><tbody>`
+  h+=MEMBERS.map(m=>`<tr><td class="pin"><div class="who">${av(m,28)}<div><div style="font-size:13px;font-weight:600">${m}</div><div class="faint" style="font-size:11px">${CERTS.filter(c=>memberDoc(c.key,m)).length}/${CERTS.length} docs</div></div></div></td>${CERTS.map(c=>{const f=memberDoc(c.key,m);return `<td>${f?`<button class="cell ok ${lastNew.has(f.id)?'new':''}" style="--c:${c.color};--bg:${c.bg}" title="${f.name}, uploaded ${when(f.days)} by ${f.by}" onclick="toast('Preview ${f.name}')">${ic('check',13)}${f.ext.toUpperCase()}</button>`:`<button class="cell no" onclick="openUpload('${c.key}','${m}')">${ic('plus',13)}Upload</button>`}</td>`}).join('')}</tr>`).join('')
+  h+='</tbody></table></div>'
+  h+=`<div class="shared">`+S.filter(s=>s.kind!=='member').map(s=>{
+    const fs=inSec(s.key)
+    let body=s.kind==='single'&&fs[0]?`<div class="frow" style="padding:8px 0;border:0">${badge(fs[0].ext)}<div class="trunc"><div class="nm trunc">${fs[0].name}</div><div class="sub">Updated ${when(fs[0].days)} by ${fs[0].by}</div></div>${acts(fs[0])}</div>`
+      :s.kind==='sub'?`<div class="subchips">${SUBS.map(sb=>`<span>${sb} · ${fs.filter(f=>f.sub===sb).length}</span>`).join('')}</div>`
+      :fs.slice(0,3).map(f=>`<div class="mini">${badge(f.ext)}<span class="trunc">${f.name}</span></div>`).join('')
+    return `<div class="card sh"><div class="sh-h"><span class="fi" style="background:${s.bg};color:${s.color}">${ic('folder',18)}</span><div><b style="font-size:14px">${s.label}</b><div class="faint" style="font-size:12px">${fs.length} files</div></div><button class="btn sec sm" style="margin-left:auto" onclick="openUpload('${s.key}')">${ic('upload',12)}Upload</button></div>${body}</div>`
+  }).join('')+'</div>'
+  document.getElementById('r3').innerHTML=h
+}
+
+/* ---------- 4 · feed ---------- */
+let q4='',c4='all'
+function r4(){
+  const xr=inSec('xradar')[0]
+  let h=`<div class="feed-top"><div class="search">${ic('search',20)}<input id="q4" placeholder="Search the library… e.g. “NTSP Hafiz” or “beam form”" value="${q4}"/></div>
+  <div class="pinned">${xr?`<div class="card pin-c"><span class="fi" style="width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:#eff6ff;color:#2563eb">${ic('pin',16)}</span><div class="trunc"><div style="font-size:13px;font-weight:700">Xradar Namelist</div><div class="faint" style="font-size:11px">Updated ${when(xr.days)}</div></div><button class="ib" onclick="toast('Download')">${ic('download',15)}</button></div>`:''}
+  ${SUBS.map(sb=>`<div class="card pin-c"><span class="fi" style="width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:#f1f5f9;color:#0f172a">${ic('file',16)}</span><div class="trunc"><div style="font-size:13px;font-weight:700">${sb} form</div><div class="faint" style="font-size:11px">Form Template</div></div><button class="ib" onclick="toast('Download')">${ic('download',15)}</button></div>`).join('')}</div>
+  <div class="chips" style="margin-top:8px"><button class="chip ${c4==='all'?'on':''}" onclick="c4='all';r4()">Everything</button>${S.map(s=>`<button class="chip ${c4===s.key?'on':''}" onclick="c4='${s.key}';r4()"><span style="width:8px;height:8px;border-radius:50%;background:${s.color}"></span>${s.label}</button>`).join('')}</div>
+  <div id="r4f"></div></div>`
+  document.getElementById('r4').innerHTML=h
+  document.getElementById('q4').oninput=e=>{q4=e.target.value;r4f()}
+  r4f()
+}
+function r4f(){
+  const q=q4.toLowerCase()
+  const fs=FILES.filter(f=>(c4==='all'||f.section===c4)&&(!q||q.split(/\s+/).every(w=>(f.name+where(f)+f.by).toLowerCase().includes(w)))).sort((a,b)=>a.days-b.days)
+  const buckets=[['Today',d=>d===0],['Yesterday',d=>d===1],['This week',d=>d>1&&d<7],['Earlier this month',d=>d>=7&&d<29],['Older',d=>d>=29]]
+  let h=''
+  buckets.forEach(([lab,fn])=>{
+    const b=fs.filter(f=>fn(f.days));if(!b.length)return
+    h+=`<div class="day">${lab}</div><div class="card" style="overflow:hidden">`+b.map(f=>`<div class="act ${lastNew.has(f.id)?'new':''}">${av(f.by,34)}<div style="min-width:0;flex:1"><p><b>${f.by}</b> uploaded to <b style="color:${sec(f.section).color}">${sec(f.section).label}</b>${f.member?` for ${f.member}`:''}${f.sub?` · ${f.sub}`:''} <span class="faint">· ${when(f.days)}</span></p><div class="fcard">${badge(f.ext)}<span class="trunc" style="font-size:13px;font-weight:600">${f.name}</span><span class="faint" style="font-size:11px;margin-left:auto;white-space:nowrap">${size(f.size)}</span>${acts(f)}</div></div></div>`).join('')+'</div>'
+  })
+  if(!h)h='<p class="faint" style="padding:40px;text-align:center">Nothing found.</p>'
+  document.getElementById('r4f').innerHTML=h
+}
+
+/* ---------- 5 · bento ---------- */
+function r5(){
+  const total=MEMBERS.length*CERTS.length,have=CERTS.reduce((a,c)=>a+holders(c.key),0),pct=have/total
+  const C=2*Math.PI*36
+  const miss=[];MEMBERS.forEach(m=>CERTS.forEach(c=>{if(!memberDoc(c.key,m))miss.push([m,c])}))
+  const xr=inSec('xradar')[0]
+  const recent=[...FILES].sort((a,b)=>a.days-b.days).slice(0,6)
+  let h=`<div class="bento">
+  <div class="card bt upl span2" data-drop><h3>Drop documents<br>here to upload</h3><p>Certificates, forms, drawings and namelists. Everyone in the team can upload.</p><button class="btn" onclick="openUpload()">${ic('upload',14)}Choose files</button></div>
+  <div class="card bt"><h4>${ic('file',15)}Total files</h4><div class="big">${FILES.length}</div><span class="faint" style="font-size:12px">${FILES.filter(f=>f.days<7).length} added this week</span></div>
+  <div class="card bt" style="align-items:center;flex-direction:row;gap:14px"><svg class="ring" viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="#e2e8f0" stroke-width="8"/><circle cx="42" cy="42" r="36" fill="none" stroke="#059669" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C*pct} ${C}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a">${Math.round(pct*100)}%</text></svg><div><h4>Certs complete</h4><span class="faint" style="font-size:12px">${have} of ${total} on file</span></div></div>
+  <div class="card bt row2"><h4 style="color:#b45309">${ic('alert',15)}Missing certs <span class="more">${miss.length}</span></h4>${miss.map(([m,c])=>`<div class="mini">${av(m,22)}<span class="trunc" style="flex:1"><b>${m.split(' ')[0]}</b> · ${c.label}</span><button class="uplink" style="padding:3px 8px" onclick="openUpload('${c.key}','${m}')">${ic('upload',11)}</button></div>`).join('')}</div>
+  <div class="card bt"><h4 style="color:#2563eb">${ic('pin',15)}Xradar Namelist</h4>${xr?`<div class="trunc" style="font-size:13px;font-weight:600">${xr.name}</div><span class="faint" style="font-size:12px">Updated ${when(xr.days)} by ${xr.by}</span><div style="display:flex;gap:6px;margin-top:auto"><button class="btn pri sm" onclick="toast('Download')">${ic('download',12)}Download</button><button class="btn sec sm" onclick="openUpload('xradar')">Replace</button></div>`:''}</div>
+  <div class="card bt"><h4>${ic('folder',15)}Form Templates</h4><div class="subchips">${SUBS.map(sb=>`<span>${sb} · ${FILES.filter(f=>f.section==='form'&&f.sub===sb).length}</span>`).join('')}</div><button class="btn sec sm" style="margin-top:auto;align-self:flex-start" onclick="openUpload('form')">${ic('upload',12)}Upload</button></div>
+  <div class="card bt span2 row2"><h4>Recent uploads<span class="more">View all</span></h4>${recent.map(f=>`<div class="mini ${lastNew.has(f.id)?'new':''}">${av(f.by,24)}<div class="trunc" style="flex:1"><div style="font-weight:600" class="trunc">${f.name}</div><div class="faint" style="font-size:11px">${where(f)} · ${when(f.days)}</div></div>${badge(f.ext)}</div>`).join('')}</div>
+  ${S.filter(s=>s.kind==='member'||s.kind==='multi').map(s=>`<div class="card bt" style="cursor:pointer" onclick="toast('Open ${s.label}')"><h4><span style="width:10px;height:10px;border-radius:3px;background:${s.color}"></span>${s.label}</h4><div style="font-size:22px;font-weight:800">${inSec(s.key).length}<span class="faint" style="font-size:12px;font-weight:600"> files</span></div>${s.kind==='member'?`<span class="faint" style="font-size:12px">${holders(s.key)}/${MEMBERS.length} members</span>`:''}</div>`).join('')}
+  </div>`
+  document.getElementById('r5').innerHTML=h
+}
+
+function renderAll(){r1();r2();r3();r4();r5();wireDrops()}
+
+/* ---------- upload modal ---------- */
+let up={files:[]}
+const $=id=>document.getElementById(id)
+$('usec').innerHTML='<option value="">— Select section —</option>'+S.map(s=>`<option value="${s.key}">${s.label}</option>`).join('')
+$('usub').innerHTML=SUBS.map(s=>`<option>${s}</option>`).join('')
+$('umem').innerHTML='<option value="">— Select member —</option>'+MEMBERS.map(m=>`<option>${m}</option>`).join('')
+$('usec').onchange=syncFields
+function syncFields(){const s=sec($('usec').value);$('usubw').hidden=!(s&&s.kind==='sub');$('umemw').hidden=!(s&&s.kind==='member')}
+function openUpload(k='',m='',sb='',files=[]){
+  up.files=[...files];$('usec').value=k||'';$('umem').value=m||'';if(sb)$('usub').value=sb
+  $('uerr').textContent='';syncFields();showFiles();$('ov').classList.add('on')
+}
+function closeUpload(){$('ov').classList.remove('on')}
+function showFiles(){$('flist').innerHTML=up.files.map((f,i)=>`<div>${ic('file',14)}<span class="trunc" style="flex:1">${f.name}</span><span class="faint">${size(Math.max(1,Math.round(f.size/1024)))}</span><button class="ib" style="width:22px;height:22px" onclick="up.files.splice(${i},1);showFiles()">${ic('x',12)}</button></div>`).join('')}
+$('fin').onchange=e=>{up.files.push(...e.target.files);e.target.value='';showFiles();$('uerr').textContent=''}
+const md=$('mdrop')
+md.ondragover=e=>{e.preventDefault();md.classList.add('over')}
+md.ondragleave=()=>md.classList.remove('over')
+md.ondrop=e=>{e.preventDefault();md.classList.remove('over');up.files.push(...e.dataTransfer.files);showFiles()}
+function doUpload(){
+  const k=$('usec').value,s=sec(k),m=$('umem').value,sb=$('usub').value
+  if(!up.files.length)return $('uerr').textContent='Add at least one file.'
+  if(!k)return $('uerr').textContent='Pick a section.'
+  if(s.kind==='member'&&!m)return $('uerr').textContent='Pick the team member this document belongs to.'
+  if(s.kind==='member'&&up.files.length>1)return $('uerr').textContent='Personal documents take one file per member.'
+  if(s.kind==='single'||s.kind==='member')FILES=FILES.filter(f=>!(f.section===k&&(s.kind==='single'||f.member===m)))
+  lastNew=new Set()
+  up.files.forEach(f=>{const ext=(f.name.split('.').pop()||'file').toLowerCase();lastNew.add(nid);add({name:f.name,ext,section:k,member:s.kind==='member'?m:undefined,sub:s.kind==='sub'?sb:undefined,by:'You',days:0,size:Math.max(1,Math.round(f.size/1024))})})
+  closeUpload();toast(`Uploaded ${up.files.length} file${up.files.length>1?'s':''} to ${s.label}`)
+  if(k&&sec(k))s1=k
+  renderAll()
+}
+
+function wireDrops(){document.querySelectorAll('[data-drop]').forEach(z=>{
+  z.ondragover=e=>{e.preventDefault();z.classList.add('over')}
+  z.ondragleave=()=>z.classList.remove('over')
+  z.ondrop=e=>{e.preventDefault();z.classList.remove('over');openUpload('','','',e.dataTransfer.files)}
+})}
+// dropping a file anywhere else shouldn't open it in the browser
+window.addEventListener('dragover',e=>e.preventDefault())
+window.addEventListener('drop',e=>e.preventDefault())
+
+let tt
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),1800)}
+
+document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===b))
+  document.querySelectorAll('.concept').forEach(c=>c.classList.toggle('on',c.id==='c'+b.dataset.c))
+  $('fab').classList.toggle('on',b.dataset.c==='4')
+  window.scrollTo({top:0})
+})
+hydrate(document)
+renderAll()
+</script>
+</body>
+</html>

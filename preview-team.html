@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Team — 5 Concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #eef3f8; --panel: #ffffff; --ink: #0f172a; --ink-2: #334155; --muted: #64748b; --faint: #94a3b8;
+    --line: #e2e8f0; --line-2: #f1f5f9; --blue: #2563eb; --blue-soft: #eff6ff;
+    --green: #059669; --green-soft: #ecfdf5; --amber: #d97706; --amber-soft: #fffbeb; --red: #dc2626;
+    --shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+
+  /* chooser */
+  .chooser { position: sticky; top: 0; z-index: 50; background: rgba(15,23,42,.96); color: #e2e8f0; backdrop-filter: blur(8px); }
+  .chooser-inner { max-width: 1280px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 6px; align-items: center; overflow-x: auto; }
+  .chooser .label { font-size: 12px; font-weight: 700; color: #94a3b8; margin-right: 8px; white-space: nowrap; }
+  .opt { padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #94a3b8; white-space: nowrap; }
+  .opt:hover { color: #e2e8f0; background: rgba(255,255,255,.06); }
+  .opt.on { background: #2563eb; color: #fff; }
+  .opt b { opacity: .6; margin-right: 6px; font-weight: 700; }
+
+  .page { max-width: 1280px; margin: 0 auto; padding: 28px 16px 64px; }
+  @media (min-width: 900px) { .page { padding: 32px 40px 80px; } }
+  .concept { display: none; }
+  .concept.on { display: block; animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .note { background: #fff; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 12px 14px; font-size: 13px; color: var(--ink-2); margin-bottom: 22px; line-height: 1.5; }
+  .note strong { color: var(--ink); }
+
+  .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .head h1 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .head p { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .seg { display: flex; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .seg button { padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 7px; color: var(--muted); }
+  .seg button.on { background: var(--ink); color: #fff; }
+
+  /* shared bits */
+  .av { border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; color: #fff; font-weight: 700; overflow: hidden; background: #64748b; }
+  .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .tag { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 6px; border-radius: 5px; }
+  .tag.lead { background: #0f172a; color: #fff; }
+  .tag.new { background: #dcfce7; color: #166534; }
+  .tag.pic { background: #fef3c7; color: #92400e; }
+  .bar { height: 6px; border-radius: 999px; background: var(--line-2); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: inherit; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+  @media (min-width: 760px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+  .kpi { padding: 14px 16px; }
+  .kpi .v { font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+  .kpi .l { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+
+  /* ── 1 roster cards ── */
+  .roster { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 640px) { .roster { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1000px) { .roster { grid-template-columns: repeat(4, 1fr); } }
+  .rc { padding: 16px; display: flex; flex-direction: column; gap: 14px; transition: transform .15s, box-shadow .15s; cursor: pointer; text-align: left; }
+  .rc:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(15,23,42,.05), 0 16px 32px rgba(15,23,42,.1); }
+  .rc-top { display: flex; gap: 12px; align-items: center; }
+  .rc-name { font-weight: 700; font-size: 15px; line-height: 1.2; }
+  .rc-role { color: var(--muted); font-size: 12px; margin-top: 3px; display: flex; gap: 6px; align-items: center; }
+  .rc-today { border-radius: 10px; padding: 9px 10px; font-size: 13px; }
+  .rc-today small { display: block; font-size: 11px; font-weight: 600; opacity: .7; margin-bottom: 2px; text-transform: uppercase; letter-spacing: .04em; }
+  .rc-today b { font-weight: 700; }
+  .wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .wk div { text-align: center; font-size: 10px; color: var(--faint); font-weight: 600; }
+  .wk span { display: block; height: 18px; border-radius: 5px; margin-top: 3px; background: var(--line-2); }
+  .wk .today { color: var(--blue); }
+  .rc-stats { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line-2); padding-top: 12px; }
+  .rc-stats div { text-align: center; }
+  .rc-stats b { display: block; font-size: 17px; font-weight: 800; }
+  .rc-stats small { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .rc-next { font-size: 12px; color: var(--muted); }
+  .rc-next b { color: var(--ink-2); font-weight: 600; }
+  .rc.summary { background: linear-gradient(160deg, #1e3a8a, #2563eb); color: #fff; border: 0; cursor: default; justify-content: space-between; }
+  .rc.summary:hover { transform: none; }
+  .rc.summary .big { font-size: 40px; font-weight: 800; letter-spacing: -.03em; }
+  .rc.summary p { font-size: 13px; opacity: .85; line-height: 1.5; }
+
+  .drawer-bg { position: fixed; inset: 0; background: rgba(15,23,42,.35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 80; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100%); background: #fff; z-index: 90; transform: translateX(100%); transition: transform .25s ease; padding: 24px; overflow-y: auto; box-shadow: -20px 0 40px rgba(15,23,42,.15); }
+  .drawer-open .drawer-bg { opacity: 1; pointer-events: auto; }
+  .drawer-open .drawer { transform: none; }
+  .drawer h2 { font-size: 20px; font-weight: 800; }
+  .drawer .x { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 8px; background: var(--line-2); font-size: 18px; }
+  .drawer h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 10px; }
+  .dl { display: flex; flex-direction: column; gap: 8px; }
+  .dl-row { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+  .dl-row .d { width: 64px; color: var(--muted); font-weight: 600; font-size: 12px; }
+
+  /* ── 2 week board ── */
+  .board { overflow-x: auto; }
+  .board table { width: 100%; min-width: 980px; border-collapse: separate; border-spacing: 0; }
+  .board th { font-size: 12px; font-weight: 700; color: var(--muted); text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); background: #f8fafc; position: sticky; top: 0; }
+  .board th.today { color: var(--blue); }
+  .board th .n { display: block; font-size: 18px; color: var(--ink); font-weight: 800; }
+  .board th.today .n { color: var(--blue); }
+  .board td { padding: 8px; border-bottom: 1px solid var(--line-2); vertical-align: top; height: 64px; }
+  .board td.today { background: #f5f9ff; }
+  .board td.wkend { background: #fafafa; }
+  .board tr:last-child td { border-bottom: 0; }
+  .who { display: flex; gap: 10px; align-items: center; min-width: 190px; }
+  .who b { font-size: 14px; display: block; }
+  .who small { font-size: 12px; color: var(--muted); }
+  .slot { border-radius: 8px; padding: 6px 8px; font-size: 12px; font-weight: 600; line-height: 1.25; border-left: 3px solid; }
+  .slot small { display: block; font-weight: 500; opacity: .75; font-size: 11px; }
+  .slot.plain { border-left-color: #cbd5e1; background: #f8fafc; color: var(--muted); }
+  .board tfoot td { font-size: 12px; color: var(--muted); font-weight: 600; height: auto; padding: 10px 8px; background: #f8fafc; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; gap: 6px; align-items: center; }
+
+  /* ── 3 where is everyone ── */
+  .where { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 900px) { .where { grid-template-columns: 2fr 1fr; } }
+  .loc { padding: 18px; }
+  .loc + .loc { margin-top: 14px; }
+  .loc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+  .loc-head h3 { font-size: 16px; font-weight: 800; display: flex; gap: 8px; align-items: center; }
+  .loc-head p { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .people { display: flex; flex-wrap: wrap; gap: 10px; }
+  .person { display: flex; gap: 10px; align-items: center; padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
+  .person b { font-size: 13px; }
+  .person small { display: block; font-size: 11px; color: var(--muted); }
+  .side h4 { font-size: 13px; font-weight: 800; margin-bottom: 10px; }
+  .side .card { padding: 16px; }
+  .side .card + .card { margin-top: 14px; }
+  .tl { display: flex; flex-direction: column; gap: 10px; }
+  .tl-row { display: grid; grid-template-columns: 54px 1fr; gap: 10px; font-size: 13px; }
+  .tl-row .d { color: var(--muted); font-weight: 700; font-size: 12px; padding-top: 2px; }
+  .stack { display: flex; }
+  .stack .av { border: 2px solid #fff; margin-left: -8px; }
+  .stack .av:first-child { margin-left: 0; }
+
+  /* ── 4 leaderboard ── */
+  .lb { overflow-x: auto; }
+  .lb table { width: 100%; min-width: 860px; border-collapse: collapse; }
+  .lb th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 700; padding: 12px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; user-select: none; }
+  .lb th.s { cursor: pointer; }
+  .lb th.s:hover { color: var(--ink); }
+  .lb th.sorted { color: var(--blue); }
+  .lb td { padding: 12px 14px; border-bottom: 1px solid var(--line-2); font-size: 14px; }
+  .lb tr:hover td { background: #f8fafc; }
+  .lb .rank { font-weight: 800; color: var(--faint); width: 36px; }
+  .lb .num { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lb .wbar { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+  .lb .wbar .bar { flex: 1; }
+  .minidots { display: flex; gap: 3px; }
+  .minidots i { width: 12px; height: 12px; border-radius: 3px; background: var(--line-2); }
+  .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+  .pod { padding: 16px; display: flex; gap: 12px; align-items: center; }
+  .pod .medal { font-size: 12px; font-weight: 800; color: var(--muted); }
+  .pod b { display: block; font-size: 15px; }
+  .pod small { color: var(--muted); font-size: 12px; }
+  @media (max-width: 640px) { .podium { grid-template-columns: 1fr; } }
+
+  /* ── 5 profile wall ── */
+  .wall { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  @media (min-width: 760px) { .wall { grid-template-columns: repeat(4, 1fr); } }
+  .tile { position: relative; aspect-ratio: 3 / 4; border-radius: 20px; overflow: hidden; background: #1e293b; box-shadow: var(--shadow); cursor: pointer; }
+  .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
+  .tile:hover img { transform: scale(1.04); }
+  .tile .ini { position: absolute; inset: 0; display: grid; place-items: center; font-size: 56px; font-weight: 800; color: rgba(255,255,255,.9); }
+  .tile .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,23,42,0) 35%, rgba(15,23,42,.88) 100%); }
+  .tile .info { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px; color: #fff; }
+  .tile .info b { font-size: 18px; font-weight: 800; display: block; letter-spacing: -.01em; }
+  .tile .info small { font-size: 12px; opacity: .8; }
+  .tile .now { margin-top: 10px; font-size: 12px; font-weight: 600; display: flex; gap: 6px; align-items: center; background: rgba(255,255,255,.14); backdrop-filter: blur(6px); padding: 6px 9px; border-radius: 8px; }
+  .tile .more { max-height: 0; overflow: hidden; transition: max-height .3s ease; }
+  .tile:hover .more { max-height: 120px; }
+  .tile .nums { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 10px; text-align: center; }
+  .tile .nums b { font-size: 16px; }
+  .tile .nums small { font-size: 10px; display: block; }
+  .tile .badge { position: absolute; top: 12px; left: 12px; }
+  .tile.team { background: linear-gradient(160deg, #0f172a, #1e3a8a); cursor: default; display: flex; flex-direction: column; justify-content: center; padding: 22px; color: #fff; }
+  .tile.team .big { font-size: 46px; font-weight: 800; letter-spacing: -.03em; }
+  .tile.team p { font-size: 13px; opacity: .8; line-height: 1.6; margin-top: 6px; }
+  .tile.team .stack { margin-top: 18px; }
+  .tile.team .stack .av { border-color: #1e3a8a; }
+</style>
+</head>
+<body>
+
+<div class="chooser"><div class="chooser-inner">
+  <span class="label">TEAM CONCEPTS</span>
+  <button class="opt on" data-c="1"><b>1</b>Roster Cards</button>
+  <button class="opt" data-c="2"><b>2</b>Week Board</button>
+  <button class="opt" data-c="3"><b>3</b>Where's Everyone</button>
+  <button class="opt" data-c="4"><b>4</b>Leaderboard</button>
+  <button class="opt" data-c="5"><b>5</b>Profile Wall</button>
+</div></div>
+
+<div class="page">
+
+  <!-- 1 ─────────────────────────────── -->
+  <section class="concept on" id="c1">
+    <div class="note"><strong>1 · Roster Cards</strong> — all 7 people as equal cards: today's job, this week at a glance, 2026 numbers, and what's next. Click a card to open their full schedule in a side panel (replaces today's "list + one profile" layout).</div>
+    <div class="head"><div><h1>Team</h1><p>Monday, 5 Oct 2026 · 7 members</p></div></div>
+    <div class="roster" id="roster"></div>
+  </section>
+
+  <!-- 2 ─────────────────────────────── -->
+  <section class="concept" id="c2">
+    <div class="note"><strong>2 · Week Board</strong> — one row per person, one column per day. Best for planning: gaps, double-bookings and the Saturday rota are obvious at a glance. ★ = PIC.</div>
+    <div class="head">
+      <div><h1>Team · This week</h1><p>5 – 11 Oct 2026</p></div>
+      <div class="seg"><button>‹ Prev</button><button class="on">This week</button><button>Next ›</button></div>
+    </div>
+    <div class="card board"><table id="board"></table></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <!-- 3 ─────────────────────────────── -->
+  <section class="concept" id="c3">
+    <div class="note"><strong>3 · Where's Everyone</strong> — grouped by location for today, so you see which crew is where and who is the PIC. The side shows tomorrow and anyone free or off.</div>
+    <div class="head">
+      <div><h1>Where's everyone</h1><p>Today · Monday, 5 Oct 2026</p></div>
+      <div class="seg" id="daySeg"></div>
+    </div>
+    <div class="where">
+      <div id="locs"></div>
+      <div class="side" id="side"></div>
+    </div>
+  </section>
+
+  <!-- 4 ─────────────────────────────── -->
+  <section class="concept" id="c4">
+    <div class="note"><strong>4 · Leaderboard</strong> — a compact table for performance: 2026 sites, PIC count, scans, open reports and this week's load. Click any column header to sort.</div>
+    <div class="head"><div><h1>Team performance</h1><p>Year to date · 2026</p></div></div>
+    <div class="podium" id="podium"></div>
+    <div class="card lb"><table id="lb"></table></div>
+  </section>
+
+  <!-- 5 ─────────────────────────────── -->
+  <section class="concept" id="c5">
+    <div class="note"><strong>5 · Profile Wall</strong> — people first: big photo tiles with name, role and where they are today. Hover a tile for their numbers. Good for a friendly "who's who"; members without a photo get a coloured tile.</div>
+    <div class="head"><div><h1>Our team</h1><p>Xradar Asia · GPR survey crew</p></div></div>
+    <div class="wall" id="wall"></div>
+  </section>
+</div>
+
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer"></aside>
+
+<script>
+const AV = 'https://ipaxoqsoiouzrwjhsvgj.supabase.co/storage/v1/object/public/team-avatars/'
+const M = [
+  { id:'zairul',  name:'Zairul Farishah',  short:'Zairul',  role:'Team Leader',  lead:true, color:'#2563eb', avatar:AV+'68b60ffb-0dbe-48ad-a19b-e1b6216d095e.jpg', sites:98,  pic:62, scans:91, open:2 },
+  { id:'izni',    name:'Nurul Izni',       short:'Izni',    role:'GPR Engineer', color:'#db2777', avatar:AV+'1236228c-3e97-43f7-a983-341b462047f6_1777206010858.jpeg', sites:100, pic:31, scans:95, open:1 },
+  { id:'akmal',   name:'Muhammad Nurakmal',short:'Akmal',   role:'GPR Engineer', color:'#7c3aed', avatar:AV+'46536cca-643d-4a31-9f2e-373434852bd2.PNG', sites:92,  pic:29, scans:88, open:2 },
+  { id:'abu',     name:'Abu Hafizuddin',   short:'Abu',     role:'GPR Engineer', color:'#059669', avatar:AV+'00e679ea-bba7-4860-8525-0c44ca337ae9_1777206017331.jpg', sites:85,  pic:36, scans:80, open:0 },
+  { id:'kailash', name:'Kailash Pal Singh',short:'Kailash', role:'GPR Engineer', color:'#d97706', avatar:AV+'80c2b939-55cb-49bb-8098-5462cf637c1b.jpg', sites:73,  pic:34, scans:66, open:1 },
+  { id:'aiman',   name:'Muhammad Aiman',   short:'Aiman',   role:'GPR Engineer', isNew:true, color:'#0891b2', avatar:null, sites:3, pic:0, scans:3, open:0 },
+  { id:'lukman',  name:'Lukmanul Hakim',   short:'Lukman',  role:'GPR Engineer', isNew:true, color:'#dc2626', avatar:null, sites:3, pic:0, scans:3, open:0 },
+]
+const SITES = {
+  miranda: { name:'Miranda Hill',        place:'North Kiara, KL',        c:'#2563eb', bg:'#eff6ff' },
+  nestle:  { name:'Nestle Chembong',     place:'Chembong, N. Sembilan',  c:'#059669', bg:'#ecfdf5' },
+  jotun:   { name:'Jotun Paints (Nilai)',place:'Nilai, N. Sembilan',     c:'#d97706', bg:'#fffbeb' },
+  pbb:     { name:'Bangunan Public Bank',place:'Kuala Lumpur',           c:'#7c3aed', bg:'#f5f3ff' },
+  pmu:     { name:'PMU Bintang',         place:'Cameron Highlands',      c:'#db2777', bg:'#fdf2f8' },
+}
+const DAYS = [
+  { k:'Mon', n:5, today:true }, { k:'Tue', n:6 }, { k:'Wed', n:7 }, { k:'Thu', n:8 },
+  { k:'Fri', n:9 }, { k:'Sat', n:10, wkend:true }, { k:'Sun', n:11, wkend:true },
+]
+// [site, role] per day; 'office' | 'store' | 'off'
+const W = {
+  zairul:  [['miranda','crew'],['jotun','crew'],['jotun','crew'],['pmu','PIC'],['pmu','PIC'],'off','off'],
+  izni:    [['nestle','PIC'],['jotun','crew'],['jotun','crew'],['pmu','crew'],['pmu','crew'],'off','off'],
+  akmal:   [['nestle','crew'],['jotun','PIC'],['jotun','PIC'],['miranda','crew'],['miranda','crew'],'off','off'],
+  abu:     [['miranda','crew'],['miranda','crew'],['pbb','crew'],['miranda','crew'],['miranda','crew'],'off','off'],
+  kailash: [['miranda','PIC'],['miranda','PIC'],['pbb','PIC'],['miranda','PIC'],['miranda','PIC'],'off','off'],
+  aiman:   [['miranda','crew'],['jotun','crew'],['jotun','crew'],['miranda','crew'],'office','store','off'],
+  lukman:  [['miranda','crew'],['jotun','crew'],['jotun','crew'],['miranda','crew'],'office','off','off'],
+}
+const PLAIN = { office:'In office', store:'Store duty', off:'Off' }
+
+const $ = s => document.querySelector(s)
+const ini = m => m.name.split(' ').map(p => p[0]).join('').slice(0,2).toUpperCase()
+const av = (m, size=40) => `<div class="av" style="width:${size}px;height:${size}px;font-size:${size*.36}px;background:${m.color}">${m.avatar ? `<img src="${m.avatar}" alt="">` : ini(m)}</div>`
+const tags = m => (m.lead ? '<span class="tag lead">Lead</span>' : '') + (m.isNew ? '<span class="tag new">New</span>' : '')
+const daysOnSite = id => W[id].slice(0,5).filter(Array.isArray).length
+const load = id => Math.round(daysOnSite(id) / 5 * 100)
+const loadColor = p => p >= 100 ? '#dc2626' : p >= 80 ? '#d97706' : '#059669'
+const slotText = s => Array.isArray(s) ? `${SITES[s[0]].name}${s[1]==='PIC' ? ' · PIC' : ''}` : PLAIN[s]
+const nextJob = id => { for (let i = 1; i < 7; i++) { const s = W[id][i]; const t = W[id][0]; if (Array.isArray(s) && (!Array.isArray(t) || s[0] !== t[0] || s[1] !== t[1])) return `${DAYS[i].k} · ${slotText(s)}` } return 'Nothing new this week' }
+
+/* 1 roster */
+function renderRoster() {
+  const onSite = M.filter(m => Array.isArray(W[m.id][0])).length
+  $('#roster').innerHTML = M.map(m => {
+    const t = W[m.id][0], s = Array.isArray(t) ? SITES[t[0]] : null, p = load(m.id)
+    return `<button class="card rc" data-id="${m.id}">
+      <div class="rc-top">${av(m, 52)}<div><div class="rc-name">${m.name}</div><div class="rc-role">${m.role} ${tags(m)}</div></div></div>
+      <div class="rc-today" style="background:${s ? s.bg : '#f1f5f9'};color:${s ? s.c : '#475569'}">
+        <small>Today</small><b>${s ? s.name : PLAIN[t]}</b>${Array.isArray(t) && t[1]==='PIC' ? ' <span class="tag pic">PIC</span>' : ''}
+      </div>
+      <div>
+        <div class="wk">${DAYS.map((d,i) => { const x = W[m.id][i]; return `<div class="${d.today?'today':''}">${d.k[0]}<span style="${Array.isArray(x) ? `background:${SITES[x[0]].c}` : x==='store' ? 'background:#94a3b8' : ''}"></span></div>` }).join('')}</div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:10px 0 6px"><span>This week</span><b style="color:${loadColor(p)}">${daysOnSite(m.id)}/5 days on site</b></div>
+        <div class="bar"><i style="width:${p}%;background:${loadColor(p)}"></i></div>
+      </div>
+      <div class="rc-stats"><div><b>${m.sites}</b><small>Sites</small></div><div><b>${m.pic}</b><small>As PIC</small></div><div><b style="color:${m.open ? 'var(--amber)' : 'inherit'}">${m.open}</b><small>Open rpt</small></div></div>
+      <div class="rc-next">Next: <b>${nextJob(m.id)}</b></div>
+    </button>`
+  }).join('') + `<div class="card rc summary">
+      <div><div style="font-size:12px;font-weight:700;opacity:.75;text-transform:uppercase;letter-spacing:.06em">Today</div><div class="big">${onSite}/7</div><p>on site across ${new Set(M.map(m => W[m.id][0]).filter(Array.isArray).map(x => x[0])).size} locations</p></div>
+      <p>${M.reduce((a,m)=>a+m.open,0)} reports still open · ${M.filter(m=>m.isNew).length} new members this month</p>
+    </div>`
+  document.querySelectorAll('.rc[data-id]').forEach(b => b.onclick = () => openDrawer(b.dataset.id))
+}
+function openDrawer(id) {
+  const m = M.find(x => x.id === id)
+  $('#drawer').innerHTML = `<button class="x" onclick="closeDrawer()">×</button>
+    <div style="display:flex;gap:14px;align-items:center">${av(m, 64)}<div><h2>${m.name}</h2><div class="rc-role">${m.role} ${tags(m)}</div></div></div>
+    <div class="kpis" style="margin-top:20px;grid-template-columns:repeat(3,1fr)">
+      <div class="card kpi"><div class="v">${m.sites}</div><div class="l">Sites 2026</div></div>
+      <div class="card kpi"><div class="v">${m.pic}</div><div class="l">As PIC</div></div>
+      <div class="card kpi"><div class="v">${m.open}</div><div class="l">Open reports</div></div>
+    </div>
+    <h3>This week</h3>
+    <div class="dl">${DAYS.map((d,i) => { const x = W[id][i]; const s = Array.isArray(x) ? SITES[x[0]] : null
+      return `<div class="dl-row" style="${d.today ? 'border-color:#93c5fd;background:#f5f9ff' : ''}"><span class="d">${d.k} ${d.n}</span><span class="dot" style="background:${s ? s.c : '#cbd5e1'}"></span><span style="flex:1"><b>${s ? s.name : PLAIN[x]}</b>${s ? `<br><small style="color:var(--muted)">${s.place}</small>` : ''}</span>${Array.isArray(x) && x[1]==='PIC' ? '<span class="tag pic">PIC</span>' : ''}</div>` }).join('')}</div>
+    <h3>Contact</h3>
+    <div class="dl"><div class="dl-row">WhatsApp ${m.short}</div><div class="dl-row">Call ${m.short}</div></div>`
+  document.body.classList.add('drawer-open')
+}
+function closeDrawer() { document.body.classList.remove('drawer-open') }
+$('#drawerBg').onclick = closeDrawer
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer() })
+
+/* 2 board */
+function renderBoard() {
+  const cell = x => Array.isArray(x)
+    ? `<div class="slot" style="background:${SITES[x[0]].bg};border-left-color:${SITES[x[0]].c};color:${SITES[x[0]].c}">${x[1]==='PIC' ? '★ ' : ''}${SITES[x[0]].name}<small>${SITES[x[0]].place}</small></div>`
+    : x === 'off' ? '' : `<div class="slot plain">${PLAIN[x]}</div>`
+  $('#board').innerHTML = `<thead><tr><th>Member</th>${DAYS.map(d => `<th class="${d.today?'today':''}">${d.k}<span class="n">${d.n}</span></th>`).join('')}</tr></thead>
+    <tbody>${M.map(m => `<tr><td><div class="who">${av(m, 36)}<div><b>${m.short} ${tags(m)}</b><small>${daysOnSite(m.id)}/5 days on site</small></div></div></td>
+      ${W[m.id].map((x,i) => `<td class="${DAYS[i].today?'today':''} ${DAYS[i].wkend?'wkend':''}">${cell(x)}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr><td>On site</td>${DAYS.map((d,i) => `<td>${M.filter(m => Array.isArray(W[m.id][i])).length} / 7</td>`).join('')}</tr></tfoot>`
+  $('#legend').innerHTML = Object.values(SITES).map(s => `<span><i class="dot" style="background:${s.c}"></i>${s.name}</span>`).join('') + '<span>★ PIC</span>'
+}
+
+/* 3 where */
+let whereDay = 0
+function renderWhere() {
+  $('#daySeg').innerHTML = DAYS.slice(0,6).map((d,i) => `<button class="${i===whereDay?'on':''}" data-i="${i}">${i===0?'Today':d.k}</button>`).join('')
+  document.querySelectorAll('#daySeg button').forEach(b => b.onclick = () => { whereDay = +b.dataset.i; renderWhere() })
+  const groups = {}
+  M.forEach(m => { const x = W[m.id][whereDay]; const k = Array.isArray(x) ? x[0] : x; (groups[k] ||= []).push({ m, role: Array.isArray(x) ? x[1] : null }) })
+  const siteKeys = Object.keys(groups).filter(k => SITES[k]).sort((a,b) => groups[b].length - groups[a].length)
+  $('#locs').innerHTML = siteKeys.map(k => { const s = SITES[k], ppl = groups[k].sort((a,b) => (b.role==='PIC') - (a.role==='PIC'))
+    return `<div class="card loc" style="border-top:4px solid ${s.c}">
+      <div class="loc-head"><div><h3><span class="dot" style="background:${s.c};width:10px;height:10px"></span>${s.name}</h3><p>${s.place}</p></div><span class="chip" style="background:${s.bg};color:${s.c}">${ppl.length} on site</span></div>
+      <div class="people">${ppl.map(({m,role}) => `<div class="person">${av(m, 34)}<div><b>${m.short}</b><small>${role==='PIC' ? 'PIC' : 'Crew'}</small></div></div>`).join('')}</div>
+    </div>` }).join('') || '<div class="card loc"><b>No sites on this day</b></div>'
+  const others = ['office','store','off'].filter(k => groups[k])
+  const tmr = Math.min(whereDay + 1, 6)
+  const tGroups = {}; M.forEach(m => { const x = W[m.id][tmr]; if (Array.isArray(x)) (tGroups[x[0]] ||= []).push(m) })
+  $('#side').innerHTML = `
+    <div class="card"><h4>Not on site</h4>${others.length ? others.map(k => `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span style="font-size:13px;color:var(--ink-2);font-weight:600">${PLAIN[k]}</span><div class="stack">${groups[k].map(({m}) => av(m, 30)).join('')}</div></div>`).join('') : '<p style="font-size:13px;color:var(--muted)">Everyone is out on site.</p>'}</div>
+    <div class="card"><h4>${DAYS[tmr].k} ${DAYS[tmr].n} Oct</h4><div class="tl">${Object.keys(tGroups).map(k => `<div class="tl-row"><span class="d" style="color:${SITES[k].c}">●</span><div><b style="font-size:13px">${SITES[k].name}</b><div class="stack" style="margin-top:6px">${tGroups[k].map(m => av(m, 26)).join('')}</div></div></div>`).join('') || '<p style="font-size:13px;color:var(--muted)">No site work.</p>'}</div></div>
+    <div class="card"><h4>This week</h4>${M.map(m => { const p = load(m.id); return `<div style="display:flex;gap:10px;align-items:center;margin-top:10px">${av(m, 24)}<span style="font-size:12px;font-weight:600;width:56px">${m.short}</span><div class="bar" style="flex:1"><i style="width:${p}%;background:${loadColor(p)}"></i></div><span style="font-size:12px;color:var(--muted);width:30px;text-align:right">${daysOnSite(m.id)}/5</span></div>` }).join('')}</div>`
+}
+
+/* 4 leaderboard */
+let sortKey = 'sites', sortDir = -1
+function renderLb() {
+  const rows = [...M].map(m => ({ ...m, load: load(m.id) })).sort((a,b) => (a[sortKey] > b[sortKey] ? 1 : a[sortKey] < b[sortKey] ? -1 : 0) * sortDir)
+  const top = [...M].sort((a,b) => b.sites - a.sites).slice(0,3)
+  $('#podium').innerHTML = [['Most sites', [...M].sort((a,b)=>b.sites-a.sites)[0], 'sites'], ['Most PIC', [...M].sort((a,b)=>b.pic-a.pic)[0], 'pic'], ['Most scans', [...M].sort((a,b)=>b.scans-a.scans)[0], 'scans']]
+    .map(([t, m, k]) => `<div class="card pod">${av(m, 44)}<div><span class="medal">${t}</span><b>${m.short}</b><small>${m[k]} ${k === 'pic' ? 'as PIC' : k}</small></div></div>`).join('')
+  const cols = [['#',null],['Member','name'],['Sites','sites'],['As PIC','pic'],['Scans','scans'],['Open reports','open'],['This week','load'],['Mon–Sun',null]]
+  $('#lb').innerHTML = `<thead><tr>${cols.map(([l,k]) => `<th class="${k?'s':''} ${k===sortKey?'sorted':''}" data-k="${k||''}">${l}${k===sortKey ? (sortDir<0?' ↓':' ↑') : ''}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((m,i) => `<tr>
+      <td class="rank">${i+1}</td>
+      <td><div class="who" style="min-width:0">${av(m, 34)}<div><b>${m.name}</b><small>${m.role} ${tags(m)}</small></div></div></td>
+      <td class="num">${m.sites}</td><td class="num">${m.pic}</td><td class="num">${m.scans}</td>
+      <td class="num" style="color:${m.open ? 'var(--amber)' : 'var(--faint)'}">${m.open || '—'}</td>
+      <td><div class="wbar"><div class="bar"><i style="width:${m.load}%;background:${loadColor(m.load)}"></i></div><span style="font-size:12px;color:var(--muted)">${m.load}%</span></div></td>
+      <td><div class="minidots">${W[m.id].map(x => `<i style="${Array.isArray(x) ? `background:${SITES[x[0]].c}` : x==='store' ? 'background:#94a3b8' : ''}"></i>`).join('')}</div></td>
+    </tr>`).join('')}</tbody>`
+  document.querySelectorAll('#lb th.s').forEach(th => th.onclick = () => { const k = th.dataset.k; sortDir = k === sortKey ? -sortDir : (k === 'name' ? 1 : -1); sortKey = k; renderLb() })
+}
+
+/* 5 wall */
+function renderWall() {
+  $('#wall').innerHTML = M.map(m => { const t = W[m.id][0], s = Array.isArray(t) ? SITES[t[0]] : null
+    return `<div class="tile" style="${m.avatar ? '' : `background:linear-gradient(160deg, ${m.color}, #0f172a)`}">
+      ${m.avatar ? `<img src="${m.avatar}" alt="">` : `<div class="ini">${ini(m)}</div>`}
+      <div class="shade"></div>
+      <div class="badge">${tags(m)}</div>
+      <div class="info"><b>${m.name}</b><small>${m.role}</small>
+        <div class="now"><span class="dot" style="background:${s ? s.c : '#94a3b8'};box-shadow:0 0 0 2px rgba(255,255,255,.6)"></span>${s ? s.name : PLAIN[t]}${Array.isArray(t) && t[1]==='PIC' ? ' · PIC' : ''}</div>
+        <div class="more"><div class="nums"><div><b>${m.sites}</b><small>Sites</small></div><div><b>${m.pic}</b><small>PIC</small></div><div><b>${daysOnSite(m.id)}/5</b><small>This wk</small></div></div></div>
+      </div></div>` }).join('') + `<div class="tile team"><div style="font-size:12px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.06em">The team</div><div class="big">7</div><p>${M.reduce((a,m)=>a+m.scans,0)} scans in 2026<br>${M.filter(m => Array.isArray(W[m.id][0])).length} on site today</p><div class="stack">${M.map(m => av(m, 30)).join('')}</div></div>`
+}
+
+renderRoster(); renderBoard(); renderWhere(); renderLb(); renderWall()
+
+document.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.opt').forEach(x => x.classList.toggle('on', x === b))
+  document.querySelectorAll('.concept').forEach(c => c.classList.toggle('on', c.id === 'c' + b.dataset.c))
+  closeDrawer(); window.scrollTo({ top: 0 })
+})
+</script>
+</body>
+</html>

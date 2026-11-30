@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard — 5 Designs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{--ink:#0f172a;--ink-2:#334155;--muted:#64748b;--faint:#94a3b8;--line:#e2e8f0;--line-2:#f1f5f9;--bg:#f1f5f9;
+    --blue:#2563eb;--red:#dc2626;--red-bg:#fef2f2;--amber:#b45309;--amber-bg:#fffbeb;--green:#15803d;--green-bg:#f0fdf4}
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;font-size:14px}
+  button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  a{color:inherit}
+
+  .chooser{position:sticky;top:0;z-index:60;background:#0f172a}
+  .chooser-in{max-width:1280px;margin:0 auto;padding:10px 16px;display:flex;gap:6px;align-items:center;overflow-x:auto}
+  .chooser .lab{font-size:12px;font-weight:800;color:#94a3b8;margin-right:8px;white-space:nowrap}
+  .opt{padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600;color:#94a3b8;white-space:nowrap}
+  .opt:hover{color:#fff}.opt.on{background:#fff;color:#0f172a}
+  .opt b{opacity:.5;margin-right:6px}
+
+  .page{max-width:1280px;margin:0 auto;padding:22px 16px 70px}
+  @media(min-width:900px){.page{padding:26px 32px 80px}}
+  .concept{display:none}.concept.on{display:block}
+  .note{border:1px dashed #94a3b8;border-radius:10px;padding:10px 14px;font-size:13px;color:var(--ink-2);margin-bottom:20px;line-height:1.55;background:#fff}
+
+  /* shared, deliberately plain */
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px}
+  .card-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 16px 10px}
+  .card-h h3{font-size:14px;font-weight:700}
+  .card-h a,.card-h span{font-size:12px;color:var(--muted);font-weight:600;text-decoration:none}
+  .card-h a:hover{color:var(--blue)}
+  .hello h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
+  .hello p{font-size:13px;color:var(--muted);margin-top:3px}
+  .hello{margin-bottom:18px}
+  .row{display:flex;gap:12px;align-items:flex-start;padding:11px 16px;border-top:1px solid var(--line-2)}
+  .row:first-child{border-top:0}
+  .row .main{flex:1;min-width:0}
+  .row b{font-weight:600}
+  .row .sub{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.45}
+  .row .side{font-size:12px;color:var(--muted);white-space:nowrap;text-align:right}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .p-red{background:var(--red-bg);color:var(--red)}.p-amber{background:var(--amber-bg);color:var(--amber)}
+  .p-green{background:var(--green-bg);color:var(--green)}.p-grey{background:var(--line-2);color:var(--muted)}.p-blue{background:#eff6ff;color:#1d4ed8}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:6px}
+  .empty{padding:14px 16px;color:var(--faint);font-size:13px}
+  .num{font-variant-numeric:tabular-nums}
+  .av{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:10px;font-weight:700;overflow:hidden;flex-shrink:0;border:2px solid #fff}
+  .av img{width:100%;height:100%;object-fit:cover}
+  .stack{display:flex}.stack .av{margin-left:-6px}.stack .av:first-child{margin-left:0}
+  .crew{font-size:12.5px;color:var(--ink-2);margin-top:3px}
+  .crew .pic{font-weight:700}
+
+  /* 1 · briefing */
+  .brief{max-width:760px}
+  .brief section{margin-bottom:26px}
+  .brief h2{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+  .brief h2 .pill{text-transform:none;letter-spacing:0}
+  .brief .line{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.5}
+  .brief .line:last-child{border-bottom:0}
+  .brief .line .when{width:92px;flex-shrink:0;color:var(--muted);font-weight:600;font-size:13px}
+  .brief .line small{display:block;color:var(--muted);font-size:12.5px}
+  .brief .stats{display:flex;gap:28px;flex-wrap:wrap;padding:4px 0}
+  .brief .stats div b{display:block;font-size:22px;font-weight:700}
+  .brief .stats div span{font-size:12px;color:var(--muted)}
+
+  /* 2 · three columns */
+  .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px}
+  @media(min-width:800px){.kpis{grid-template-columns:repeat(4,1fr)}}
+  .kpi{padding:14px 16px}
+  .kpi b{font-size:26px;font-weight:700;display:block;letter-spacing:-.02em}
+  .kpi span{font-size:12.5px;color:var(--muted);font-weight:500}
+  .kpi.warn b{color:var(--red)}
+  .cols3{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+  @media(min-width:1000px){.cols3{grid-template-columns:1.15fr 1fr 1fr}}
+
+  /* 3 · action inbox */
+  .inbox{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+  @media(min-width:1000px){.inbox{grid-template-columns:minmax(0,1fr) 320px}}
+  .tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);overflow-x:auto}
+  .tabs button{padding:11px 10px;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+  .tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+  .tabs button em{font-style:normal;font-size:11px;font-weight:700;background:var(--line-2);border-radius:999px;padding:1px 7px;margin-left:5px}
+  .tabs button.on em{background:var(--ink);color:#fff}
+  .act{display:flex;gap:12px;align-items:center;padding:13px 16px;border-top:1px solid var(--line-2)}
+  .act:first-child{border-top:0}
+  .act .main{flex:1;min-width:0}
+  .act .main b{font-weight:600}
+  .act .main .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .act .go{font-size:12.5px;font-weight:600;color:var(--blue);white-space:nowrap;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fff}
+  .sev{width:4px;align-self:stretch;border-radius:4px;flex-shrink:0}
+
+  /* 4 · week at a glance */
+  .alertbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:10px;background:var(--amber-bg);border:1px solid #fde68a;color:var(--amber);font-size:13px;font-weight:600;margin-bottom:16px}
+  .alertbar span{background:#fff;border:1px solid #fde68a;border-radius:999px;padding:2px 10px;font-size:12px}
+  .week{display:grid;grid-template-columns:repeat(7,minmax(150px,1fr));min-width:1060px}
+  .week>div{border-left:1px solid var(--line-2);padding:10px}
+  .week>div:first-child{border-left:0}
+  .week .dh{border-bottom:1px solid var(--line);padding:10px 12px}
+  .week .dh small{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase}
+  .week .dh b{font-size:18px;font-weight:700;margin-left:6px}
+  .week .dh.today{background:#eff6ff}.week .dh.today b,.week .dh.today small{color:var(--blue)}
+  .week .dh em{display:block;font-style:normal;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .week .col.today{background:#fafcff}
+  .week .col.sun{background:#fafafa}
+  .wjob{border:1px solid var(--line);border-left:3px solid var(--c);border-radius:8px;padding:8px 9px;margin-bottom:8px;background:#fff}
+  .wjob b{font-size:12.5px;font-weight:700;display:block;line-height:1.3}
+  .wjob .sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .wjob .crew{font-size:11.5px}
+  .wjob.nocrew{border-color:#fde68a;background:var(--amber-bg)}
+  .wfree{font-size:11.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;margin-top:4px;line-height:1.5}
+  .wfree b{color:var(--ink-2);font-weight:600}
+
+  /* 5 · my day + team */
+  .md{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+  @media(min-width:1000px){.md{grid-template-columns:380px minmax(0,1fr)}}
+  .me{padding:18px}
+  .me .now{border-radius:10px;padding:14px;margin:12px 0 4px;background:var(--line-2)}
+  .me .now small{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .me .now b{display:block;font-size:17px;font-weight:700;margin-top:3px}
+  .me .now .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .me h4{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 6px}
+  .me .li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line-2);font-size:13.5px}
+  .me .li:last-child{border-bottom:0}
+  .me .li span:last-child{color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .roster td{padding:10px 16px;border-top:1px solid var(--line-2);font-size:13.5px;vertical-align:middle}
+  .roster table{width:100%;border-collapse:collapse}
+  .roster th{text-align:left;font-size:11.5px;font-weight:700;color:var(--muted);padding:8px 16px;border-top:1px solid var(--line)}
+  .roster .who{display:flex;gap:10px;align-items:center;font-weight:600}
+  .roster .muted{color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="chooser"><div class="chooser-in">
+  <span class="lab">DASHBOARD DESIGNS</span>
+  <button class="opt on" data-c="1"><b>1</b>Morning Briefing</button>
+  <button class="opt" data-c="2"><b>2</b>Today · Action · Next</button>
+  <button class="opt" data-c="3"><b>3</b>Action Inbox</button>
+  <button class="opt" data-c="4"><b>4</b>Week at a Glance</button>
+  <button class="opt" data-c="5"><b>5</b>My Day + Team</button>
+</div></div>
+
+<div class="page">
+  <section class="concept on" id="c1">
+    <div class="note"><b>1 · Morning Briefing</b> — reads top to bottom like a short report: what needs fixing, where everyone is today, the next few days, and three numbers for the month. No charts, no map, no boxes for the sake of boxes.</div>
+    <div class="brief" id="d1"></div>
+  </section>
+  <section class="concept" id="c2">
+    <div class="note"><b>2 · Today · Action · Next</b> — four plain numbers, then three columns: today's sites with crew, the to-do list, and the next 7 days. Everything important on one screen without scrolling on a laptop.</div>
+    <div id="d2"></div>
+  </section>
+  <section class="concept" id="c3">
+    <div class="note"><b>3 · Action Inbox</b> — the dashboard is a to-do list. Each item is something someone has to do (assign crew, finish a report, reschedule), with a button to go do it. Tabs filter by type. Today's sites sit in a small panel on the side.</div>
+    <div id="d3"></div>
+  </section>
+  <section class="concept" id="c4">
+    <div class="note"><b>4 · Week at a Glance</b> — for planning: one strip of 7 days with every job, its crew and who is still free that day. Problems sit in a single yellow bar on top. Use ‹ › to move week.</div>
+    <div id="d4"></div>
+  </section>
+  <section class="concept" id="c5">
+    <div class="note"><b>5 · My Day + Team</b> — personal first: what <i>you</i> are doing today, your next jobs, reports you owe and your leave. Next to it, one table of the whole team for today and tomorrow. Admins also see the to-do list. (Shown as Zairul.)</div>
+    <div id="d5"></div>
+  </section>
+</div>
+
+<script>
+const DATA = {"members":[{"s":"Zairul","f":"Zairul Farishah","a":"68b60ffb-0dbe-48ad-a19b-e1b6216d095e.jpg"},{"s":"Abu","f":"Abu Hafizuddin","a":"00e679ea-bba7-4860-8525-0c44ca337ae9_1777206017331.jpg"},{"s":"Kailash","f":"Kailash Pal Singh","a":"80c2b939-55cb-49bb-8098-5462cf637c1b.jpg"},{"s":"Akmal","f":"Muhammad Nurakmal","a":"46536cca-643d-4a31-9f2e-373434852bd2.PNG"},{"s":"Izni","f":"Nurul Izni","a":"1236228c-3e97-43f7-a983-341b462047f6_1777206010858.jpeg"},{"s":"Aiman","f":"Muhammad Aiman Bin Ahmad Ridzuan","a":null},{"s":"Hakim","f":"Lukmanul Hakim Bin Muhammad Halel","a":null}],"sites":[{"n":"MOF Inc Tower","loc":"Kuala Lumpur, Malaysia","co":"Cubebee Design Sdn bhd","scope":"Scan 2 nos of slab (1m x 1m)","start":"2026-10-01","end":"2026-10-01","ses":"Full Day","type":"site_scanning","st":"completed","rep":"approved","photo":true,"a":[[2,1,null]]},{"n":"Miranda Hill","loc":"Miranda Hill North Kiara (U/C), Segambut, Kepong, Kuala Lumpur, Malaysia","co":"Evergreen Venture Engineering Sdn Bhd","scope":"Scan coring location on side of beam - 1200nos","start":"2026-10-01","end":"2026-10-10","ses":null,"type":"site_scanning","st":"ongoing","rep":"not_applicable","photo":true,"a":[[0,0,"2026-10-02"],[3,0,"2026-10-02"],[4,0,"2026-10-02"],[1,0,"2026-10-02"],[0,1,"2026-10-01"],[1,0,"2026-10-01"],[3,0,"2026-10-01"],[4,0,"2026-10-01"],[2,1,"2026-10-06"],[6,0,"2026-10-06"],[5,0,"2026-10-06"]]},{"n":"Prima 10 Cyberjaya","loc":"Prima Avenue, Cyber 6, Cyberjaya, Sepang, Selangor, Malaysia","co":"Perunding SSE","scope":"Scan:\n1 nos slab \n1 nos column\n\nRebound Hammer:\n2 rebound hammer on the \n1 nos slab\n1 column\n\nScan Purpose:\nStructural Analysis","start":"2026-10-02","end":"2026-10-02","ses":"Full Day","type":"site_scanning","st":"completed","rep":"in_progress","photo":true,"a":[[3,1,null],[2,0,null],[4,0,null],[0,0,null],[6,0,null],[5,0,null]]},{"n":"Seminar on Integrated Structural Refurbishment Engineering","loc":"Holiday Villa, Jalan Dato Sulaiman, Century Garden, Johor Bahru, Johor, 80250, Malaysia","co":"Sonicon Construction Sdn Bhd","scope":"This seminar provides civil and structural engineers with practical insights into total demolition, structural assessment, repair, and strengthening; all increasingly relevant in refurbishment, site clearance, and infrastructure upgrade projects.","start":"2026-10-03","end":"2026-10-03","ses":"AM","type":"meeting","st":"upcoming","rep":"not_applicable","photo":true,"a":[[1,1,null]]},{"n":"Nestle Chembong","loc":"Kawasan Perindustrian Chembong, Chembong, Rembau, Negeri Sembilan, Malaysia","co":"YS Jaya Construction Sdn Bhd","scope":"1) Scan slab - 5 location\n2) Vibration Monitoring - 5 location\n3) Rebound hammer - 5 location (this on 6th Oct)","start":"2026-10-05","end":"2026-10-05","ses":"Full Day","type":"site_scanning","st":"upcoming","rep":"pending","photo":true,"a":[[4,1,null],[3,0,null]]},{"n":"Jotun Paints (Nilai Factory)","loc":"Nilai, Seremban, Negeri Sembilan, 71800, Malaysia","co":"Laison Engineering Sdn Bhd","scope":"Scanning:\nColumn 2 nos (2 side 600mm height)\nBeam 8 nos (End & Mid Span)\nSlab 1 nos (600mmx600mm)\n\nRebound Hammer Test \n(5 Nos - 1 Slab, 1 Column, 3 Beam)\n\nstructural details for as built","start":"2026-10-06","end":"2026-10-07","ses":null,"type":"site_scanning","st":"upcoming","rep":"pending","photo":true,"a":[[3,1,"2026-10-06"],[0,0,"2026-10-06"],[4,0,"2026-10-06"],[0,1,"2026-10-07"],[4,0,"2026-10-07"],[5,0,"2026-10-07"],[6,0,"2026-10-07"]]},{"n":"Bangunan Public Bank","loc":"Kuala Lumpur, Malaysia","co":"Syarikat Ong Yok Lin","scope":"determine the beam","start":"2026-10-07","end":"2026-10-07","ses":"Full Day","type":"site_scanning","st":"upcoming","rep":"pending","photo":true,"a":[[2,1,null],[3,0,null]]},{"n":"PMU Bintang","loc":"Cameron Highlands, Pahang, Malaysia","co":"Orasko","scope":"Scan 2 nos of plinth","start":"2026-10-08","end":"2026-10-09","ses":null,"type":"site_scanning","st":"upcoming","rep":"pending","photo":true,"a":[[0,1,null]]},{"n":"Dr Mike Coaching Session","loc":"Sunway, Jalan Ampang, Kampung Hujung Pasir, Kampung Paya, Kampung Cendana, Kuala Lumpur, 50250, Malaysia","co":"Sonicon Construction","scope":null,"start":"2026-10-23","end":"2026-10-23","ses":"Full Day","type":"meeting","st":"upcoming","rep":"not_applicable","photo":true,"a":[[0,1,null]]},{"n":"PMU Gurun - Betapac","loc":"Gurun, Kuala Muda, Kedah, 08300, Malaysia","co":null,"scope":null,"start":"2026-10-30","end":"2026-10-30","ses":"Full Day","type":"site_scanning","st":"postponed","rep":"pending","photo":true,"a":[]}],"leaves":[[0,"ANNUAL LEAVE","FULL_DAY","2026-09-28","2026-09-29",""],[5,"OFF DAY","FULL_DAY","2026-10-03","2026-10-03",""],[3,"OFF DAY","FULL_DAY","2026-10-03","2026-10-03",""],[2,"OFF DAY","FULL_DAY","2026-10-03","2026-10-03",""],[6,"OFF DAY","FULL_DAY","2026-10-03","2026-10-03",""],[1,"OFF DAY","FULL_DAY","2026-10-10","2026-10-10",""],[4,"OFF DAY","FULL_DAY","2026-10-10","2026-10-10",""],[0,"OFF DAY","FULL_DAY","2026-10-10","2026-10-10",""],[0,"ANNUAL LEAVE","FULL_DAY","2026-10-12","2026-10-13",""],[5,"OFF DAY","FULL_DAY","2026-10-17","2026-10-17",""],[3,"OFF DAY","FULL_DAY","2026-10-17","2026-10-17",""],[2,"OFF DAY","FULL_DAY","2026-10-17","2026-10-17",""],[6,"OFF DAY","FULL_DAY","2026-10-17","2026-10-17",""],[1,"OFF DAY","FULL_DAY","2026-10-24","2026-10-24",""],[4,"OFF DAY","FULL_DAY","2026-10-24","2026-10-24",""],[0,"OFF DAY","FULL_DAY","2026-10-24","2026-10-24",""]]}
+const AV = 'https://ipaxoqsoiouzrwjhsvgj.supabase.co/storage/v1/object/public/team-avatars/'
+const TODAY = '2026-10-05'
+const ME = 0
+const M_COLORS = ['#2563eb','#059669','#d97706','#7c3aed','#db2777','#0891b2','#dc2626']
+const TYPE_C = { site_scanning:'#2563eb', site_visit:'#059669', meeting:'#7c3aed' }
+const TYPE_L = { site_scanning:'Site scanning', site_visit:'Site visit', meeting:'Meeting' }
+const STATUS_L = { upcoming:'Upcoming', ongoing:'Ongoing', completed:'Completed', postponed:'Postponed', cancelled:'Cancelled' }
+const REPORT_L = { pending:'Report not started', in_progress:'Report in progress', submitted:'Report waiting approval', approved:'Report approved', not_applicable:'No report' }
+
+const members = DATA.members.map((m,i)=>({ ...m, i, color:M_COLORS[i%M_COLORS.length], url:m.a?AV+m.a:null }))
+const allSites = DATA.sites.map((s,i)=>({ ...s, i }))
+const sites = allSites.filter(s=>!['cancelled','postponed'].includes(s.st))
+const leaves = DATA.leaves.map(([m,type,ses,start,end])=>({m,type,ses,start,end}))
+
+const $ = s => document.querySelector(s)
+const iso = dt => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`
+const addD = (s,n) => { const d=new Date(s+'T00:00:00'); d.setDate(d.getDate()+n); return iso(d) }
+const dow = d => new Date(d+'T00:00:00').getDay()
+const dn = d => Number(d.slice(8))
+const DN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+const MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+const fmt = d => `${DN[dow(d)]} ${dn(d)} ${MN[+d.slice(5,7)-1]}`
+const short = d => `${dn(d)} ${MN[+d.slice(5,7)-1]}`
+const rel = d => d===TODAY?'Today':d===addD(TODAY,1)?'Tomorrow':fmt(d)
+const tc = s => (s||'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+const ini = m => m.f.split(' ').filter(Boolean).map(p=>p[0]).join('').slice(0,2).toUpperCase()
+const av = m => `<span class="av" title="${esc(m.f)}" style="background:${m.color}">${m.url?`<img src="${m.url}" alt="">`:ini(m)}</span>`
+const place = s => (s.loc||'').split(',').map(x=>x.trim()).filter(Boolean).slice(-2,-1)[0] || (s.loc||'').split(',')[0] || '—'
+
+const onSite = (s,d) => d>=s.start && d<=s.end
+const siteDates = s => { const out=[]; for(let d=s.start; d<=s.end; d=addD(d,1)) out.push(d); return out }
+const perDay = s => s.a.some(a=>a[2])
+function crewOn(s,d){
+  const rows = perDay(s) ? s.a.filter(a=>a[2]===d) : s.a.filter(a=>!a[2])
+  const pic = rows.filter(r=>r[1]).map(r=>members[r[0]])
+  const crew = rows.filter(r=>!r[1]).map(r=>members[r[0]]).filter(m=>!pic.includes(m))
+  return { pic, crew, all:[...pic,...crew] }
+}
+const crewText = c => c.all.length ? `${c.pic.map(m=>`<span class="pic">${esc(m.s)} (PIC)</span>`).join(', ')}${c.pic.length&&c.crew.length?', ':''}${c.crew.map(m=>esc(m.s)).join(', ')}` : '<span style="color:var(--red);font-weight:600">No crew assigned</span>'
+const sitesOn = d => sites.filter(s=>onSite(s,d))
+const dayLabel = (s,d) => { const sd=siteDates(s); return sd.length>1?`day ${sd.indexOf(d)+1} of ${sd.length}`:(s.ses||'Full day') }
+function statusOf(mi,d){
+  const jobs = sitesOn(d).filter(s=>crewOn(s,d).all.includes(members[mi]))
+  if(jobs.length) return { k:'site', jobs, pic: jobs.some(s=>crewOn(s,d).pic.includes(members[mi])) }
+  const l = leaves.find(l=>l.m===mi && d>=l.start && d<=l.end && l.type!=='OFF DAY') || leaves.find(l=>l.m===mi && d>=l.start && d<=l.end)
+  if(l) return l.type==='OFF DAY' ? {k:'off',l:'Off'} : {k:'leave',l:tc(l.type)}
+  if(dow(d)===0) return {k:'off',l:'Sunday'}
+  return {k:'free',l:dow(d)===6?'Store':'Available'}
+}
+const statusText = s => s.k==='site' ? `${s.jobs.map(j=>j.n).join(' + ')}${s.pic?' (PIC)':''}` : s.l
+
+// ── the to-do list: only things someone must act on ──
+function actions(){
+  const out = []
+  const horizon = addD(TODAY,14)
+  sites.forEach(s=>{
+    const gaps = siteDates(s).filter(d=>d>=TODAY && d<=horizon && dow(d)!==0 && !crewOn(s,d).all.length)
+    if(gaps.length) out.push({ type:'crew', sev: gaps[0]<=addD(TODAY,1)?'red':'amber', i:s.i,
+      title:`Assign crew — ${s.n}`, sub: gaps.length===1?`${rel(gaps[0])} has nobody assigned`:`${gaps.length} days with nobody: ${gaps.map(d=>d===TODAY?'today':dn(d)).join(', ')}`,
+      when:gaps[0], go:'Assign' })
+    const noPic = siteDates(s).filter(d=>d>=TODAY && d<=horizon && crewOn(s,d).all.length && !crewOn(s,d).pic.length)
+    if(noPic.length) out.push({ type:'crew', sev:'amber', i:s.i, title:`Set a PIC — ${s.n}`, sub:`${noPic.length} day${noPic.length>1?'s':''} with crew but no PIC`, when:noPic[0], go:'Set PIC' })
+  })
+  allSites.filter(s=>s.st==='completed' && ['pending','in_progress'].includes(s.rep)).forEach(s=>{
+    const pic = crewOn(s,s.end).pic[0]
+    out.push({ type:'report', sev:'amber', i:s.i, title:`Finish report — ${s.n}`, sub:`${REPORT_L[s.rep]} · site done ${short(s.end)}${pic?` · PIC ${pic.s}`:''}`, when:s.end, go:'Open report' })
+  })
+  allSites.filter(s=>s.rep==='submitted').forEach(s=>out.push({ type:'report', sev:'amber', i:s.i, title:`Approve report — ${s.n}`, sub:'Submitted, waiting for approval', when:s.end, go:'Review' }))
+  allSites.filter(s=>s.st==='postponed').forEach(s=>out.push({ type:'schedule', sev:'grey', i:s.i, title:`Reschedule — ${s.n}`, sub:`Postponed from ${fmt(s.start)}`, when:s.start, go:'Reschedule' }))
+  sites.filter(s=>s.end<TODAY && s.st!=='completed').forEach(s=>out.push({ type:'schedule', sev:'amber', i:s.i, title:`Close site — ${s.n}`, sub:`Ended ${short(s.end)} but still marked ${STATUS_L[s.st].toLowerCase()}`, when:s.end, go:'Update status' }))
+  const order = { red:0, amber:1, grey:2 }
+  return out.sort((a,b)=>order[a.sev]-order[b.sev] || a.when.localeCompare(b.when))
+}
+const ACTS = actions()
+const actRow = a => `<div class="row"><span class="dot" style="background:${a.sev==='red'?'var(--red)':a.sev==='amber'?'#f59e0b':'#94a3b8'}"></span><div class="main"><b>${esc(a.title)}</b><div class="sub">${a.sub}</div></div></div>`
+
+const upcomingLeave = () => leaves.filter(l=>l.type!=='OFF DAY' && l.end>=TODAY && l.start<=addD(TODAY,21))
+const month = TODAY.slice(0,7)
+const monthSites = sites.filter(s=>s.start.slice(0,7)===month || s.end.slice(0,7)===month)
+const monthDone = monthSites.filter(s=>s.st==='completed').length
+const reportsOpen = allSites.filter(s=>s.st==='completed' && ['pending','in_progress','submitted'].includes(s.rep)).length
+const todayJobs = sitesOn(TODAY)
+const onSiteToday = members.filter(m=>statusOf(m.i,TODAY).k==='site').length
+const freeToday = members.filter(m=>statusOf(m.i,TODAY).k==='free')
+const awayToday = members.filter(m=>['leave','off'].includes(statusOf(m.i,TODAY).k))
+const greet = `<div class="hello"><h1>Good morning, ${members[ME].s}</h1><p>${fmt(TODAY)} 2026 · ${todayJobs.length} site${todayJobs.length===1?'':'s'} today · ${onSiteToday} of ${members.length} people out</p></div>`
+
+const siteRow = (s,d) => { const c=crewOn(s,d); return `<div class="row"><span class="dot" style="background:${TYPE_C[s.type]}"></span><div class="main"><b>${esc(s.n)}</b><div class="sub">${esc(place(s))} · ${dayLabel(s,d)}</div><div class="crew">${crewText(c)}</div></div></div>` }
+
+/* 1 · briefing */
+function r1(){
+  const next = [1,2,3].map(n=>addD(TODAY,n)).filter(d=>dow(d)!==0)
+  $('#d1').innerHTML = greet + `
+  <section><h2>Needs attention <span class="pill ${ACTS.length?'p-red':'p-green'}">${ACTS.length||'all clear'}</span></h2>
+    ${ACTS.slice(0,6).map(a=>`<div class="line"><span class="dot" style="background:${a.sev==='red'?'var(--red)':a.sev==='amber'?'#f59e0b':'#94a3b8'};margin-top:7px"></span><div><b style="font-weight:600">${esc(a.title)}</b><small>${a.sub}</small></div></div>`).join('') || '<div class="line">Nothing to fix.</div>'}
+    ${ACTS.length>6?`<div class="line" style="color:var(--blue);font-weight:600;font-size:13px">+ ${ACTS.length-6} more</div>`:''}
+  </section>
+  <section><h2>Today</h2>
+    ${todayJobs.map(s=>`<div class="line"><span class="when">${dayLabel(s,TODAY)}</span><div><b style="font-weight:600">${esc(s.n)}</b> <span style="color:var(--muted)">· ${esc(place(s))}</span><small>${crewText(crewOn(s,TODAY))}</small></div></div>`).join('') || '<div class="line">No site work today.</div>'}
+    <div class="line"><span class="when">At store</span><div>${freeToday.map(m=>esc(m.s)).join(', ')||'—'}</div></div>
+    ${awayToday.length?`<div class="line"><span class="when">Away</span><div>${awayToday.map(m=>`${esc(m.s)} (${statusOf(m.i,TODAY).l.toLowerCase()})`).join(', ')}</div></div>`:''}
+  </section>
+  <section><h2>Next few days</h2>
+    ${next.map(d=>{const ss=sitesOn(d);return `<div class="line"><span class="when">${rel(d)}</span><div>${ss.length?ss.map(s=>`<b style="font-weight:600">${esc(s.n)}</b><small>${crewText(crewOn(s,d))}</small>`).join('<div style="height:6px"></div>'):'<span style="color:var(--faint)">No site work</span>'}</div></div>`}).join('')}
+    ${upcomingLeave().map(l=>`<div class="line"><span class="when">Leave</span><div>${esc(members[l.m].s)} · ${tc(l.type)} · ${l.start===l.end?fmt(l.start):`${short(l.start)} – ${short(l.end)}`}</div></div>`).join('')}
+  </section>
+  <section><h2>October</h2>
+    <div class="stats"><div><b class="num">${monthSites.length}</b><span>sites this month</span></div><div><b class="num">${monthDone}</b><span>completed</span></div><div><b class="num" style="color:${reportsOpen?'var(--red)':'inherit'}">${reportsOpen}</b><span>reports still open</span></div></div>
+  </section>`
+}
+
+/* 2 · today / action / next */
+function r2(){
+  const next7 = Array.from({length:7},(_,i)=>addD(TODAY,i+1)).filter(d=>dow(d)!==0)
+  $('#d2').innerHTML = greet + `
+  <div class="kpis">
+    <div class="card kpi"><b class="num">${todayJobs.length}</b><span>sites today</span></div>
+    <div class="card kpi"><b class="num">${onSiteToday}<span style="font-size:15px;color:var(--faint)"> / ${members.length}</span></b><span>people on site</span></div>
+    <div class="card kpi ${ACTS.length?'warn':''}"><b class="num">${ACTS.length}</b><span>things to do</span></div>
+    <div class="card kpi ${reportsOpen?'warn':''}"><b class="num">${reportsOpen}</b><span>reports open</span></div>
+  </div>
+  <div class="cols3">
+    <div class="card"><div class="card-h"><h3>Today</h3><a href="#">Calendar →</a></div>
+      ${todayJobs.map(s=>siteRow(s,TODAY)).join('') || '<div class="empty">No site work today.</div>'}
+      <div class="row"><div class="main"><div class="sub"><b style="color:var(--ink-2)">At store:</b> ${freeToday.map(m=>esc(m.s)).join(', ')||'—'}${awayToday.length?`<br><b style="color:var(--ink-2)">Away:</b> ${awayToday.map(m=>esc(m.s)).join(', ')}`:''}</div></div></div>
+    </div>
+    <div class="card"><div class="card-h"><h3>To do</h3><span>${ACTS.length} item${ACTS.length===1?'':'s'}</span></div>
+      ${ACTS.map(actRow).join('') || '<div class="empty">All clear.</div>'}
+    </div>
+    <div class="card"><div class="card-h"><h3>Next 7 days</h3><a href="#">Sites →</a></div>
+      ${next7.map(d=>{const ss=sitesOn(d);return ss.map(s=>`<div class="row"><div style="width:52px;flex-shrink:0;font-size:12px;color:var(--muted);font-weight:600">${DN[dow(d)]} ${dn(d)}</div><div class="main"><b>${esc(s.n)}</b><div class="sub">${crewOn(s,d).all.length?crewOn(s,d).all.map(m=>m.s).join(', '):'<span style="color:var(--red)">No crew</span>'}</div></div></div>`).join('')}).join('') || '<div class="empty">Nothing booked.</div>'}
+      ${upcomingLeave().map(l=>`<div class="row"><div style="width:52px;flex-shrink:0"><span class="pill p-grey">Leave</span></div><div class="main"><b>${esc(members[l.m].s)}</b><div class="sub">${tc(l.type)} · ${short(l.start)}${l.end!==l.start?` – ${short(l.end)}`:''}</div></div></div>`).join('')}
+    </div>
+  </div>`
+}
+
+/* 3 · action inbox */
+let tab3 = 'all'
+function r3(){
+  const groups = [['all','All'],['crew','Crew'],['report','Reports'],['schedule','Schedule']]
+  const list = ACTS.filter(a=>tab3==='all'||a.type===tab3)
+  $('#d3').innerHTML = greet + `<div class="inbox">
+    <div class="card">
+      <div class="tabs">${groups.map(([k,l])=>`<button class="${tab3===k?'on':''}" onclick="tab3='${k}';r3()">${l}<em>${k==='all'?ACTS.length:ACTS.filter(a=>a.type===k).length}</em></button>`).join('')}</div>
+      ${list.map(a=>`<div class="act"><span class="sev" style="background:${a.sev==='red'?'var(--red)':a.sev==='amber'?'#f59e0b':'#cbd5e1'}"></span><div class="main"><b>${esc(a.title)}</b><div class="sub">${a.sub}</div></div><button class="go">${a.go}</button></div>`).join('') || '<div class="empty">Nothing here — all clear.</div>'}
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:16px"><div class="card-h"><h3>Today</h3><span>${onSiteToday}/${members.length} out</span></div>
+        ${todayJobs.map(s=>siteRow(s,TODAY)).join('') || '<div class="empty">No site work today.</div>'}
+      </div>
+      <div class="card"><div class="card-h"><h3>Tomorrow</h3></div>
+        ${sitesOn(addD(TODAY,1)).map(s=>siteRow(s,addD(TODAY,1))).join('') || '<div class="empty">No site work.</div>'}
+      </div>
+    </div>
+  </div>`
+}
+
+/* 4 · week at a glance */
+let wk4 = 0
+function r4(){
+  const mon = addD(TODAY, -((dow(TODAY)+6)%7) + wk4*7)
+  const w = Array.from({length:7},(_,i)=>addD(mon,i))
+  const crewIssues = ACTS.filter(a=>a.type==='crew')
+  const others = ACTS.filter(a=>a.type!=='crew').length
+  $('#d4').innerHTML = greet + `
+  ${ACTS.length?`<div class="alertbar">⚠ ${ACTS.length} thing${ACTS.length===1?'':'s'} need attention: ${crewIssues.map(a=>`<span>${esc(a.title.replace(/^.*— /,''))}: ${a.title.startsWith('Set')?'no PIC':'no crew'}</span>`).join('')}${others?`<span>${others} report / schedule item${others===1?'':'s'}</span>`:''}</div>`:''}
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <b style="font-size:15px">${short(w[0])} – ${short(w[6])}</b>
+    <div style="display:flex;gap:6px"><button class="go" style="border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:#fff" onclick="wk4--;r4()">‹</button><button style="border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:#fff;font-size:13px;font-weight:600" onclick="wk4=0;r4()">This week</button><button style="border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:#fff" onclick="wk4++;r4()">›</button></div>
+  </div>
+  <div class="card" style="overflow-x:auto"><div class="week">
+    ${w.map(d=>{const out=members.filter(m=>statusOf(m.i,d).k==='site').length;return `<div class="dh ${d===TODAY?'today':''}"><small>${DN[dow(d)]}</small><b>${dn(d)}</b><em>${dow(d)===0?'Rest day':`${out} of ${members.length} on site`}</em></div>`}).join('')}
+    ${w.map(d=>{
+      const ss = sitesOn(d)
+      const free = dow(d)===0?[]:members.filter(m=>statusOf(m.i,d).k==='free')
+      const away = members.filter(m=>['leave','off'].includes(statusOf(m.i,d).k)&&dow(d)!==0)
+      return `<div class="col ${d===TODAY?'today':''} ${dow(d)===0?'sun':''}">
+        ${ss.map(s=>{const c=crewOn(s,d);return `<div class="wjob ${c.all.length?'':'nocrew'}" style="--c:${TYPE_C[s.type]}"><b>${esc(s.n)}</b><div class="sub">${dayLabel(s,d)}</div><div class="crew">${crewText(c)}</div></div>`}).join('') || `<div style="font-size:12px;color:var(--faint);padding:4px 0 8px">${dow(d)===0?'Sunday':'No jobs'}</div>`}
+        ${dow(d)!==0?`<div class="wfree"><b>Free:</b> ${free.map(m=>esc(m.s)).join(', ')||'nobody'}${away.length?`<br><b>Away:</b> ${away.map(m=>esc(m.s)).join(', ')}`:''}</div>`:''}
+      </div>`}).join('')}
+  </div></div>`
+}
+
+/* 5 · my day + team */
+function r5(){
+  const me = members[ME], st = statusOf(ME,TODAY)
+  const myJobs = []
+  for(let i=1;i<=30 && myJobs.length<4;i++){ const d=addD(TODAY,i); const s=statusOf(ME,d); if(s.k==='site'){ const key=s.jobs.map(j=>j.i).join(); const last=myJobs.at(-1); if(last&&last.key===key&&addD(last.to,1)===d){ last.to=d; last.s={...last.s,pic:last.s.pic||s.pic} } else myJobs.push({key,from:d,to:d,s}) } }
+  const myReports = allSites.filter(s=>s.st==='completed' && ['pending','in_progress'].includes(s.rep) && siteDates(s).some(d=>crewOn(s,d).pic.includes(me)))
+  const myLeave = leaves.filter(l=>l.m===ME && l.type!=='OFF DAY' && l.end>=TODAY)
+  const tmr = addD(TODAY,1)
+  $('#d5').innerHTML = greet + `<div class="md">
+    <div class="card me">
+      <div style="display:flex;gap:10px;align-items:center">${av(me).replace('class="av"','class="av" style="width:40px;height:40px;font-size:14px;background:'+me.color+'"')}<div><b style="font-size:15px">${esc(me.f)}</b><div style="font-size:12.5px;color:var(--muted)">Your day</div></div></div>
+      <div class="now"><small>Today</small><b>${esc(statusText(st))}</b>${st.k==='site'?`<div class="sub">${st.jobs.map(s=>esc(place(s))+' · '+dayLabel(s,TODAY)).join('<br>')}</div>`:''}</div>
+      <h4>Your next jobs</h4>
+      ${myJobs.map(j=>`<div class="li"><span>${esc(j.s.jobs.map(x=>x.n).join(' + '))}${j.s.pic?' <span class="pill p-blue">PIC</span>':''}</span><span>${j.from===j.to?rel(j.from):`${short(j.from)} – ${short(j.to)}`}</span></div>`).join('') || '<div class="li"><span style="color:var(--faint)">Nothing booked</span></div>'}
+      <h4>Reports you owe</h4>
+      ${myReports.map(s=>`<div class="li"><span>${esc(s.n)}</span><span class="pill p-amber">${s.rep==='pending'?'Not started':'In progress'}</span></div>`).join('') || '<div class="li"><span style="color:var(--green)">None — all done</span></div>'}
+      <h4>Your leave</h4>
+      ${myLeave.map(l=>`<div class="li"><span>${tc(l.type)}</span><span>${l.start===l.end?fmt(l.start):`${short(l.start)} – ${short(l.end)}`}</span></div>`).join('') || '<div class="li"><span style="color:var(--faint)">None booked</span></div>'}
+    </div>
+    <div>
+      <div class="card roster" style="margin-bottom:16px"><div class="card-h"><h3>Team</h3><a href="#">Team page →</a></div>
+        <table><thead><tr><th>Member</th><th>Today</th><th>Tomorrow</th></tr></thead><tbody>
+        ${members.map(m=>{const a=statusOf(m.i,TODAY), b=statusOf(m.i,tmr); const cell=s=>s.k==='site'?`${esc(statusText(s))}`:`<span class="muted">${s.l}</span>`; return `<tr><td><div class="who">${av(m)}${esc(m.s)}</div></td><td>${cell(a)}</td><td>${cell(b)}</td></tr>`}).join('')}
+        </tbody></table>
+      </div>
+      <div class="card"><div class="card-h"><h3>To do</h3><span>admin · ${ACTS.length} item${ACTS.length===1?'':'s'}</span></div>
+        ${ACTS.map(actRow).join('') || '<div class="empty">All clear.</div>'}
+      </div>
+    </div>
+  </div>`
+}
+
+r1(); r2(); r3(); r4(); r5()
+document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===b))
+  document.querySelectorAll('.concept').forEach(c=>c.classList.toggle('on',c.id==='c'+b.dataset.c))
+  window.scrollTo({top:0})
+})
+</script>
+</body>
+</html>
