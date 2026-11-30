@@ -90,6 +90,8 @@ export function StockTake({ data, memberId, onChanged }) {
 
   function onScan(tag) {
     const it = data.items.find(i => i.tag === tag)
+    const c = !it && data.consumables.find(x => x.code && x.code.toUpperCase() === tag)
+    if (c) return toast(`${c.name}: type how many you counted under Consumables count below`, { tone: 'warn' })
     if (!it) return toast(`No item ${tag}`, { tone: 'err' })
     if (it.status !== 'store') toast(`${tag} is recorded as ${ITEM_STATUS[it.status]?.label.toLowerCase()} — check its record`, { tone: 'warn' })
     else { setFound(p => new Set(p).add(it.id)); toast(`${tag} found`, { ms: 1200 }) }

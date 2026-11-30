@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Minus, Pencil, Plus, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Minus, Pencil, Plus, QrCode, SlidersHorizontal, X } from 'lucide-react'
 import { Button, StatusBadge } from '../../components/ui'
 import { supabase } from '../../supabase'
 import { MOVE_LABEL, USED_KINDS, catLabel, consOutOf, fmtDate, fmtTime, isLow, rm } from './invModel'
@@ -58,6 +58,7 @@ export default function ConsDrawer({ consumable: c, data, ui, onClose }) {
           {out.length > 0 && <Button icon={ArrowDownLeft} onClick={() => ui.move({ mode: 'in', consReturn: out.map(o => ({ id: c.id, siteId: o.site_id })) })}>Return</Button>}
           <Button icon={Minus} onClick={() => ui.form({ type: 'stock', consumable: c, mode: 'used' })}>Use</Button>
           <Button icon={Plus} onClick={() => ui.form({ type: 'stock', consumable: c, mode: 'restock' })}>Restock</Button>
+          <Button icon={QrCode} disabled={!c.code} title={c.code ? 'Print a QR label' : 'Give it a Product ID first (Edit)'} onClick={() => ui.consLabels([c])}>Label</Button>
           <Button icon={SlidersHorizontal} onClick={() => ui.form({ type: 'stock', consumable: c, mode: 'adjust' })}>Adjust</Button>
           <Button icon={Pencil} onClick={() => ui.form({ type: 'consumable', consumable: c })}>Edit</Button>
         </div>

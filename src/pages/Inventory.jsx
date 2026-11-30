@@ -22,7 +22,7 @@ import MoveModal from './inventory/MoveModal'
 import PrintList from './inventory/PrintList'
 import { QrLabels, QrScanner } from './inventory/QrTools'
 import { MoveLog, Reports, StockTake } from './inventory/Records'
-import { isLow, isOut, isOverdue, loadInventory, planState, runReminders, todayIso } from './inventory/invModel'
+import { consLabel, isLow, isOut, isOverdue, loadInventory, planState, runReminders, todayIso } from './inventory/invModel'
 import './Inventory.css'
 
 // Inventory — everything the team owns: equipment out at which site, maintenance, consumables.
@@ -103,6 +103,7 @@ export default function Inventory() {
     move: initial => setMove(initial || {}),
     form: f => setForm(f),
     labels: items => setLabels(items),
+    consLabels: list => setLabels(list.filter(c => c.code).map(consLabel)),
     warn: msg => toast(msg, { tone: 'warn' }),
     tab: key => setTab(key),
     // Open the Equipment list pre-filtered, e.g. { q: 'GPR SIR-4000', status: 'store' }
@@ -130,13 +131,18 @@ export default function Inventory() {
 
   function onScan(tag) {
     const it = data?.items.find(i => i.tag === tag)
-    if (!it) return toast(`No item with tag ${tag}`, { tone: 'err' })
+    const c = !it && codeCons(tag)
+    if (!it && !c) return toast(`No item with tag ${tag}`, { tone: 'err' })
     setScan(false)
-    setDrawerId(it.id)
+    if (it) setDrawerId(it.id); else setConsId(c.id)
   }
 
   const missingTables = error && /relation .* does not exist|schema cache|inv_/i.test(error.message || '')
   const drawerItem = data && (drawerId ? data.items.find(i => i.id === drawerId) : wantTag ? data.items.find(i => i.tag === wantTag) : null)
+  // A consumable's QR label carries its Product ID (code) the same way
+  const codeCons = code => data?.consumables.find(c => c.code && c.code.toUpperCase() === code)
+  const wantCons = data && wantTag && !drawerItem && !drawerId ? codeCons(wantTag) : null
+  const drawerCons = data && (consId ? data.consumables.find(c => c.id === consId) : wantCons)
 
   return (
     <Page className={data ? 'iv iv-lock' : 'iv'}>
@@ -165,7 +171,7 @@ export default function Inventory() {
       />
 
       {loading && !data && <Card><LoadingState rows={6} /></Card>}
-      {wantTag && data && !drawerItem && <div className="iv-warn" style={{ marginBottom: 12 }}>No item with tag <b>{wantTag}</b>. <button className="iv-link" onClick={closeDrawer}>Dismiss</button></div>}
+      {wantTag && data && !drawerItem && !wantCons && <div className="iv-warn" style={{ marginBottom: 12 }}>No item with tag <b>{wantTag}</b>. <button className="iv-link" onClick={closeDrawer}>Dismiss</button></div>}
       {error && !data && (missingTables
         ? <Card><ErrorState title="Inventory isn't set up yet" onRetry={reload}>Run <b>sql/setup-inventory.sql</b> in Supabase (SQL Editor → New query → Run), then try again.</ErrorState></Card>
         : <Card><ErrorState onRetry={reload}>{error.message}</ErrorState></Card>)}
@@ -205,12 +211,12 @@ export default function Inventory() {
         </>
       )}
 
-      {consId && data && data.consumables.find(c => c.id === consId) && <ConsDrawer consumable={data.consumables.find(c => c.id === consId)} data={data} ui={ui} onClose={() => setConsId(null)} />}
+      {drawerCons && <ConsDrawer consumable={drawerCons} data={data} ui={ui} onClose={() => { setConsId(null); if (wantCons) closeDrawer() }} />}
       {drawerItem && <ItemDrawer item={drawerItem} data={data} memberId={memberId} isAdmin={isZairul} ui={ui} onClose={closeDrawer} onChanged={reload} />}
       {move && data && <MoveModal data={data} memberId={memberId} initial={move} onClose={() => setMove(null)} onSaved={done} />}
       {form && data && <FormSwitch form={form} data={data} memberId={memberId} isAdmin={isZairul} onClose={() => setForm(null)} onSaved={done} />}
       {labels && <QrLabels items={labels} onClose={() => setLabels(null)} />}
-      {printOpen && data && <PrintList data={data} onClose={() => setPrintOpen(false)} onLabels={items => { setPrintOpen(false); setLabels(items) }} />}
+      {printOpen && data && <PrintList data={data} onClose={() => setPrintOpen(false)} onLabels={items => { setPrintOpen(false); setLabels(items) }} onConsLabels={list => { setPrintOpen(false); ui.consLabels(list) }} />}
       {scan && <QrScanner onResult={onScan} onClose={() => setScan(false)} />}
     </Page>
   )

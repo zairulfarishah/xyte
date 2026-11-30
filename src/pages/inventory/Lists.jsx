@@ -114,6 +114,7 @@ export function Consumables({ data, ui }) {
           <SearchInput value={q} onChange={setQ} placeholder="Search Product ID, description…" />
           <Select value={cat} onChange={setCat} active={!!cat} options={[{ value: '', label: 'All categories' }, ...catOptions()]} />
           <button type="button" className={`iv-chipbtn${lowOnly ? ' on' : ''}`} onClick={() => setLowOnly(v => !v)}>Low stock only</button>
+          {rows.some(c => c.code) && <Button size="sm" icon={QrCode} title="QR labels for the consumables listed (those with a Product ID)" onClick={() => ui.consLabels(rows)}>Labels ({rows.filter(c => c.code).length})</Button>}
         </FilterBar>
         {rows.length === 0 ? (
           <EmptyState icon={Boxes} title={data.consumables.length ? 'Nothing matches' : 'No consumables yet'}

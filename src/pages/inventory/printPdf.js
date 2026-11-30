@@ -35,7 +35,7 @@ export function labelGeometry(sizeMm) {
   return { w: sizeMm, h, margin, gap, pad, qr, tag, small, cols, rows, perPage: cols * rows }
 }
 
-// labels: [{ tag, name, serial, png (data URL) }]
+// labels: [{ tag, name, line3 (S/N or consumable info), png (data URL) }]
 export async function buildLabelsPdf(labels, sizeMm) {
   const pdf = await PDFDocument.create()
   pdf.setTitle('QR labels')
@@ -67,9 +67,10 @@ export async function buildLabelsPdf(labels, sizeMm) {
     centre(page, fit(l.tag, bold, g.tag, maxW), x, g.w, pageY(ty), bold, g.tag, INK)
     ty += g.small * 1.3 * PT_MM + g.tag * 0.25 * PT_MM
     centre(page, fit(l.name, reg, g.small, maxW), x, g.w, pageY(ty), reg, g.small, GREY)
-    if (l.serial) {
+    if (l.line3) {
       ty += g.small * 1.3 * PT_MM
-      centre(page, fit(`S/N: ${l.serial}`, mono, g.small, maxW), x, g.w, pageY(ty), mono, g.small, INK)
+      const sn = l.line3.startsWith('S/N')
+      centre(page, fit(l.line3, sn ? mono : reg, g.small, maxW), x, g.w, pageY(ty), sn ? mono : reg, g.small, sn ? INK : GREY)
     }
   }
   return pdf.save()

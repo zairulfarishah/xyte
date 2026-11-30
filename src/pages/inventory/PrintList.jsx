@@ -7,7 +7,7 @@ const STATUS_PICK = [['', 'All'], ['store', 'In store'], ['site', 'At sites'], [
 
 // Print the inventory as a PDF (A4 landscape): equipment and / or consumables, filtered and grouped,
 // optionally with tick boxes and a sign-off line for a physical stock check.
-export default function PrintList({ data, onClose, onLabels }) {
+export default function PrintList({ data, onClose, onLabels, onConsLabels }) {
   const [eq, setEq] = useState(true)
   const [cons, setCons] = useState(true)
   const [status, setStatus] = useState('')
@@ -143,9 +143,10 @@ export default function PrintList({ data, onClose, onLabels }) {
           Stock check sheet — add Found / Counted and Remarks columns, and a sign-off line
         </label>
         <p className="iv-print-note">A4 landscape PDF. Open it and print, or send it as it is.</p>
-        {eq && items.length > 0 && (
-          <div>
-            <Button icon={QrCode} onClick={() => onLabels(items)}>QR labels for these {items.length} items</Button>
+        {((eq && items.length > 0) || (cons && consumables.some(c => c.code))) && (
+          <div className="iv-print-row">
+            {eq && items.length > 0 && <Button icon={QrCode} onClick={() => onLabels(items)}>QR labels · {items.length} equipment</Button>}
+            {cons && consumables.some(c => c.code) && <Button icon={QrCode} onClick={() => onConsLabels(consumables)}>QR labels · {consumables.filter(c => c.code).length} consumables</Button>}
           </div>
         )}
       </div>

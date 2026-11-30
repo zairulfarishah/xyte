@@ -190,7 +190,10 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
   )
 }
 
-// QR labels as an A4 PDF: each holds a link to the item, its tag, name and serial number.
+// Third label line: serial number for equipment, unit / store spot for consumables
+const line3 = it => (it.serial_no ? `S/N: ${it.serial_no}` : it.extra || '')
+
+// QR labels as an A4 PDF: each holds a link to the item (equipment or consumable), its tag, name and serial number.
 // The chosen size decides how many fit across and down the sheet.
 const LABEL_MM = { s: 30, m: 45, l: 62 }
 export function QrLabels({ items, onClose }) {
@@ -220,7 +223,7 @@ export function QrLabels({ items, onClose }) {
     setBusy(true); setErr('')
     try {
       const { buildLabelsPdf, downloadPdf } = await import('./printPdf')
-      const bytes = await buildLabelsPdf(items.map(it => ({ tag: it.tag, name: it.name, serial: it.serial_no, png: codes[it.id] })), LABEL_MM[size])
+      const bytes = await buildLabelsPdf(items.map(it => ({ tag: it.tag, name: it.name, line3: line3(it), png: codes[it.id] })), LABEL_MM[size])
       downloadPdf(bytes, `QR-labels-${LABEL_MM[size]}mm-${items.length}.pdf`)
     } catch (e) {
       setErr(`Could not make the PDF: ${e.message || e}`)
@@ -253,7 +256,7 @@ export function QrLabels({ items, onClose }) {
           <div key={it.id} className="iv-label">
             {codes[it.id] ? <img src={codes[it.id]} alt={`QR for ${it.tag}`} /> : <div className="x-skel" style={{ aspectRatio: '1', height: 'auto' }} />}
             <b>{it.tag}</b><span>{it.name}</span>
-            {it.serial_no && <span className="iv-label-sn">S/N: {it.serial_no}</span>}
+            {line3(it) && <span className={it.serial_no ? 'iv-label-sn' : ''}>{line3(it)}</span>}
           </div>
         ))}
       </div>

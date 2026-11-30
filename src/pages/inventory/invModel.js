@@ -570,6 +570,8 @@ const LIVE_URL = 'https://xyte.vercel.app'
 const isLocalHost = h => /^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.endsWith('.local')
 const appOrigin = () => (isLocalHost(window.location.hostname) ? LIVE_URL : window.location.origin)
 export const itemLink = tag => `${appOrigin()}/inventory?item=${encodeURIComponent(tag)}`
+// A consumable as a QR label: just its Product ID (code) and name
+export const consLabel = c => ({ id: c.id, tag: String(c.code).toUpperCase(), name: c.name })
 export function tagFromScan(text) {
   const raw = String(text || '').trim()
   try {
