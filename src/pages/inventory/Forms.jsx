@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { ImagePlus, Paperclip } from 'lucide-react'
+import { Camera, ImagePlus, Paperclip } from 'lucide-react'
 import { Button, Field, Modal } from '../../components/ui'
 import { toast } from '../../utils/toast'
 import {
@@ -37,6 +37,8 @@ function useSave(onDone) {
   return { busy, error, setError, run }
 }
 
+// Two ways in: pick a file from the phone/PC, or (when images are allowed) open the
+// back camera straight away. On a PC the Camera button just opens the file picker.
 export function FileButton({ label, accept = 'image/*', folder, onUploaded, icon: Icon = ImagePlus }) {
   const [busy, setBusy] = useState(false)
   async function pick(e) {
@@ -47,11 +49,20 @@ export function FileButton({ label, accept = 'image/*', folder, onUploaded, icon
     try { onUploaded(await uploadFile(file, folder), file.name) } catch (err) { toast(`Upload failed: ${err.message}`, { tone: 'err' }) }
     setBusy(false)
   }
+  const btn = 'x-btn x-btn-secondary x-btn-sm'
   return (
-    <label className="x-btn x-btn-secondary x-btn-sm" style={{ cursor: 'pointer' }}>
-      <Icon />{busy ? 'Uploading…' : label}
-      <input type="file" accept={accept} hidden onChange={pick} disabled={busy} />
-    </label>
+    <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+      <label className={btn} style={{ cursor: busy ? 'default' : 'pointer' }}>
+        <Icon />{busy ? 'Uploading…' : label}
+        <input type="file" accept={accept} hidden onChange={pick} disabled={busy} />
+      </label>
+      {accept.includes('image') && !busy && (
+        <label className={btn} style={{ cursor: 'pointer' }}>
+          <Camera />Camera
+          <input type="file" accept="image/*" capture="environment" hidden onChange={pick} />
+        </label>
+      )}
+    </span>
   )
 }
 
