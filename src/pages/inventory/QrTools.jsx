@@ -190,49 +190,64 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
   )
 }
 
-// Printable QR labels: each holds a link to the item, its tag and name.
+// QR labels as an A4 PDF: each holds a link to the item, its tag, name and serial number.
+// The chosen size decides how many fit across and down the sheet.
+const LABEL_MM = { s: 30, m: 45, l: 62 }
 export function QrLabels({ items, onClose }) {
   const [codes, setCodes] = useState({})
   const [size, setSize] = useState('m')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [geo, setGeo] = useState(null)
 
   useEffect(() => {
     let alive = true
     import('qrcode').then(async ({ default: QRCode }) => {
       const out = {}
-      for (const it of items) out[it.id] = await QRCode.toDataURL(itemLink(it.tag), { margin: 1, width: 360, errorCorrectionLevel: 'M' })
+      for (const it of items) out[it.id] = await QRCode.toDataURL(itemLink(it.tag), { margin: 1, width: 600, errorCorrectionLevel: 'M' })
       if (alive) setCodes(out)
     })
     return () => { alive = false }
   }, [items])
 
-  function print() {
-    const mm = { s: 30, m: 45, l: 62 }[size]
-    const cells = items.map(it => `<div class="l"><img src="${codes[it.id] || ''}"><b>${esc(it.tag)}</b><span>${esc(it.name)}</span>${it.serial_no ? `<span class="sn">S/N: ${esc(it.serial_no)}</span>` : ''}</div>`).join('')
-    const w = window.open('', '_blank')
-    if (!w) return
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR labels</title><style>
-      @page{margin:8mm} body{margin:0;font-family:Arial,sans-serif}
-      .g{display:flex;flex-wrap:wrap;gap:4mm}
-      .l{width:${mm}mm;border:0.3mm dashed #999;padding:2mm;text-align:center;break-inside:avoid}
-      .l img{width:100%;display:block} .l b{display:block;font-size:${mm / 3.4}pt;margin-top:1mm}
-      .l span{display:block;font-size:${Math.max(6, mm / 6)}pt;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .l .sn{font-family:'Courier New',monospace;font-weight:bold;color:#000;margin-top:0.5mm}
-    </style></head><body><div class="g">${cells}</div></body></html>`)
-    w.document.close()
-    // QR images are data URLs, so they are drawn almost at once
-    setTimeout(() => { w.focus(); w.print() }, 300)
+  useEffect(() => {
+    let alive = true
+    import('./printPdf').then(m => { if (alive) setGeo(m.labelGeometry(LABEL_MM[size])) })
+    return () => { alive = false }
+  }, [size])
+
+  async function makePdf() {
+    setBusy(true); setErr('')
+    try {
+      const { buildLabelsPdf, downloadPdf } = await import('./printPdf')
+      const bytes = await buildLabelsPdf(items.map(it => ({ tag: it.tag, name: it.name, serial: it.serial_no, png: codes[it.id] })), LABEL_MM[size])
+      downloadPdf(bytes, `QR-labels-${LABEL_MM[size]}mm-${items.length}.pdf`)
+    } catch (e) {
+      setErr(`Could not make the PDF: ${e.message || e}`)
+    } finally { setBusy(false) }
   }
 
   const ready = items.every(it => codes[it.id])
+  const pages = geo ? Math.ceil(items.length / geo.perPage) : 0
   return (
     <Modal title={`QR labels · ${items.length} item${items.length === 1 ? '' : 's'}`} size="lg" onClose={onClose}
-      footer={<><Button onClick={onClose}>Close</Button><Button variant="primary" icon={Printer} disabled={!ready} onClick={print}>{ready ? 'Print' : 'Making codes…'}</Button></>}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
+      footer={<>
+        {err && <span className="iv-err-inline">{err}</span>}
+        <Button onClick={onClose}>Close</Button>
+        <Button variant="primary" icon={Printer} disabled={!ready || busy} onClick={makePdf}>{!ready ? 'Making codes…' : busy ? 'Making PDF…' : 'Download PDF'}</Button>
+      </>}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, color: 'var(--x-ink-3)' }}>Label size</span>
         {[['s', 'Small 30 mm'], ['m', 'Medium 45 mm'], ['l', 'Large 62 mm']].map(([k, l]) => (
           <button key={k} type="button" className={`iv-chipbtn${size === k ? ' on' : ''}`} onClick={() => setSize(k)}>{l}</button>
         ))}
       </div>
+      {geo && (
+        <p className="iv-label-fit">
+          A4 sheet: <b>{geo.cols} across × {geo.rows} down = {geo.perPage} labels per page</b> · {items.length} label{items.length === 1 ? '' : 's'} → <b>{pages} page{pages === 1 ? '' : 's'}</b>.
+          Print at <b>100% / Actual size</b> (not "Fit to page") so labels come out exactly {LABEL_MM[size]} mm.
+        </p>
+      )}
       <div className="iv-labels">
         {items.map(it => (
           <div key={it.id} className="iv-label">
@@ -245,5 +260,3 @@ export function QrLabels({ items, onClose }) {
     </Modal>
   )
 }
-
-const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))

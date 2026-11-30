@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowDownLeft, ArrowUp, ArrowUpRight, Boxes, CalendarClock, ChevronDown, ChevronRight, FileSpreadsheet, Tags, MapPin, Package, Plus, QrCode,
+  AlertTriangle, ArrowDownLeft, ArrowUp, ArrowUpRight, Boxes, CalendarClock, ChevronDown, ChevronRight, FileSpreadsheet, Tags, MapPin, Package, Plus, Printer, QrCode,
   Warehouse, Wrench,
 } from 'lucide-react'
 import { Button, Card, ErrorState, LoadingState, Page, PageHeader, Tabs } from '../components/ui'
@@ -19,6 +19,7 @@ import ConsDrawer from './inventory/ConsDrawer'
 import ItemDrawer from './inventory/ItemDrawer'
 import { Consumables, Register } from './inventory/Lists'
 import MoveModal from './inventory/MoveModal'
+import PrintList from './inventory/PrintList'
 import { QrLabels, QrScanner } from './inventory/QrTools'
 import { MoveLog, Reports, StockTake } from './inventory/Records'
 import { isLow, isOut, isOverdue, loadInventory, planState, runReminders, todayIso } from './inventory/invModel'
@@ -62,6 +63,7 @@ export default function Inventory() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on arrival
   const [form, setForm] = useState(null)
   const [labels, setLabels] = useState(null)
+  const [printOpen, setPrintOpen] = useState(false)
   const [scan, setScan] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [listInit, setListInit] = useState(null)
@@ -144,6 +146,7 @@ export default function Inventory() {
         actions={data && (
           <>
             <Button icon={QrCode} onClick={() => setScan(true)}>Scan</Button>
+            <Button icon={Printer} onClick={() => setPrintOpen(true)}>Print</Button>
             <div ref={addRef} className="iv-addmenu">
               <Button icon={Plus} onClick={() => setAddOpen(o => !o)} aria-expanded={addOpen}>Add <ChevronDown size={14} /></Button>
               {addOpen && (
@@ -207,6 +210,7 @@ export default function Inventory() {
       {move && data && <MoveModal data={data} memberId={memberId} initial={move} onClose={() => setMove(null)} onSaved={done} />}
       {form && data && <FormSwitch form={form} data={data} memberId={memberId} isAdmin={isZairul} onClose={() => setForm(null)} onSaved={done} />}
       {labels && <QrLabels items={labels} onClose={() => setLabels(null)} />}
+      {printOpen && data && <PrintList data={data} onClose={() => setPrintOpen(false)} onLabels={items => { setPrintOpen(false); setLabels(items) }} />}
       {scan && <QrScanner onResult={onScan} onClose={() => setScan(false)} />}
     </Page>
   )
