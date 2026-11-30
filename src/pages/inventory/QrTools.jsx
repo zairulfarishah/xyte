@@ -15,6 +15,7 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
   const [last, setLast] = useState('')
   const [manual, setManual] = useState('')
   const [found, setFound] = useState(null) // { tag, info } waiting for Add / Cancel
+  const [diag, setDiag] = useState('') // small "still scanning" line, so a stall can be seen
   const lastRef = useRef({ text: '', at: 0 })
   const pausedRef = useRef(false)
   const resultRef = useRef(onResult)
@@ -26,8 +27,10 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
     if (!tag) return
     setLast(tag)
     if (!confirm) { resultRef.current(tag); return }
+    let info
+    try { info = confirm(tag) } catch (err) { info = { title: tag, warn: `Couldn't read this item: ${err.message || err}`, canAdd: false } }
     pausedRef.current = true
-    setFound({ tag, info: confirm(tag) })
+    setFound({ tag, info })
   }
   useEffect(() => { handleRef.current = handle })
 
@@ -41,18 +44,45 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
 
   useEffect(() => {
     let stream, timer, stopped = false, n = 0
+    let lastTime = -1, stuckSince = 0, restarting = false, everMoved = false
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
+
+    // Ask for a sharp picture: small labels need the pixels
+    async function openCamera() {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
+      if (stopped) { s.getTracks().forEach(t => t.stop()); return }
+      stream?.getTracks().forEach(t => t.stop())
+      stream = s
+      try { await s.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }) } catch { /* phone decides focus */ }
+      const v = videoRef.current
+      v.srcObject = s
+      await v.play()
+      lastTime = -1; stuckSince = 0; everMoved = false
+    }
+
+    // iPhone Safari can pause or freeze the camera picture (e.g. after a tap). A frozen picture
+    // keeps showing the label just added, so nothing new is ever read — wake it, or reopen it.
+    async function keepAlive(v) {
+      const track = stream?.getVideoTracks()[0]
+      const now = Date.now()
+      if (v.paused) v.play().catch(() => {})
+      if (v.currentTime !== lastTime) { if (lastTime >= 0) everMoved = true; lastTime = v.currentTime; stuckSince = 0; return true }
+      if (!everMoved) return true // this browser doesn't move the clock on a live camera — can't tell, so just read
+      if (!stuckSince) stuckSince = now
+      if (!restarting && (track?.readyState === 'ended' || now - stuckSince > 1500)) {
+        restarting = true
+        try { await openCamera() } catch { /* tried; next tick tries again */ }
+        restarting = false
+      }
+      return false
+    }
+
     async function start() {
       try {
-        // Ask for a sharp picture: small labels need the pixels
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
-        if (stopped) { stream.getTracks().forEach(t => t.stop()); return }
-        const track = stream.getVideoTracks()[0]
-        try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }) } catch { /* phone decides focus */ }
+        await openCamera()
+        if (stopped) return
         const v = videoRef.current
-        v.srcObject = stream
-        await v.play()
 
         // The phone's own QR reader (Android Chrome) is far quicker and surer; jsQR is the fallback (iPhone)
         let detector = null
@@ -76,23 +106,31 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
           return jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' })?.data
         }
 
+        // a slow native read must never hang the loop
+        const detect = () => Promise.race([detector.detect(v), new Promise(r => setTimeout(() => r([]), 800))])
+
+        // Whatever happens inside, the next check is always booked
         const tick = async () => {
           if (stopped) return
-          if (v.videoWidth && !pausedRef.current) {
-            n++
-            let text
-            try { text = detector ? (await detector.detect(v))[0]?.rawValue : readJs() } catch { text = null }
-            if (text && !stopped && !pausedRef.current) {
-              const tag = tagFromScan(text)
-              const now = Date.now()
-              // the same label stays in view for a while — only count it again after 3 s
-              if (tag && (tag !== lastRef.current.text || now - lastRef.current.at > 3000)) {
-                lastRef.current = { text: tag, at: now }
-                navigator.vibrate?.(60)
-                handleRef.current(tag)
+          try {
+            const live = await keepAlive(v)
+            if (live && v.videoWidth && !pausedRef.current) {
+              n++
+              if (n % 8 === 0) setDiag(`${detector ? 'Phone reader' : 'Web reader'} · ${n} checks`)
+              let text
+              try { text = detector ? (await detect())[0]?.rawValue : readJs() } catch { text = null }
+              if (text && !stopped && !pausedRef.current) {
+                const tag = tagFromScan(text)
+                const now = Date.now()
+                // the same label stays in view for a while — only count it again after 3 s
+                if (tag && (tag !== lastRef.current.text || now - lastRef.current.at > 3000)) {
+                  lastRef.current = { text: tag, at: now }
+                  navigator.vibrate?.(60)
+                  handleRef.current(tag)
+                }
               }
             }
-          }
+          } catch { /* keep scanning */ }
           if (!stopped) timer = setTimeout(tick, 120)
         }
         tick()
@@ -140,7 +178,7 @@ export function QrScanner({ onResult, onClose, title = 'Scan QR label', keepOpen
           </div>
         )}
       </div>
-      {last && !found && <p className="iv-scan-last">Read: <b>{last}</b></p>}
+      {(last || diag) && !found && <p className="iv-scan-last">{last && <>Read: <b>{last}</b></>}<span className="iv-scan-diag">{diag}</span></p>}
       <div className="iv-scan-alt">
         <label className="x-btn x-btn-secondary"><Camera />Photo of label<input type="file" accept="image/*" capture="environment" hidden onChange={fromPhoto} /></label>
         <form onSubmit={e => { e.preventDefault(); if (manual.trim()) { handle(manual.trim().toUpperCase()); setManual('') } }} style={{ display: 'flex', gap: 8, flex: 1 }}>

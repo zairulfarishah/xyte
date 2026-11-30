@@ -166,7 +166,9 @@
 .iv-scan-box i { width: 54%; aspect-ratio: 1; border: 2px dashed rgba(255,255,255,.7); border-radius: 8px; }
 .iv-scan-tip { position: absolute; left: 0; right: 0; top: 8px; text-align: center; color: #fff; font-size: 12px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.7); pointer-events: none; }
 .iv-scan-err { color: #fff; font-size: 13px; padding: 20px; text-align: center; margin: 0; }
-.iv-scan-last { margin: 10px 0 0; font-size: 13px; color: var(--x-ink-2); }
+.iv-scan-last { margin: 10px 0 0; font-size: 13px; color: var(--x-ink-2); display: flex; gap: 10px; align-items: baseline; }
+.iv-scan-last b { margin-left: 4px; }
+.iv-scan-diag { margin-left: auto; font-size: 11px; color: var(--x-ink-3); }
 .iv-scan-alt { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 /* Scanned item: shown over the camera until Add / Cancel */
 .iv-scan-hit { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: x-fade .15s ease; }
