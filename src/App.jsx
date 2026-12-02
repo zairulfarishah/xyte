@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import { BrowserRouter, Routes, Route, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   Search, Bell, X, MapPin, Users, Plus, LogOut, Home, Clock, MessageSquare,
-  FileText, Receipt, CheckSquare, FolderOpen, BarChart3, Settings, LayoutGrid, Coffee, Sparkles, Cable, Crosshair, LayoutTemplate, LayoutDashboard, ChevronDown, Package,
+  FileText, Receipt, CheckSquare, FolderOpen, BarChart3, Settings, LayoutGrid, Coffee, Sparkles, Cable, Crosshair, LayoutTemplate, LayoutDashboard, ChevronDown, Package, Monitor,
 } from 'lucide-react'
 import { supabase } from './supabase'
 import DailyCard from './components/DailyCard'
@@ -106,6 +106,38 @@ const NAV = [
     ],
   },
 ]
+
+// Pages that only open on a PC. On a phone they drop out of the menu, and opening one
+// by link shows a "use a PC" card instead.
+const PC_ONLY = [
+  '/reports', '/report-builder', '/claim', '/library',
+  '/pt-mapper', '/scan-points', '/layout',
+  '/statistics', '/5s', '/settings',
+]
+const isPcOnly = pathname => PC_ONLY.some(p => pathname === p || pathname.startsWith(p + '/'))
+
+function PcOnlyNotice() {
+  const navigate = useNavigate()
+  return (
+    <div style={{ minHeight: 'calc(100vh - 140px)', display: 'grid', placeItems: 'center', padding: '24px 16px' }}>
+      <div style={{ background: 'white', borderRadius: '16px', padding: '28px 22px', maxWidth: '340px', width: '100%', textAlign: 'center', boxShadow: '0 1px 3px rgba(15,23,42,.08)' }}>
+        <div style={{ width: '52px', height: '52px', borderRadius: '14px', background: '#e6f6f4', color: '#0f9488', display: 'grid', placeItems: 'center', margin: '0 auto 14px' }}>
+          <Monitor size={26} />
+        </div>
+        <p style={{ fontWeight: '700', fontSize: '16px', color: '#0f172a' }}>Open this on a PC</p>
+        <p style={{ fontSize: '13px', color: '#64748b', marginTop: '6px', lineHeight: 1.5 }}>
+          This page has more settings and works best on a bigger screen.
+        </p>
+        <button
+          onClick={() => navigate('/')}
+          style={{ marginTop: '18px', width: '100%', padding: '11px', border: 'none', borderRadius: '10px', background: '#0f9488', color: 'white', fontWeight: '700', fontSize: '14px', cursor: 'pointer' }}
+        >
+          Back to Home
+        </button>
+      </div>
+    </div>
+  )
+}
 
 const isOn = (item, pathname) => item.match
   ? item.match.some(p => pathname === p || pathname.startsWith(p + '/'))
@@ -398,7 +430,11 @@ function AppShell() {
   const adminBadges = useAdminBadges(isZairul, location.pathname)
   usePrefetchPages(user)
   const badges = { ...adminBadges, '/feed': feedUnread }
-  const nav = NAV.filter(item => !item.adminOnly || isZairul)
+  // On a phone, drop PC-only pages (and any group left empty)
+  const nav = NAV
+    .filter(item => !item.adminOnly || isZairul)
+    .map(item => (isMobile && item.items) ? { ...item, items: item.items.filter(i => !isPcOnly(i.to)) } : item)
+    .filter(item => !isMobile || (item.items ? item.items.length > 0 : !isPcOnly(item.to)))
   // Phone bar holds the everyday pages; everything else is under "More"
   const BAR = ['/', '/sites', '/inventory', '/timecard']
   const moreItems = nav.flatMap(item => item.items ? [{ heading: item.label }, ...item.items] : (BAR.includes(item.to) ? [] : [item]))
@@ -659,6 +695,7 @@ function AppShell() {
 
       <main className="xt-main" style={{ flex: 1, minWidth: 0 }}>
         <Suspense fallback={<PageLoader />}>
+          {isMobile && isPcOnly(location.pathname) ? <PcOnlyNotice /> : (
           <Routes>
             <Route path="/" element={SHOW_OFFICE_HOME ? <Office /> : <Dashboard />} />
             <Route path="/office" element={SHOW_OFFICE_HOME ? <Office /> : <Navigate to="/" replace />} />
@@ -687,6 +724,7 @@ function AppShell() {
             <Route path="/scan-points" element={<ScanMarker />} />
             <Route path="/layout" element={<Layout />} />
           </Routes>
+          )}
         </Suspense>
       </main>
       </div>

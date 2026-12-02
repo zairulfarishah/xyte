@@ -578,3 +578,64 @@
 .ivc-site i { font-style: normal; font-size: 11.5px; color: var(--x-ink-3); margin-left: auto; }
 .ivc-qty input::placeholder { color: #b3bdca; font-weight: 500; }
 .ivc [hidden] { display: none !important; }
+
+/* ── Phone layout (≤768px): big actions, stat row, 3 views, cards, bottom-sheet panels ── */
+.iv-pacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.iv-pacts button { height: 64px; border-radius: 14px; border: 1px solid var(--x-border); background: #fff; color: var(--x-ink); font: inherit; font-size: 13px; font-weight: 600;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.iv-pacts button.pri { background: var(--x-orange); border-color: var(--x-orange); color: #fff; }
+.iv-pacts button:active { transform: scale(.97); }
+.iv-pstats { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 0 16px; }
+.iv-pstats::-webkit-scrollbar { display: none; }
+.iv-pstats button { flex: none; min-width: 92px; text-align: left; background: #fff; border: 1px solid var(--x-border); border-radius: 12px; padding: 8px 12px; font: inherit; cursor: pointer; }
+.iv-pstats b { display: block; font-size: 18px; font-weight: 700; color: var(--x-ink); line-height: 1.2; }
+.iv-pstats small { display: block; font-size: 11.5px; color: var(--x-ink-3); white-space: nowrap; }
+.iv-pstats .warn b { color: var(--x-danger-ink); }
+.iv-pseg { display: flex; background: #e6eaf0; border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+.iv-pseg button { flex: 1; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--x-ink-3); padding: 9px 0; border-radius: 9px; cursor: pointer; }
+.iv-pseg button.on { background: #fff; color: var(--x-ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.iv-pbody .x-filters { padding: 0 0 10px; background: none; border: 0; }
+.iv-pbody .x-filters > * { flex: 1 1 100%; }
+
+/* Board on the phone: At Sites as one plain list, then "Needs attention" */
+.ivb-phone .ivb-lanes { display: block; padding: 0; background: none; overflow: visible; }
+.ivb-phone .ivb-lane { height: auto; border: 0; background: none; overflow: visible; }
+.ivb-phone .ivb-lane > header { display: none; }
+.ivb-phone .ivb-lane-body { padding: 0; background: none; overflow: visible; }
+.ivb-phone .ivb-lane > footer { border: 0; background: none; }
+.ivb-phone .ivb-site { background: #fff; border-color: transparent; border-radius: 14px; box-shadow: 0 1px 3px rgba(23,35,53,.07); padding: 0 8px; }
+.ivb-phone .ivb-site-h { font-size: 14px; padding: 12px 6px; }
+.ivb-phone .ivb-out-row { padding: 8px; }
+.ivb-phone .ivb-site-acts { gap: 8px; padding: 4px 2px 2px; }
+.ivb-phone .ivb-site-acts > * { flex: 1; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.ivb-patt { margin-top: 14px; }
+.ivb-patt h4 { margin: 0 2px 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--x-ink-3); display: flex; gap: 6px; align-items: center; }
+.ivb-patt h4 i { font-style: normal; background: var(--x-danger-bg); color: var(--x-danger-ink); border-radius: 99px; padding: 0 7px; }
+.ivb-patt .ivb-out-t em { font-style: normal; color: var(--x-danger-ink); font-weight: 600; }
+
+/* Equipment / consumables as cards */
+.iv-plist { display: flex; flex-direction: column; gap: 8px; }
+.iv-pcard { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fff; border: 0; border-radius: 14px; padding: 10px;
+  box-shadow: 0 1px 3px rgba(23,35,53,.07); font: inherit; color: var(--x-ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.iv-pcard .ivb-thumb { width: 56px; height: 56px; }
+.iv-pcard-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.iv-pcard-t code { font: 600 11.5px var(--x-font); color: var(--x-ink-3); }
+.iv-pcard-t > b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iv-pcard-go { flex: none; color: var(--x-ink-3); }
+.iv-pwhere { align-self: flex-start; max-width: 100%; font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #eef2f6; color: var(--x-ink-2); }
+.iv-pwhere.store { background: var(--x-success-bg); color: var(--x-success-ink); }
+.iv-pwhere.site, .iv-pwhere.issued { background: var(--x-info-bg); color: var(--x-info-ink); }
+.iv-pwhere.repair, .iv-pwhere.lost { background: var(--x-danger-bg); color: var(--x-danger-ink); }
+.iv-pstock { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.iv-pstock small { color: var(--x-ink-3); font-size: 11.5px; }
+.iv-pcard .iv-bar { width: 100%; max-width: 180px; margin-top: 4px; }
+
+/* Item / consumable panel slides up from the bottom */
+.iv-dr-bg.sheet { align-items: flex-end; }
+.iv-dr-bg.sheet .iv-dr { width: 100%; height: auto; max-height: 92dvh; border-radius: 18px 18px 0 0; animation: iv-up .22s ease; padding-bottom: env(safe-area-inset-bottom); }
+.iv-dr-bg.sheet .iv-dr-hero { border-radius: 18px 18px 0 0; }
+.iv-dr-pacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.iv-dr-pacts .x-btn { height: 44px; justify-content: center; font-size: 14px; }
+.iv-dr-pacts .x-btn:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+@keyframes iv-up { from { transform: translateY(40px); opacity: .4; } }

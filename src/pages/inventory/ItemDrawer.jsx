@@ -10,7 +10,8 @@ import {
 } from './invModel'
 
 // Right-hand panel with everything about one item. All dialogs it opens belong to the page (ui.*).
-export default function ItemDrawer({ item, data, memberId, isAdmin, ui, onClose, onChanged }) {
+// phone: a bottom sheet with only Check out / Return and Report fault; editing and planning stay on the PC
+export default function ItemDrawer({ item, data, memberId, isAdmin, ui, phone, onClose, onChanged }) {
   const [confirm, setConfirm] = useState(null)
   const [busy, setBusy] = useState(false)
   const [meter, setMeter] = useState('')
@@ -45,7 +46,7 @@ export default function ItemDrawer({ item, data, memberId, isAdmin, ui, onClose,
   const late = isOverdue(item)
   return (
     <>
-      <div className="iv-dr-bg" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className={`iv-dr-bg${phone ? ' sheet' : ''}`} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
         <aside className="iv-dr" role="dialog" aria-modal="true" aria-label={`${item.tag} ${item.name}`}>
           <div className="iv-dr-hero">
             {item.photo_url && <img src={item.photo_url} alt="" />}
@@ -65,6 +66,13 @@ export default function ItemDrawer({ item, data, memberId, isAdmin, ui, onClose,
             {late && <StatusBadge tone="danger">{lateText(item)} — not returned</StatusBadge>}
           </div>
 
+          {phone ? (
+            <div className="iv-dr-acts iv-dr-pacts">
+              {item.status === 'store' && <Button variant="primary" icon={ArrowUpRight} onClick={() => ui.move({ mode: 'out', itemIds: [item.id] })}>Check out</Button>}
+              {(item.status === 'site' || item.status === 'issued') && <Button variant="primary" icon={ArrowDownLeft} onClick={() => ui.move({ mode: 'in', itemIds: [item.id] })}>Return</Button>}
+              {!['repair', 'retired', 'lost'].includes(item.status) && <Button icon={AlertTriangle} onClick={() => ui.form({ type: 'fault', item })}>Report fault</Button>}
+            </div>
+          ) : (
           <div className="iv-dr-acts">
             {item.status === 'store' && <Button variant="primary" icon={ArrowUpRight} onClick={() => ui.move({ mode: 'out', itemIds: [item.id] })}>Check out</Button>}
             {(item.status === 'site' || item.status === 'issued') && <Button variant="primary" icon={ArrowDownLeft} onClick={() => ui.move({ mode: 'in', itemIds: [item.id] })}>Return</Button>}
@@ -77,6 +85,7 @@ export default function ItemDrawer({ item, data, memberId, isAdmin, ui, onClose,
             <Button icon={QrCode} onClick={() => ui.labels([item])}>Label</Button>
             <Button icon={Pencil} onClick={() => ui.form({ type: 'item', item })}>Edit</Button>
           </div>
+          )}
 
           <dl className="iv-dr-kv">
             <div><dt>Serial no.</dt><dd>{item.serial_no || '—'}</dd></div>
@@ -105,13 +114,13 @@ export default function ItemDrawer({ item, data, memberId, isAdmin, ui, onClose,
                 <div key={l.id} className="iv-plan bad">
                   <div><b>{l.title}</b><small>{l.kind === 'repair' ? 'At repair' : 'Reported'} {fmtDate(l.done_on)}{l.vendor ? ` · ${l.vendor}` : ''}{l.site_id ? ` · ${siteName(l.site_id) || ''}` : ''}</small></div>
                   {l.doc_url && <a href={l.doc_url} target="_blank" rel="noreferrer" className="iv-link">Photo</a>}
-                  <Button size="sm" onClick={() => ui.form({ type: 'closeRepair', log: l, item })}>Fixed</Button>
+                  {!phone && <Button size="sm" onClick={() => ui.form({ type: 'closeRepair', log: l, item })}>Fixed</Button>}
                 </div>
               ))}
             </section>
           )}
 
-          <section className="iv-dr-sec">
+          {!phone && <section className="iv-dr-sec">
             <h3>Maintenance &amp; certificates <button className="iv-link" onClick={() => ui.form({ type: 'plan', item })}><Plus size={13} /> Add plan</button></h3>
             {plans.length === 0 && <p className="iv-mut">No plans yet. Add a service interval, calibration or certificate expiry so Xyte reminds you.</p>}
             {plans.map(p => {
@@ -130,9 +139,9 @@ export default function ItemDrawer({ item, data, memberId, isAdmin, ui, onClose,
               )
             })}
             <button className="iv-link" style={{ marginTop: 6 }} onClick={() => ui.form({ type: 'service', item })}><Plus size={13} /> Log a one-off service or repair</button>
-          </section>
+          </section>}
 
-          {bookings.length > 0 && (
+          {!phone && bookings.length > 0 && (
             <section className="iv-dr-sec">
               <h3>Booked</h3>
               {bookings.map(b => (
@@ -158,10 +167,10 @@ export default function ItemDrawer({ item, data, memberId, isAdmin, ui, onClose,
             </div>
           </section>
 
-          <div className="iv-dr-foot">
+          {!phone && <div className="iv-dr-foot">
             {item.status !== 'retired' && <Button size="sm" variant="ghost" icon={Archive} onClick={() => setConfirm({ title: `Retire ${item.tag}?`, message: 'It leaves the board and lists but keeps its history. You can bring it back.', run: () => act(() => setStatus(item, 'retired', null, memberId), 'Retired') })}>Retire</Button>}
             {isAdmin && <Button size="sm" variant="danger-outline" icon={Trash2} onClick={() => setConfirm({ danger: true, title: `Delete ${item.tag} for good?`, message: 'Its history, plans and bookings are deleted too. Retire it instead to keep the record.', run: () => act(async () => { await deleteItem(item.id); onClose() }, 'Deleted') })}>Delete</Button>}
-          </div>
+          </div>}
         </aside>
       </div>
       {confirm && <ConfirmDialog title={confirm.title} message={confirm.message} danger={confirm.danger} busy={busy}

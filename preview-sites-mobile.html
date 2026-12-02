@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sites Phone Cards</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page: #f3f5f9; --card: #fff; --ink: #13213d; --ink2: #3c4a66; --ink3: #5d6b85;
+    --line: #e7ecf3; --navy: #141c2e; --orange: #f07c1e; --orange-soft: #fff1e4;
+    --blue: #2a78d6; --blue-soft: #e8f1fc; --green: #1a8f5c; --green-soft: #e4f5ec;
+    --amber: #b86a00; --amber-soft: #fff4dc; --red: #c4261e; --red-soft: #fdeceb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1e2433; font-family: Inter, system-ui, sans-serif; color: var(--ink);
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 16px; gap: 14px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .tabs button { font: 600 13px Inter, sans-serif; padding: 8px 14px; border-radius: 999px; border: 1px solid #3a4459;
+                 background: #2a3245; color: #cfd6e4; cursor: pointer; }
+  .tabs button.on { background: var(--orange); border-color: var(--orange); color: #fff; }
+  .note { color: #aab4c8; font-size: 12.5px; max-width: 420px; text-align: center; line-height: 1.5; }
+
+  .phone { width: 390px; max-width: 100%; height: 800px; background: var(--page); border-radius: 36px;
+           border: 10px solid #0b0e14; overflow: hidden; display: flex; flex-direction: column; }
+  .appbar { background: var(--navy); color: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+  .appbar h1 { font-size: 17px; font-weight: 700; flex: 1; }
+  .appbar .ic { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.08); display: grid; place-items: center; }
+  .search { margin: 12px 16px 4px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+            font-size: 13.5px; color: var(--ink3); display: flex; gap: 8px; align-items: center; }
+  .chips { display: flex; gap: 6px; padding: 8px 16px; overflow-x: auto; }
+  .chips span { font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: #fff;
+                border: 1px solid var(--line); color: var(--ink2); white-space: nowrap; }
+  .chips span.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .list { flex: 1; overflow-y: auto; padding: 6px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .grp { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink3); margin: 6px 2px 0; }
+  .bnav { background: #fff; border-top: 1px solid var(--line); display: flex; justify-content: space-around; padding: 8px 0 14px; }
+  .bnav span { font-size: 10.5px; font-weight: 600; color: var(--ink3); display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .bnav span.on { color: var(--orange); }
+
+  .pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .s-ongoing { background: var(--blue-soft); color: var(--blue); }
+  .s-upcoming { background: var(--amber-soft); color: var(--amber); }
+  .s-completed { background: var(--green-soft); color: var(--green); }
+  .when { font-size: 12px; font-weight: 600; color: var(--ink3); }
+  .when.now { color: var(--orange); }
+  .muted { color: var(--ink3); font-size: 12.5px; display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .muted span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .av { width: 22px; height: 22px; border-radius: 50%; background: #1b2f57; color: #fff; font-size: 9.5px; font-weight: 700;
+        display: grid; place-items: center; flex-shrink: 0; }
+  .warn { font-size: 12px; font-weight: 600; color: var(--red); background: var(--red-soft); border-radius: 8px; padding: 6px 9px;
+          display: flex; align-items: center; gap: 6px; }
+
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { font: 600 14px Inter, sans-serif; height: 42px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+         gap: 7px; cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  .btn.pri { background: var(--orange); border-color: var(--orange); color: #fff; }
+
+  /* A — clean card */
+  .a { background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 1px 3px rgba(19,33,61,.07); display: flex; flex-direction: column; gap: 10px; }
+  .a .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .a h3 { font-size: 15.5px; font-weight: 700; line-height: 1.3; }
+  .a .meta { display: flex; flex-direction: column; gap: 5px; }
+
+  /* B — thumbnail card */
+  .b { background: #fff; border-radius: 16px; padding: 12px; box-shadow: 0 1px 3px rgba(19,33,61,.07); display: flex; flex-direction: column; gap: 10px; }
+  .b .top { display: flex; gap: 12px; }
+  .b .thumb { width: 72px; height: 72px; border-radius: 12px; background-size: cover; background-position: center; flex-shrink: 0; }
+  .b .info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .b h3 { font-size: 15px; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* C — compact row, actions on right */
+  .c { background: #fff; border-radius: 14px; padding: 12px 12px 12px 14px; box-shadow: 0 1px 3px rgba(19,33,61,.07);
+       display: flex; gap: 10px; align-items: center; border-left: 4px solid var(--line); }
+  .c.ongoing { border-left-color: var(--blue); } .c.upcoming { border-left-color: #e0a12b; } .c.completed { border-left-color: var(--green); }
+  .c .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .c h3 { font-size: 14.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c .acts { display: flex; flex-direction: column; gap: 6px; }
+  .c .sq { width: 74px; height: 34px; border-radius: 10px; font: 600 12.5px Inter, sans-serif; display: flex; align-items: center;
+           justify-content: center; gap: 5px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  .c .sq.pri { background: var(--orange); border-color: var(--orange); color: #fff; }
+  .dotw { color: var(--red); font-weight: 700; }
+
+  svg { width: 1em; height: 1em; flex-shrink: 0; }
+</style>
+</head>
+<body>
+  <div class="tabs" id="tabs">
+    <button data-v="a" class="on">A · Clean card</button>
+    <button data-v="b">B · With photo</button>
+    <button data-v="c">C · Compact list</button>
+  </div>
+  <p class="note" id="note"></p>
+  <div class="phone">
+    <div class="appbar">
+      <h1>Sites</h1>
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></div>
+    </div>
+    <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Search sites, clients…</div>
+    <div class="chips"><span class="on">Active</span><span>Mine</span><span>Upcoming</span><span>Completed</span></div>
+    <div class="list" id="list"></div>
+    <div class="bnav"><span>Home</span><span class="on">Sites</span><span>Inventory</span><span>Timecard</span><span>More</span></div>
+  </div>
+
+<script>
+const I = {
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  upd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h.01"/></svg>',
+};
+// Made-up sites for the preview
+const SITES = [
+  { grp: 'Today', name: 'Menara Cahaya — Level 12 Coring', loc: 'Jalan Ampang, KL', client: 'Bina Teguh Sdn Bhd', date: '2 – 4 Dec', status: 'ongoing', when: 'Day 1 of 3', now: true, pic: 'Hafiz R.', crew: 2, img: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=300&q=60' },
+  { grp: 'Today', name: 'Plaza Seri Indah — GPR Scan', loc: 'Shah Alam', client: 'Cerah Builders', date: '2 Dec', status: 'ongoing', when: 'Today', now: true, pic: 'Aina S.', crew: 1, img: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?w=300&q=60' },
+  { grp: 'This week', name: 'Wisma Delima Wall Sawing', loc: 'Petaling Jaya', client: 'Delima Holdings', date: '5 Dec', status: 'upcoming', when: 'In 3 days', pic: 'Kumar P.', crew: 3, img: 'https://images.unsplash.com/photo-1590496793929-36417d3117de?w=300&q=60' },
+  { grp: 'Past', name: 'Taman Melur Slab Cutting', loc: 'Klang', client: 'Melur Jaya Construction', date: '24 – 26 Nov', status: 'completed', when: '6 days ago', pic: 'Danial H.', crew: 2, warn: 'Report overdue · 4d', img: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=300&q=60' },
+];
+const label = s => s[0].toUpperCase() + s.slice(1);
+const ini = n => n.split(' ').map(w => w[0]).join('').slice(0, 2);
+const team = s => `<span class="av">${ini(s.pic)}</span><span>${s.pic}${s.crew ? ` +${s.crew}` : ''}</span>`;
+const btns = `<div class="btns"><button class="btn pri">${I.upd} Update</button><button class="btn">${I.edit} Edit</button></div>`;
+
+const V = {
+  a: { note: 'A: no photo. Status, name, place, date and PIC, then two big buttons. Shows a red line only when something needs fixing.',
+    card: s => `<div class="a">
+      <div class="row"><span class="pill s-${s.status}">${label(s.status)}</span><span class="when${s.now ? ' now' : ''}">${s.when}</span></div>
+      <h3>${s.name}</h3>
+      <div class="meta">
+        <div class="muted">${I.pin}<span>${s.loc} · ${s.client}</span></div>
+        <div class="muted">${I.cal}<span>${s.date}</span></div>
+        <div class="muted">${team(s)}</div>
+      </div>
+      ${s.warn ? `<div class="warn">${I.warn}${s.warn}</div>` : ''}
+      ${btns}</div>` },
+  b: { note: 'B: small site photo on the left so people still recognise the site, same two big buttons below.',
+    card: s => `<div class="b">
+      <div class="top"><div class="thumb" style="background-image:url('${s.img}')"></div>
+        <div class="info">
+          <div style="display:flex;gap:8px;align-items:center"><span class="pill s-${s.status}">${label(s.status)}</span><span class="when${s.now ? ' now' : ''}">${s.when}</span></div>
+          <h3>${s.name}</h3>
+          <div class="muted">${I.pin}<span>${s.loc} · ${s.date}</span></div>
+          <div class="muted">${team(s)}</div>
+        </div></div>
+      ${s.warn ? `<div class="warn">${I.warn}${s.warn}</div>` : ''}
+      ${btns}</div>` },
+  c: { note: 'C: one slim row per site (colour bar = status), Update and Edit stacked on the right. Fits the most sites on screen.',
+    card: s => `<div class="c ${s.status}">
+      <div class="info">
+        <h3>${s.name}</h3>
+        <div class="muted"><span class="when${s.now ? ' now' : ''}">${s.when}</span><span>· ${s.loc}</span></div>
+        <div class="muted">${team(s)}${s.warn ? `<span class="dotw">· ${s.warn}</span>` : ''}</div>
+      </div>
+      <div class="acts"><button class="sq pri">${I.upd} Update</button><button class="sq">${I.edit} Edit</button></div></div>` },
+};
+function render(v) {
+  document.getElementById('note').textContent = V[v].note;
+  let last = '', html = '';
+  for (const s of SITES) { if (s.grp !== last) { html += `<div class="grp">${s.grp}</div>`; last = s.grp; } html += V[v].card(s); }
+  document.getElementById('list').innerHTML = html;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+}
+document.getElementById('tabs').onclick = e => { if (e.target.dataset.v) render(e.target.dataset.v); };
+render('a');
+</script>
+</body>
+</html>

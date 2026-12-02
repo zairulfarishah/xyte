@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xyte Phone View</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1e2433; font-family: system-ui, sans-serif; color: #cfd6e4;
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 10px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; font-size: 13px; }
+  select, input, button { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid #3a4459;
+         background: #2a3245; color: #e6ebf5; }
+  button { cursor: pointer; }
+  input { width: 180px; }
+  .phone { background: #0b0e14; border-radius: 44px; padding: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+  iframe { display: block; border: 0; border-radius: 32px; background: #fff; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <select id="dev">
+      <option value="390x844">iPhone 14 / 15 (390×844)</option>
+      <option value="430x932">iPhone Pro Max (430×932)</option>
+      <option value="375x667">iPhone SE (375×667)</option>
+      <option value="412x915">Samsung Galaxy (412×915)</option>
+      <option value="360x800">Small Android (360×800)</option>
+    </select>
+    <input id="path" value="/" placeholder="/inventory">
+    <button id="go">Go</button>
+    <button id="reload">Reload</button>
+  </div>
+  <div class="phone"><iframe id="f" src="/"></iframe></div>
+<script>
+  const f = document.getElementById('f'), dev = document.getElementById('dev'), path = document.getElementById('path');
+  function size() {
+    const [w, h] = dev.value.split('x').map(Number);
+    const maxH = window.innerHeight - 90;
+    f.style.width = w + 'px';
+    f.style.height = Math.min(h, maxH) + 'px';
+  }
+  dev.onchange = size; window.onresize = size; size();
+  document.getElementById('go').onclick = () => { f.src = path.value.startsWith('/') ? path.value : '/' + path.value; };
+  path.onkeydown = e => { if (e.key === 'Enter') document.getElementById('go').click(); };
+  document.getElementById('reload').onclick = () => f.contentWindow.location.reload();
+</script>
+</body>
+</html>

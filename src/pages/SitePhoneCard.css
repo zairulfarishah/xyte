@@ -1,0 +1,40 @@
+/* Sites — simple phone card (prefix sp-) */
+.sp-card { background: var(--x-surface); border-radius: var(--x-r-lg); padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 0 1px 3px rgba(23,35,53,.08); color: var(--x-ink); cursor: pointer; outline: none; min-width: 0;
+  -webkit-tap-highlight-color: transparent; }
+.sp-card:focus-visible, .sp-card.sel { box-shadow: 0 0 0 2px var(--x-orange); }
+
+.sp-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sp-check { display: flex; color: var(--x-orange); }
+.sp-outst { font-size: 11px; font-weight: 700; color: var(--x-ink-2); background: #eef2f7; border-radius: var(--x-r-pill); padding: 3px 8px; }
+.sp-when { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--x-ink-3); white-space: nowrap; }
+.sp-when.now { color: var(--x-orange); }
+
+.sp-name { font-size: 15.5px; font-weight: 700; line-height: 1.3; margin: 0; color: var(--x-ink);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.sp-meta { display: flex; flex-direction: column; gap: 5px; }
+.sp-meta > div { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--x-ink-3); }
+.sp-meta svg { flex-shrink: 0; }
+.sp-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-av { width: 22px; height: 22px; border-radius: 50%; background: #1b2f57; color: #fff; font-size: 9.5px; font-weight: 700;
+  display: grid; place-items: center; flex-shrink: 0; overflow: hidden; }
+.sp-av img { width: 100%; height: 100%; object-fit: cover; }
+.sp-na { color: var(--x-danger-ink); font-weight: 600; }
+
+.sp-warn { display: flex; align-items: center; gap: 6px; width: 100%; border: none; cursor: pointer; text-align: left;
+  font: inherit; font-size: 12.5px; font-weight: 600; color: var(--x-danger-ink); background: var(--x-danger-bg);
+  border-radius: var(--x-r-sm); padding: 7px 10px; }
+.sp-warn span { flex: 1; }
+.sp-warn b { text-decoration: underline; }
+
+.sp-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sp-btn { height: 42px; border-radius: 11px; display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; border: 1px solid var(--x-border); background: var(--x-surface); color: var(--x-ink); }
+.sp-btn.pri { background: var(--x-orange); border-color: var(--x-orange); color: #fff; }
+.sp-btn:active { transform: scale(.98); }
+
+/* tighter list on phones */
+@media (max-width: 768px) {
+  .ss-grid:has(.sp-card) { gap: 10px; padding: 12px; }
+}

@@ -24,6 +24,7 @@ import {
 } from '../utils/siteDays'
 import { Button, EmptyState, Field, FilterBar, Modal, Page, PageHeader, Pagination, StatusBadge, Tabs } from '../components/ui'
 import { REPORT_STATUS, SITE_STATUS, statusInfo } from '../components/ui/status'
+import SitePhoneCard from './SitePhoneCard'
 import './Sites.css'
 
 const TYPE_LABEL = {
@@ -788,6 +789,19 @@ export default function Sites() {
               const invChip = invMap && site.site_type !== 'meeting'
                 ? siteInvChip(invMap.get(site.id), { workingToday: rel?.tone === 'now' && !halted, finished: halted || site.site_status === 'completed' || rel?.tone === 'past' })
                 : null
+
+              if (isMobile) return (
+                <SitePhoneCard key={site.id}
+                  site={site} rel={rel} location={shortLocation(site.location || '')}
+                  dateText={formatRange(siteStart(site), siteEnd(site))}
+                  pic={pic} crewCount={crew.length} overdue={overdue} stale={stale}
+                  selectMode={selectMode} selected={isSel}
+                  onOpen={() => navigate(`/sites/${site.id}`)}
+                  onToggle={() => toggleSelected(site.id)}
+                  onUpdate={() => openUpdate(site)}
+                  onEdit={() => openEdit(site)}
+                />
+              )
 
               return (
                 <div key={site.id}

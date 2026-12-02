@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory Phone Layout</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page: #f3f5f9; --card: #fff; --ink: #172335; --ink2: #3d4a5f; --ink3: #64748b; --line: #e2e8f0; --line2: #eef2f6;
+    --navy: #142131; --orange: #f07c1e; --orange-soft: #fff1e5; --orange-d: #d9650c;
+    --blue: #2f6fd6; --blue-bg: #e8f1fc; --green: #0f7a4e; --green-bg: #e6f6ee;
+    --amber: #93600f; --amber-bg: #fdf3e1; --red: #b42c2c; --red-bg: #fdecec; --purple: #7b4fd6; --purple-bg: #f1ebfe;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1e2433; font-family: Inter, system-ui, sans-serif; color: var(--ink); padding: 20px 16px 40px; }
+  h1 { color: #fff; text-align: center; font-size: 19px; }
+  .lead { color: #aab4c8; text-align: center; font-size: 13px; margin: 6px auto 20px; max-width: 640px; line-height: 1.5; }
+  .row { display: flex; flex-wrap: wrap; gap: 26px; justify-content: center; }
+  .shot { width: 360px; max-width: 100%; }
+  .shot h3 { color: #fff; font-size: 14px; margin-bottom: 3px; }
+  .shot p { color: #aab4c8; font-size: 12.5px; margin-bottom: 10px; min-height: 36px; line-height: 1.45; }
+  .phone { position: relative; height: 760px; background: var(--page); border-radius: 36px; border: 10px solid #0b0e14; overflow: hidden; display: flex; flex-direction: column; }
+  .appbar { background: var(--navy); color: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 10px; flex: none; }
+  .appbar h2 { font-size: 17px; font-weight: 700; flex: 1; }
+  .appbar .ic { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.08); display: grid; place-items: center; }
+  .scroll { flex: 1; overflow-y: auto; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .scroll > * { flex-shrink: 0; }
+  .bnav { background: #fff; border-top: 1px solid var(--line); display: flex; justify-content: space-around; padding: 8px 0 14px; flex: none; }
+  .bnav span { font-size: 10.5px; font-weight: 600; color: var(--ink3); }
+  .bnav span.on { color: var(--orange); }
+  svg { width: 1em; height: 1em; flex: none; }
+
+  /* big actions */
+  .acts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .act { height: 64px; border-radius: 14px; border: 1px solid var(--line); background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+         font: 600 13px Inter, sans-serif; color: var(--ink); }
+  .act svg { width: 20px; height: 20px; }
+  .act.pri { background: var(--orange); border-color: var(--orange); color: #fff; }
+
+  /* stat chips */
+  .stats { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+  .stat { flex: none; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; min-width: 92px; }
+  .stat b { font-size: 18px; font-weight: 700; }
+  .stat small { font-size: 11.5px; color: var(--ink3); white-space: nowrap; }
+  .stat.warn b { color: var(--red); }
+
+  /* segmented tabs */
+  .seg { display: flex; background: #e6eaf0; border-radius: 12px; padding: 3px; }
+  .seg span { flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: var(--ink3); padding: 8px 0; border-radius: 9px; }
+  .seg span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .sec { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink3); display: flex; justify-content: space-between; }
+
+  /* site rows */
+  .site { background: #fff; border-radius: 14px; box-shadow: 0 1px 3px rgba(23,35,53,.07); overflow: hidden; }
+  .site-h { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+  .site-h .t { flex: 1; min-width: 0; }
+  .site-h b { display: block; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; margin-top: 4px; }
+  .tag.blue { background: var(--blue-bg); color: var(--blue); } .tag.amber { background: var(--amber-bg); color: var(--amber); } .tag.green { background: var(--green-bg); color: var(--green); }
+  .chev { color: var(--ink3); }
+  .out { border-top: 1px solid var(--line2); padding: 4px 14px 10px; }
+  .ln { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line2); }
+  .ln:last-of-type { border-bottom: 0; }
+  .th { width: 38px; height: 38px; border-radius: 9px; background: #eef2f6; display: grid; place-items: center; color: #8a97a9; flex: none; }
+  .ln .t { flex: 1; min-width: 0; }
+  .ln b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ln small { display: block; font-size: 11.5px; color: var(--ink3); }
+  .ln small em { font-style: normal; color: var(--red); font-weight: 600; }
+  .ln .m { text-align: right; font-size: 11.5px; color: var(--ink3); flex: none; }
+  .ln .m b { font-size: 13px; color: var(--ink); }
+  .site-btn { display: flex; gap: 8px; padding-top: 8px; }
+  .sbtn { flex: 1; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font: 600 13px Inter, sans-serif; color: var(--ink);
+          display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .sbtn.pri { background: var(--orange-soft); border-color: #fbdcbf; color: var(--orange-d); }
+  .alert { background: #fff; border-radius: 14px; box-shadow: 0 1px 3px rgba(23,35,53,.07); padding: 4px 14px; }
+
+  /* list */
+  .search { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; font-size: 14px; color: var(--ink3); display: flex; gap: 8px; align-items: center; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+  .chips span { flex: none; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--ink2); }
+  .chips span.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .item { background: #fff; border-radius: 14px; box-shadow: 0 1px 3px rgba(23,35,53,.07); padding: 10px; display: flex; gap: 12px; align-items: center; }
+  .item .ph { width: 56px; height: 56px; border-radius: 10px; background: #eef2f6 center/cover; flex: none; }
+  .item .t { flex: 1; min-width: 0; }
+  .item b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item code { font: 600 11.5px Inter, sans-serif; color: var(--ink3); }
+  .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; margin-top: 4px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill.store { background: var(--green-bg); color: var(--green); } .pill.site { background: var(--blue-bg); color: var(--blue); } .pill.repair { background: var(--red-bg); color: var(--red); }
+  .bar { height: 5px; border-radius: 4px; background: #eef2f6; margin-top: 6px; overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 4px; }
+
+  /* sheet */
+  .dim { position: absolute; inset: 0; background: rgba(20,33,49,.5); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 70px; background: #fff; border-radius: 20px 20px 0 0; display: flex; flex-direction: column; }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: #d5dce6; margin: 8px auto 0; flex: none; }
+  .sh-body { flex: 1; overflow-y: auto; padding: 10px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .sh-top { display: flex; gap: 12px; }
+  .sh-top .ph { width: 76px; height: 76px; border-radius: 12px; background: #eef2f6 center/cover; flex: none; }
+  .sh-top h4 { font-size: 16px; font-weight: 700; line-height: 1.25; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; border-radius: 12px; padding: 12px; }
+  .kv small { display: block; font-size: 11px; color: var(--ink3); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .kv b { font-size: 13px; font-weight: 600; }
+  .sh-h { font-size: 13px; font-weight: 700; }
+  .hist { font-size: 12.5px; color: var(--ink2); display: flex; flex-direction: column; gap: 8px; }
+  .hist div { display: flex; justify-content: space-between; gap: 8px; } .hist span { color: var(--ink3); white-space: nowrap; }
+  .sh-ft { flex: none; border-top: 1px solid var(--line2); padding: 12px 16px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .big { height: 46px; border-radius: 12px; font: 600 14.5px Inter, sans-serif; display: flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  .big.pri { background: var(--orange); border-color: var(--orange); color: #fff; grid-column: 1 / -1; }
+  .pc { font-size: 11.5px; color: var(--ink3); text-align: center; grid-column: 1 / -1; }
+
+  .cmp { max-width: 1140px; margin: 30px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cmp div { background: #2a3245; border-radius: 14px; padding: 16px 18px; color: #cfd6e4; font-size: 13px; line-height: 1.6; }
+  .cmp h4 { color: #fff; font-size: 14px; margin-bottom: 6px; }
+  .cmp ul { padding-left: 18px; }
+  @media (max-width: 700px) { .cmp { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Inventory on the phone</h1>
+<p class="lead">A suggested phone layout: the field jobs come first (check out, return, scan, see what's at each site), and the office work stays on the PC. Sample names and equipment, not real data.</p>
+
+<div class="row">
+  <!-- 1. Home -->
+  <div class="shot">
+    <h3>1 · Inventory home</h3>
+    <p>Three big buttons up top. Numbers shrink to one scrolling row. The board becomes one list: sites first, then anything that needs attention.</p>
+    <div class="phone">
+      <div class="appbar"><h2>Inventory</h2></div>
+      <div class="scroll" id="home"></div>
+      <div class="bnav"><span>Home</span><span>Sites</span><span class="on">Inventory</span><span>Timecard</span><span>More</span></div>
+    </div>
+  </div>
+
+  <!-- 2. Equipment list -->
+  <div class="shot">
+    <h3>2 · Equipment &amp; Consumables</h3>
+    <p>Tables become cards with a photo, tag and where it is. Search and filter chips at the top. Tap a card to open it.</p>
+    <div class="phone">
+      <div class="appbar"><h2>Inventory</h2></div>
+      <div class="scroll" id="list"></div>
+      <div class="bnav"><span>Home</span><span>Sites</span><span class="on">Inventory</span><span>Timecard</span><span>More</span></div>
+    </div>
+  </div>
+
+  <!-- 3. Item sheet -->
+  <div class="shot">
+    <h3>3 · Item opened (after scan or tap)</h3>
+    <p>Slides up from the bottom. Only the jobs a crew does on site: Check out / Return and Report fault. Edit, Label, Book, Retire stay on the PC.</p>
+    <div class="phone">
+      <div class="appbar"><h2>Inventory</h2></div>
+      <div class="scroll" id="list2" style="filter: blur(.5px)"></div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="sh-body">
+          <div class="sh-top">
+            <div class="ph" style="background-image:url('https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=200&q=60')"></div>
+            <div>
+              <code style="font:600 12px Inter;color:var(--ink3)">X-EQ-GPR-002</code>
+              <h4>GPR Scanner SIR-4000</h4>
+              <span class="pill site">At Menara Cahaya · since 2 Dec</span>
+            </div>
+          </div>
+          <div class="kv">
+            <div><small>With</small><b>Hafiz R.</b></div>
+            <div><small>Condition</small><b>Good</b></div>
+            <div><small>Serial</small><b>SN 40-2281</b></div>
+            <div><small>Next service</small><b>14 Jan</b></div>
+          </div>
+          <div class="sh-h">Recent</div>
+          <div class="hist">
+            <div>Checked out to Menara Cahaya<span>2 Dec · Hafiz</span></div>
+            <div>Returned to store, good<span>28 Nov · Aina</span></div>
+            <div>Checked out to Plaza Seri Indah<span>25 Nov · Aina</span></div>
+          </div>
+        </div>
+        <div class="sh-ft">
+          <button class="big pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 7 7 17M7 7v10h10"/></svg> Return to store</button>
+          <button class="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h.01"/></svg> Report fault</button>
+          <button class="big">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cmp">
+  <div><h4>Stays on the phone</h4><ul>
+    <li>Check out, Return, Scan QR</li>
+    <li>What's at each site (the board, as one list)</li>
+    <li>Equipment and Consumables lists (search + filters), as cards</li>
+    <li>Open an item: Check out / Return, Report fault</li>
+    <li>Consumable: Take to site, Return, Use</li>
+  </ul></div>
+  <div><h4>PC only</h4><ul>
+    <li>Add equipment / consumable, Import from Excel, Categories</li>
+    <li>Print list and QR labels</li>
+    <li>Maintenance, Bookings, Movement log, Stock take, Reports tabs</li>
+    <li>Item: Edit, Label, Book, Send to repair, Retire, Delete, maintenance plans</li>
+    <li>Consumable: Restock, Adjust, Edit, Label</li>
+  </ul></div>
+</div>
+
+<script>
+const I = {
+  out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M7 7h10v10"/></svg>',
+  in: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 7 7 17M7 7v10h10"/></svg>',
+  qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v7h-7"/></svg>',
+  box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>',
+  right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+};
+const ln = (name, sub, m1, m2) => `<div class="ln"><span class="th">${I.box}</span><span class="t"><b>${name}</b><small>${sub}</small></span><span class="m"><b>${m1}</b><br>${m2}</span></div>`;
+
+document.getElementById('home').innerHTML = `
+  <div class="acts">
+    <button class="act pri">${I.out}Check out</button>
+    <button class="act">${I.in}Return</button>
+    <button class="act">${I.qr}Scan</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>42</b><small>In store</small></div>
+    <div class="stat"><b>18</b><small>At sites</small></div>
+    <div class="stat warn"><b>2</b><small>Not returned</small></div>
+    <div class="stat"><b>1</b><small>Under repair</small></div>
+    <div class="stat warn"><b>3</b><small>Low stock</small></div>
+  </div>
+  <div class="seg"><span class="on">Sites</span><span>Equipment</span><span>Consumables</span></div>
+  <div class="sec"><span>At sites · 3</span></div>
+  <div class="site">
+    <div class="site-h"><span class="t"><b>Menara Cahaya — Level 12</b><span class="tag blue">4 out since 2 Dec</span></span><span class="chev">${I.down}</span></div>
+    <div class="out">
+      ${ln('GPR Scanner SIR-4000', 'X-EQ-GPR-002', '1', '2 Dec · Hafiz')}
+      ${ln('Core drill 250mm', 'X-EQ-CD-007', '1', '2 Dec · Hafiz')}
+      ${ln('Diamond core bit 102mm', 'Consumable', '3 pcs', '2 Dec · Hafiz')}
+      <div class="site-btn"><button class="sbtn pri">${I.out} Add more</button><button class="sbtn">${I.in} Return</button></div>
+    </div>
+  </div>
+  <div class="site"><div class="site-h"><span class="t"><b>Plaza Seri Indah — GPR Scan</b><span class="tag amber">Working today · nothing checked out</span></span><span class="chev">${I.right}</span></div></div>
+  <div class="site"><div class="site-h"><span class="t"><b>Taman Melur Slab Cutting</b><span class="tag green">All returned · 28 Nov</span></span><span class="chev">${I.right}</span></div></div>
+  <div class="sec"><span>Needs attention</span></div>
+  <div class="alert">
+    ${ln('Wall saw blade 800mm', 'At Wisma Delima · <em>5 days late</em>', '1', '27 Nov · Kumar')}
+    ${ln('Cutting water hose', 'Low stock · min 4', '2 pcs', 'In store')}
+  </div>`;
+
+const list = `
+  <div class="search">${I.search} Search name, tag or serial…</div>
+  <div class="seg"><span>Sites</span><span class="on">Equipment</span><span>Consumables</span></div>
+  <div class="chips"><span class="on">All 64</span><span>In store 42</span><span>At sites 18</span><span>Repair 1</span><span>Vehicles</span></div>
+  ${[
+    ['GPR Scanner SIR-4000', 'X-EQ-GPR-002', 'site', 'Menara Cahaya · Hafiz', 'photo-1581092160562-40aa08e78837'],
+    ['GPR Scanner SIR-4000', 'X-EQ-GPR-001', 'store', 'In store · A-R03-B01', 'photo-1581092160562-40aa08e78837'],
+    ['Core drill 250mm', 'X-EQ-CD-007', 'site', 'Menara Cahaya · Hafiz', 'photo-1504148455328-c376907d081c'],
+    ['Wall saw WS-440', 'X-EQ-WS-003', 'repair', 'Under repair · motor', 'photo-1572981779307-38b8cabb2407'],
+    ['Ferroscan PS 300', 'X-EQ-FS-004', 'store', 'In store · A-R01-B02', 'photo-1581093458791-9f3c3900df4b'],
+  ].map(([n, t, s, w, p]) => `<div class="item"><div class="ph" style="background-image:url('https://images.unsplash.com/${p}?w=120&q=50')"></div>
+      <div class="t"><code>${t}</code><b>${n}</b><span class="pill ${s}">${w}</span></div><span class="chev">${I.right}</span></div>`).join('')}`;
+document.getElementById('list').innerHTML = list;
+document.getElementById('list2').innerHTML = list;
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Boxes, Minus, Pencil, Plus, QrCode, SlidersHorizontal } from 'lucide-react'
+import { Boxes, ChevronRight, Minus, Pencil, Plus, QrCode, SlidersHorizontal } from 'lucide-react'
 import { Button, EmptyState, FilterBar, SearchInput, Select, StatusBadge } from '../../components/ui'
 import { Thumb } from './Board'
 import {
@@ -9,7 +9,8 @@ import {
 const PAGE = 60
 
 // Equipment register — every item as a table; click a row for the detail panel
-export function Register({ data, ui, init }) {
+// phone: cards instead of the table, search + status only
+export function Register({ data, ui, init, phone }) {
   const [q, setQ] = useState(init?.q || '')
   const [cat, setCat] = useState('')
   const [status, setStatus] = useState(init?.status || 'active')
@@ -41,17 +42,38 @@ export function Register({ data, ui, init }) {
   return (
     <>
       <FilterBar>
-        <SearchInput value={q} onChange={setQ} placeholder="Search Product ID, description, serial, location…" />
-        <Select value={cat} onChange={setCat} active={!!cat} options={[{ value: '', label: 'All categories' }, ...catOptions()]} />
+        <SearchInput value={q} onChange={setQ} placeholder={phone ? 'Search name, tag or serial…' : 'Search Product ID, description, serial, location…'} />
+        {!phone && <Select value={cat} onChange={setCat} active={!!cat} options={[{ value: '', label: 'All categories' }, ...catOptions()]} />}
         <Select value={status} onChange={setStatus} active={status !== 'active'} options={[{ value: 'active', label: 'In use (not retired)' }, { value: 'all', label: 'Everything' }, ...Object.entries(ITEM_STATUS).map(([k, v]) => ({ value: k, label: v.label }))]} />
-        {sitesInUse.length > 0 && <Select value={site} onChange={setSite} active={!!site} options={[{ value: '', label: 'Any location' }, ...sitesInUse.map(s => ({ value: s.id, label: s.site_name }))]} />}
-        {sel.size > 0 && <Button size="sm" icon={QrCode} onClick={() => ui.labels(data.items.filter(i => sel.has(i.id)))}>Labels ({sel.size})</Button>}
+        {!phone && sitesInUse.length > 0 && <Select value={site} onChange={setSite} active={!!site} options={[{ value: '', label: 'Any location' }, ...sitesInUse.map(s => ({ value: s.id, label: s.site_name }))]} />}
+        {!phone && sel.size > 0 && <Button size="sm" icon={QrCode} onClick={() => ui.labels(data.items.filter(i => sel.has(i.id)))}>Labels ({sel.size})</Button>}
       </FilterBar>
       {rows.length === 0 ? (
         <EmptyState icon={Boxes} title={data.items.length ? 'Nothing matches' : 'No equipment yet'}
-          actions={!data.items.length && <Button variant="primary" icon={Plus} onClick={() => ui.form({ type: 'item' })}>Add equipment</Button>}>
+          actions={!data.items.length && !phone && <Button variant="primary" icon={Plus} onClick={() => ui.form({ type: 'item' })}>Add equipment</Button>}>
           {data.items.length ? 'Try another search or filter.' : 'Add your machines, scanners, vehicles and PPE to start tracking them.'}
         </EmptyState>
+      ) : phone ? (
+        <div className="iv-plist">
+          {rows.slice(0, limit).map(i => {
+            const late = isOverdue(i, today)
+            const where = i.status === 'site' ? `${data.siteMap.get(i.site_id)?.site_name || 'Site'}${i.holder_id ? ` · ${member(i.holder_id)}` : ''}`
+              : i.status === 'issued' ? `With ${member(i.holder_id) || '—'}`
+                : i.status === 'store' ? `In store${i.store_spot ? ` · ${i.store_spot}` : ''}` : ITEM_STATUS[i.status]?.label || i.status
+            return (
+              <button key={i.id} type="button" className="iv-pcard" onClick={() => ui.drawer(i.id)}>
+                <Thumb src={i.photo_url} category={i.category} />
+                <span className="iv-pcard-t">
+                  <code>{i.tag}</code>
+                  <b>{i.name}</b>
+                  <em className={`iv-pwhere ${late ? 'repair' : i.status}`}>{late ? `${lateText(i, today)} · ${where}` : where}</em>
+                </span>
+                <ChevronRight size={16} className="iv-pcard-go" />
+              </button>
+            )
+          })}
+          {rows.length > limit && <Button onClick={() => setLimit(l => l + PAGE)}>Show more ({rows.length - limit})</Button>}
+        </div>
       ) : (
         <div className="x-table-wrap">
           <table className="x-dt iv-dt">
@@ -85,7 +107,7 @@ export function Register({ data, ui, init }) {
 }
 
 // Consumables — stock with reorder bar and use / restock / adjust
-export function Consumables({ data, ui }) {
+export function Consumables({ data, ui, phone }) {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')
   const [lowOnly, setLowOnly] = useState(false)
@@ -112,15 +134,35 @@ export function Consumables({ data, ui }) {
       <div>
         <FilterBar>
           <SearchInput value={q} onChange={setQ} placeholder="Search Product ID, description…" />
-          <Select value={cat} onChange={setCat} active={!!cat} options={[{ value: '', label: 'All categories' }, ...catOptions()]} />
+          {!phone && <Select value={cat} onChange={setCat} active={!!cat} options={[{ value: '', label: 'All categories' }, ...catOptions()]} />}
           <button type="button" className={`iv-chipbtn${lowOnly ? ' on' : ''}`} onClick={() => setLowOnly(v => !v)}>Low stock only</button>
-          {rows.some(c => c.code) && <Button size="sm" icon={QrCode} title="QR labels for the consumables listed (those with a Product ID)" onClick={() => ui.consLabels(rows)}>Labels ({rows.filter(c => c.code).length})</Button>}
+          {!phone && rows.some(c => c.code) && <Button size="sm" icon={QrCode} title="QR labels for the consumables listed (those with a Product ID)" onClick={() => ui.consLabels(rows)}>Labels ({rows.filter(c => c.code).length})</Button>}
         </FilterBar>
         {rows.length === 0 ? (
           <EmptyState icon={Boxes} title={data.consumables.length ? 'Nothing matches' : 'No consumables yet'}
-            actions={!data.consumables.length && <Button variant="primary" icon={Plus} onClick={() => ui.form({ type: 'consumable' })}>Add consumable</Button>}>
+            actions={!data.consumables.length && !phone && <Button variant="primary" icon={Plus} onClick={() => ui.form({ type: 'consumable' })}>Add consumable</Button>}>
             {data.consumables.length ? 'Try another search.' : 'Core bits, blades, diamond wire, gloves, marking spray, fuel…'}
           </EmptyState>
+        ) : phone ? (
+          <div className="iv-plist">
+            {rows.map(c => {
+              const low = isLow(c)
+              const pct = Math.min(1, Number(c.qty) / Math.max(1, Number(c.reorder_level || 0) * 2))
+              const outQty = Math.round(consOutOf(data, c.id).reduce((s, o) => s + o.qty, 0) * 100) / 100
+              return (
+                <button key={c.id} type="button" className="iv-pcard" onClick={() => ui.cons(c.id)}>
+                  <Thumb src={c.photo_url} category={c.category} />
+                  <span className="iv-pcard-t">
+                    {c.code && <code>{c.code}</code>}
+                    <b>{c.name}</b>
+                    <span className="iv-pstock"><b>{Number(c.qty)} {c.unit}</b>{low && <StatusBadge tone="danger">Low</StatusBadge>}{outQty > 0 && <small>+{outQty} on sites</small>}</span>
+                    <span className="iv-bar"><i style={{ width: `${pct * 100}%`, background: low ? 'var(--x-danger)' : pct < 0.75 ? 'var(--x-warning)' : 'var(--x-success)' }} /></span>
+                  </span>
+                  <ChevronRight size={16} className="iv-pcard-go" />
+                </button>
+              )
+            })}
+          </div>
         ) : (
           <div className="x-table-wrap">
             <table className="x-dt iv-dt">
@@ -155,14 +197,14 @@ export function Consumables({ data, ui }) {
           </div>
         )}
       </div>
-      <aside className="iv-side">
+      {!phone && <aside className="iv-side">
         <h3>Cost used by site</h3>
         <p className="iv-mut">From recent movements, at unit cost</p>
         {usedBySite.length === 0 && <p className="iv-mut">Nothing used yet.</p>}
         {usedBySite.map(s => (
           <div key={s.id} className="iv-siterow"><span>{s.name}</span><b>{rm(Math.round(s.cost * 100) / 100)}</b></div>
         ))}
-      </aside>
+      </aside>}
     </div>
   )
 }

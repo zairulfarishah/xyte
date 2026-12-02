@@ -8,7 +8,8 @@ const IN_KINDS = ['in', 'restock']
 
 // Right-hand panel for one consumable: stock in store, what is out on which site, and its full history.
 // Same look as ItemDrawer; every dialog it opens belongs to the page (ui.*).
-export default function ConsDrawer({ consumable: c, data, ui, onClose }) {
+// phone: bottom sheet with Take to site, Return and Use only
+export default function ConsDrawer({ consumable: c, data, ui, phone, onClose }) {
   const [moves, setMoves] = useState(null)
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export default function ConsDrawer({ consumable: c, data, ui, onClose }) {
   const n = v => Math.round(v * 100) / 100
 
   return (
-    <div className="iv-dr-bg" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+    <div className={`iv-dr-bg${phone ? ' sheet' : ''}`} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <aside className="iv-dr" role="dialog" aria-modal="true" aria-label={c.name}>
         <div className="iv-dr-hero">
           {c.photo_url && <img src={c.photo_url} alt="" />}
@@ -53,14 +54,16 @@ export default function ConsDrawer({ consumable: c, data, ui, onClose }) {
           {outQty > 0 && <span>· On sites <b>{n(outQty)} {c.unit}</b></span>}
         </div>
 
-        <div className="iv-dr-acts">
+        <div className={`iv-dr-acts${phone ? ' iv-dr-pacts' : ''}`}>
           <Button variant="primary" icon={ArrowUpRight} disabled={Number(c.qty) <= 0} onClick={() => ui.move({ mode: 'out', consIds: [c.id] })}>Take to site</Button>
           {out.length > 0 && <Button icon={ArrowDownLeft} onClick={() => ui.move({ mode: 'in', consReturn: out.map(o => ({ id: c.id, siteId: o.site_id })) })}>Return</Button>}
           <Button icon={Minus} onClick={() => ui.form({ type: 'stock', consumable: c, mode: 'used' })}>Use</Button>
+          {!phone && <>
           <Button icon={Plus} onClick={() => ui.form({ type: 'stock', consumable: c, mode: 'restock' })}>Restock</Button>
           <Button icon={QrCode} disabled={!c.code} title={c.code ? 'Print a QR label' : 'Give it a Product ID first (Edit)'} onClick={() => ui.consLabels([c])}>Label</Button>
           <Button icon={SlidersHorizontal} onClick={() => ui.form({ type: 'stock', consumable: c, mode: 'adjust' })}>Adjust</Button>
           <Button icon={Pencil} onClick={() => ui.form({ type: 'consumable', consumable: c })}>Edit</Button>
+          </>}
         </div>
 
         <dl className="iv-dr-kv">

@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext'
 import { cachedPage, rememberPage } from '../utils/pageCache'
 import { toast } from '../utils/toast'
 import { useTabParam } from '../utils/useTabParam'
+import { useViewport } from '../utils/useViewport'
 import Board from './inventory/Board'
 import { Bookings, Maintenance } from './inventory/Care'
 import {
@@ -29,10 +30,13 @@ import './Inventory.css'
 // Layout "B · Site board" is the home tab. Data model: sql/setup-inventory.sql.
 
 const TAB_KEYS = ['board', 'equipment', 'consumables', 'maintenance', 'bookings', 'log', 'stocktake', 'reports']
+// On a phone only the field jobs: what's at each site, and the two lists. The rest is PC only.
+const PHONE_TABS = ['board', 'equipment', 'consumables']
 let remindersRan = false
 
 export default function Inventory() {
   const { memberId, isZairul } = useAuth()
+  const { isMobile: phone } = useViewport()
   const [data, setData] = useState(() => cachedPage('inventory') || null)
   const [loading, setLoading] = useState(() => !cachedPage('inventory'))
   const [error, setError] = useState(null)
@@ -47,7 +51,8 @@ export default function Inventory() {
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
   }, [])
-  const [tab, setTab] = useTabParam(TAB_KEYS, 'board')
+  const [rawTab, setTab] = useTabParam(TAB_KEYS, 'board')
+  const tab = phone && !PHONE_TABS.includes(rawTab) ? 'board' : rawTab
   const [params, setParams] = useSearchParams()
 
   const [drawerId, setDrawerId] = useState(null)
@@ -148,8 +153,8 @@ export default function Inventory() {
     <Page className={data ? 'iv iv-lock' : 'iv'}>
       <PageHeader
         title="Inventory"
-        subtitle="Live overview of sites, stock and equipment status"
-        actions={data && (
+        subtitle={phone ? undefined : 'Live overview of sites, stock and equipment status'}
+        actions={data && !phone && (
           <>
             <Button icon={QrCode} onClick={() => setScan(true)}>Scan</Button>
             <Button icon={Printer} onClick={() => setPrintOpen(true)}>Print</Button>
@@ -176,7 +181,34 @@ export default function Inventory() {
         ? <Card><ErrorState title="Inventory isn't set up yet" onRetry={reload}>Run <b>sql/setup-inventory.sql</b> in Supabase (SQL Editor → New query → Run), then try again.</ErrorState></Card>
         : <Card><ErrorState onRetry={reload}>{error.message}</ErrorState></Card>)}
 
-      {data && (
+      {data && phone && (
+        <>
+          <div className="iv-pacts">
+            <button type="button" className="pri" onClick={() => setMove({ mode: 'out' })}><ArrowUpRight size={20} />Check out</button>
+            <button type="button" onClick={() => setMove({ mode: 'in' })}><ArrowDownLeft size={20} />Return</button>
+            <button type="button" onClick={() => setScan(true)}><QrCode size={20} />Scan</button>
+          </div>
+          <div className="iv-pstats">
+            <button type="button" onClick={() => ui.list({ status: 'store' })}><b>{stats.store}</b><small>In store</small></button>
+            <button type="button" onClick={() => setTab('board')}><b>{stats.atSite}</b><small>At sites</small></button>
+            {stats.late > 0 && <button type="button" className="warn" onClick={() => setTab('board')}><b>{stats.late}</b><small>Not returned</small></button>}
+            <button type="button" className={stats.repair ? 'warn' : ''} onClick={() => ui.list({ status: 'repair' })}><b>{stats.repair}</b><small>Under repair</small></button>
+            <button type="button" className={stats.low ? 'warn' : ''} onClick={() => setTab('consumables')}><b>{stats.low}</b><small>Low stock</small></button>
+          </div>
+          <div className="iv-pseg" role="tablist">
+            {[['board', 'Sites'], ['equipment', 'Equipment'], ['consumables', 'Consumables']].map(([k, label]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
+            ))}
+          </div>
+          <div className="iv-pbody">
+            {tab === 'board' && <Board data={data} ui={ui} phone />}
+            {tab === 'equipment' && <Register key={listInit?.n || 0} data={data} ui={ui} init={listInit} phone />}
+            {tab === 'consumables' && <Consumables data={data} ui={ui} phone />}
+          </div>
+        </>
+      )}
+
+      {data && !phone && (
         <>
           <div className="iv-tops">
             <Kpi tone="blue" icon={Warehouse} value={stats.store} label="In store" extra={stats.newStore > 0 && <span className="iv-top-up" title="Returned to store today"><ArrowUp size={12} />{stats.newStore}</span>} onClick={() => setTab('board')} />
@@ -211,8 +243,8 @@ export default function Inventory() {
         </>
       )}
 
-      {drawerCons && <ConsDrawer consumable={drawerCons} data={data} ui={ui} onClose={() => { setConsId(null); if (wantCons) closeDrawer() }} />}
-      {drawerItem && <ItemDrawer item={drawerItem} data={data} memberId={memberId} isAdmin={isZairul} ui={ui} onClose={closeDrawer} onChanged={reload} />}
+      {drawerCons && <ConsDrawer consumable={drawerCons} data={data} ui={ui} phone={phone} onClose={() => { setConsId(null); if (wantCons) closeDrawer() }} />}
+      {drawerItem && <ItemDrawer item={drawerItem} data={data} memberId={memberId} isAdmin={isZairul} ui={ui} phone={phone} onClose={closeDrawer} onChanged={reload} />}
       {move && data && <MoveModal data={data} memberId={memberId} initial={move} onClose={() => setMove(null)} onSaved={done} />}
       {form && data && <FormSwitch form={form} data={data} memberId={memberId} isAdmin={isZairul} onClose={() => setForm(null)} onSaved={done} />}
       {labels && <QrLabels items={labels} onClose={() => setLabels(null)} />}

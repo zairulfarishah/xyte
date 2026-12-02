@@ -12,7 +12,8 @@ import {
 // Board — one screen of what matters: Store, At sites, Repair, Maintenance due, Low stock,
 // then recent activity, alerts and an overview donut. Cards show the item's photo (photo_url) as a thumbnail.
 // Drag an equipment card onto Store, a site or Repair to move it (opens the matching dialog to confirm).
-export default function Board({ data, ui }) {
+// phone: only the search, the At Sites list and a short "needs attention" list; no drag & drop.
+export default function Board({ data, ui, phone }) {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')
   const [status, setStatus] = useState('')
@@ -126,25 +127,27 @@ export default function Board({ data, ui }) {
     }
     if (target.type === 'repair' && item.status !== 'repair') return ui.form({ type: 'fault', item, toRepair: true })
   }
-  const dropZone = (id, target) => ({
+  const dropZone = (id, target) => phone ? {} : ({
     onDragOver: e => { if (dragId) { e.preventDefault(); setOver(id) } },
     onDragLeave: e => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(o => (o === id ? null : o)) },
     onDrop: e => { e.preventDefault(); drop(target) },
   })
-  const dragProps = item => ({
+  const dragProps = item => phone ? {} : ({
     draggable: true,
     onDragStart: e => { setDragId(item.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', item.tag) },
     onDragEnd: () => { setDragId(null); setOver(null) },
   })
 
   return (
-    <div className="iv-board-wrap">
+    <div className={`iv-board-wrap${phone ? ' ivb-phone' : ''}`}>
       <FilterBar>
-        <SearchInput value={q} onChange={setQ} placeholder="Search item, site, person or serial number…" />
+        <SearchInput value={q} onChange={setQ} placeholder={phone ? 'Search item, site or person…' : 'Search item, site, person or serial number…'} />
+        {!phone && <>
         <Select value={cat} onChange={setCat} active={!!cat} options={[{ value: '', label: 'All categories' }, ...catOptions()]} />
         <Select value={status} onChange={setStatus} active={!!status} options={[{ value: '', label: 'All status' }, { value: 'attention', label: 'Needs attention' }, { value: 'ok', label: 'No issues' }]} />
         <Select value={site} onChange={setSite} active={!!site} options={[{ value: '', label: 'All sites' }, ...sitesInUse.map(s => ({ value: s.id, label: s.site_name }))]} />
         <Select value={sort} onChange={setSort} options={[{ value: 'updated', label: 'View by: Latest update' }, { value: 'name', label: 'View by: Name' }, { value: 'tag', label: 'View by: Product ID' }]} />
+        </>}
       </FilterBar>
 
       <div className="ivb-lanes">
@@ -213,6 +216,7 @@ export default function Board({ data, ui }) {
           {siteGroups.length === 0 && <p className="ivb-empty">No sites working today and nothing out.</p>}
         </Lane>
 
+        {!phone && <>
         {/* Repair */}
         <Lane tone="repair" icon={Wrench} title="Repair" sub="Awaiting repair" count={repair.length}
           drop={dropZone('repair', { type: 'repair' })} over={over === 'repair'}
@@ -270,10 +274,37 @@ export default function Board({ data, ui }) {
           ))}
           {low.length === 0 && <p className="ivb-empty">Stock levels are fine.</p>}
         </Lane>
+        </>}
       </div>
 
-      <BottomRow data={data} ui={ui} duePlans={duePlans} today={today} />
+      {phone
+        ? <PhoneAttention data={data} ui={ui} today={today} />
+        : <BottomRow data={data} ui={ui} duePlans={duePlans} today={today} />}
     </div>
+  )
+}
+
+// Phone: things a crew can act on — late returns, open faults, low stock. Maintenance stays on the PC.
+function PhoneAttention({ data, ui, today }) {
+  const faults = new Map(data.logs.filter(l => l.status === 'open').map(l => [l.item_id, l]))
+  const rows = [
+    ...data.items.filter(i => isOverdue(i, today)).map(i => ({ key: i.id, thing: i, sub: <>{data.siteMap.get(i.site_id)?.site_name || 'Site'} · <em>{lateText(i, today)}</em></>, go: () => ui.drawer(i.id) })),
+    ...data.items.filter(i => faults.has(i.id) && !isOverdue(i, today)).map(i => ({ key: `f${i.id}`, thing: i, sub: <><em>Fault</em> · {faults.get(i.id).title}</>, go: () => ui.drawer(i.id) })),
+    ...data.consumables.filter(isLow).map(c => ({ key: `c${c.id}`, thing: c, sub: <><em>Low stock</em> · {Number(c.qty)} {c.unit} left</>, go: () => ui.cons(c.id) })),
+  ]
+  if (!rows.length) return null
+  return (
+    <section className="ivb-patt">
+      <h4>Needs attention <i>{rows.length}</i></h4>
+      <div className="ivb-out">
+        {rows.slice(0, 12).map(r => (
+          <button key={r.key} type="button" className="ivb-out-row" onClick={r.go}>
+            <Thumb src={r.thing.photo_url} category={r.thing.category} size="sm" />
+            <span className="ivb-out-t"><b>{r.thing.name}</b><small>{r.sub}</small></span>
+          </button>
+        ))}
+      </div>
+    </section>
   )
 }
 
