@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site Poster Styles</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --navy: #142131; --navy2: #1f3350; --ink: #172335; --ink2: #3d4a5f; --ink3: #64748b; --line: #e2e8f0;
+          --orange: #f07c1e; --orange-soft: #fff1e5; --green: #2fbf71; --green-soft: #e6f6ee; --blue: #2f6fd6; --blue-soft: #e8f1fc; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1e2433; font-family: Inter, system-ui, sans-serif; color: var(--ink); padding: 20px 16px 48px; }
+  .top { max-width: 1100px; margin: 0 auto 18px; text-align: center; }
+  h1 { color: #fff; font-size: 19px; }
+  .lead { color: #aab4c8; font-size: 13px; margin-top: 6px; line-height: 1.5; }
+  .tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .tabs button { font: 600 13px Inter, sans-serif; padding: 8px 14px; border-radius: 999px; border: 1px solid #3a4459; background: #2a3245; color: #cfd6e4; cursor: pointer; }
+  .tabs button.on { background: var(--orange); border-color: var(--orange); color: #fff; }
+  .note { color: #aab4c8; font-size: 12.5px; text-align: center; margin: 10px auto 0; max-width: 560px; line-height: 1.5; }
+  .stage { display: flex; gap: 28px; justify-content: center; align-items: flex-start; flex-wrap: wrap; margin-top: 18px; }
+  .poster-wrap { width: 540px; max-width: 100%; }
+  .cap { color: #cfd6e4; font-size: 12px; margin-bottom: 8px; }
+  svg { width: 1em; height: 1em; flex: none; }
+  .logo { height: 26px; display: block; }
+
+  /* ── A · Schedule board ── */
+  .pa { background: #eef2f7; border-radius: 4px; overflow: hidden; }
+  .pa-hd { background: linear-gradient(140deg, var(--navy), var(--navy2)); color: #fff; padding: 22px 24px 20px; position: relative; overflow: hidden; }
+  .pa-hd::after { content: ''; position: absolute; right: -40px; top: -40px; width: 180px; height: 180px; border-radius: 50%; border: 22px solid rgba(47,191,113,.16); }
+  .pa-brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .pa-brand .logo { filter: brightness(0) invert(1); }
+  .pa-brand span { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #9fb0c8; }
+  .pa-hd small { font-size: 12px; font-weight: 600; color: var(--green); letter-spacing: .06em; text-transform: uppercase; }
+  .pa-hd h2 { font-size: 28px; font-weight: 800; margin-top: 2px; letter-spacing: -.01em; }
+  .pa-hd p { font-size: 13px; color: #b9c6d8; margin-top: 4px; }
+  .pa-list { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .pa-card { background: #fff; border-radius: 14px; padding: 14px 16px; display: grid; grid-template-columns: 4px 1fr; gap: 0 14px; box-shadow: 0 1px 3px rgba(23,35,53,.08); }
+  .pa-bar { border-radius: 4px; background: var(--orange); grid-row: 1 / span 9; }
+  .pa-card.visit .pa-bar { background: var(--blue); }
+  .pa-row1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chip { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--orange-soft); color: #c25e0c; }
+  .chip.blue { background: var(--blue-soft); color: var(--blue); } .chip.grey { background: #eef2f6; color: var(--ink2); }
+  .pa-card h3 { font-size: 17px; font-weight: 700; margin-top: 6px; line-height: 1.3; }
+  .pa-meta { display: grid; gap: 5px; margin-top: 8px; font-size: 13px; color: var(--ink2); }
+  .pa-meta div { display: flex; gap: 7px; align-items: flex-start; } .pa-meta svg { margin-top: 2px; color: var(--ink3); }
+  .team { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .av { width: 26px; height: 26px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; }
+  .av.pic { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--orange); }
+  .team b { font-size: 13px; } .team span { font-size: 12.5px; color: var(--ink3); }
+  .obj { margin-top: 10px; font-size: 12.5px; color: var(--ink2); background: #f6f8fb; border-radius: 10px; padding: 8px 10px; line-height: 1.45; }
+  .obj b { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); margin-bottom: 2px; }
+  .pa-ft { padding: 4px 24px 18px; display: flex; justify-content: space-between; font-size: 11px; color: var(--ink3); }
+
+  /* ── B · Job tickets ── */
+  .pb { background: #fff; border-radius: 4px; overflow: hidden; }
+  .pb-hd { padding: 22px 24px 16px; display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid var(--orange); }
+  .pb-hd h2 { font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+  .pb-hd p { font-size: 13px; color: var(--ink3); margin-top: 2px; }
+  .pb-list { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; background: #f7f8fb; }
+  .pb-t { display: grid; grid-template-columns: 92px 1fr; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .pb-date { background: var(--navy); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 6px; text-align: center; position: relative; }
+  .pb-date::after { content: ''; position: absolute; right: -7px; top: 50%; width: 14px; height: 14px; border-radius: 50%; background: #f7f8fb; transform: translateY(-50%); }
+  .pb-date small { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--orange); }
+  .pb-date b { font-size: 30px; font-weight: 800; line-height: 1.05; }
+  .pb-date span { font-size: 11.5px; color: #b9c6d8; font-weight: 600; }
+  .pb-date em { font-style: normal; font-size: 10.5px; margin-top: 6px; background: rgba(255,255,255,.12); border-radius: 99px; padding: 2px 8px; }
+  .pb-body { padding: 12px 16px 14px; }
+  .pb-body h3 { font-size: 16px; font-weight: 700; line-height: 1.3; }
+  .pb-kv { display: grid; grid-template-columns: 62px 1fr; gap: 4px 8px; margin-top: 8px; font-size: 12.5px; }
+  .pb-kv dt { color: var(--ink3); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding-top: 1px; }
+  .pb-kv dd { color: var(--ink); }
+  .pb-ft { padding: 12px 24px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--ink3); }
+
+  /* ── C · Bold dark ── */
+  .pc { background: radial-gradient(120% 60% at 100% 0%, #234266 0%, var(--navy) 55%); color: #fff; border-radius: 4px; overflow: hidden; padding: 26px 26px 20px; }
+  .pc-brand { display: flex; justify-content: space-between; align-items: center; }
+  .pc-brand .logo { filter: brightness(0) invert(1); height: 22px; }
+  .pc-brand span { font-size: 11px; color: #8fa2bd; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .pc h2 { font-size: 40px; font-weight: 800; line-height: 1; margin-top: 22px; letter-spacing: -.02em; }
+  .pc h2 span { color: var(--orange); }
+  .pc .sub { font-size: 14px; color: #b9c6d8; margin-top: 8px; }
+  .pc-list { margin-top: 20px; display: flex; flex-direction: column; }
+  .pc-item { display: grid; grid-template-columns: 52px 1fr; gap: 14px; padding: 16px 0; border-top: 1px solid rgba(255,255,255,.1); }
+  .pc-n { font-size: 34px; font-weight: 800; color: rgba(255,255,255,.22); line-height: 1; }
+  .pc-item h3 { font-size: 18px; font-weight: 700; line-height: 1.25; }
+  .pc-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+  .pc-tags span { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: rgba(255,255,255,.1); color: #dce4ef; display: inline-flex; gap: 5px; align-items: center; }
+  .pc-tags span.hot { background: var(--orange); color: #fff; }
+  .pc-team { margin-top: 9px; font-size: 13px; color: #cfd8e6; } .pc-team b { color: #fff; }
+  .pc-obj { margin-top: 6px; font-size: 12.5px; color: #9fb0c8; line-height: 1.45; }
+  .pc-ft { margin-top: 8px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.1); display: flex; justify-content: space-between; font-size: 11px; color: #8fa2bd; }
+
+  /* share mock */
+  .share { width: 360px; max-width: 100%; background: #fff; border-radius: 16px; padding: 18px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+  .share h4 { font-size: 15px; } .share p { font-size: 12.5px; color: var(--ink3); margin-top: 4px; line-height: 1.5; }
+  .share .thumb { margin-top: 12px; height: 120px; border-radius: 10px; background: #eef2f7; display: grid; place-items: center; color: var(--ink3); font-size: 12px; border: 1px dashed #cbd5e1; }
+  .sb { margin-top: 10px; height: 42px; border-radius: 11px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 14px Inter, sans-serif; border: 1px solid var(--line); background: #fff; color: var(--ink); width: 100%; }
+  .sb.wa { background: #1faa59; border-color: #1faa59; color: #fff; }
+  .steps { margin-top: 12px; font-size: 12px; color: var(--ink2); line-height: 1.6; padding-left: 18px; }
+  .opt { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 12.5px; color: var(--ink2); }
+  .opt i { width: 16px; height: 16px; border-radius: 4px; background: var(--orange); display: grid; place-items: center; color: #fff; font-style: normal; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Site brief as a poster</h1>
+  <p class="lead">Pick sites on the Sites page as now, then click WhatsApp brief: Xyte makes one picture of all of them for the group. Three looks below. Sample sites and names, not real data.</p>
+  <div class="tabs" id="tabs">
+    <button data-v="a" class="on">A · Schedule board</button>
+    <button data-v="b">B · Job tickets</button>
+    <button data-v="c">C · Bold dark</button>
+  </div>
+  <p class="note" id="note"></p>
+</div>
+
+<div class="stage">
+  <div class="poster-wrap"><div class="cap">Poster (what the group sees)</div><div id="poster"></div></div>
+  <div>
+    <div class="cap">How you share it on the PC</div>
+    <div class="share">
+      <h4>WhatsApp brief · 3 sites</h4>
+      <p>The poster is copied, ready to paste into the group.</p>
+      <div class="thumb">poster preview</div>
+      <button class="sb wa"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg> Copy poster &amp; open WhatsApp</button>
+      <button class="sb">Download picture</button>
+      <div class="opt"><i>✓</i> Also copy the text with map links (as the caption)</div>
+      <ol class="steps"><li>Click the green button</li><li>Open your group in WhatsApp</li><li>Press <b>Ctrl + V</b> and send</li></ol>
+    </div>
+  </div>
+</div>
+
+<script>
+const I = {
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>',
+};
+// Made-up sites for the preview
+const SITES = [
+  { name: 'Menara Cahaya — Level 12 Coring', type: 'Coring', visit: false, dow: 'WED', day: '3', mon: 'DEC', days: 3, time: 'Full day', loc: 'Jalan Ampang, Kuala Lumpur', client: 'Bina Teguh Sdn Bhd',
+    pic: 'Hafiz R.', crew: ['Aina S.', 'Danial H.'], obj: 'Core 12 holes 150mm for M&E risers, L12 slab. Scan before coring.' },
+  { name: 'Plaza Seri Indah — GPR Scan', type: 'Scanning', visit: false, dow: 'WED', day: '3', mon: 'DEC', days: 1, time: 'Morning (AM)', loc: 'Seksyen 13, Shah Alam', client: 'Cerah Builders',
+    pic: 'Kumar P.', crew: ['Iqbal M.'], obj: 'GPR scan ground floor slab, mark rebar and conduits for new openings.' },
+  { name: 'Wisma Delima — Site Visit', type: 'Site visit', visit: true, dow: 'THU', day: '4', mon: 'DEC', days: 1, time: 'Afternoon (PM)', loc: 'Petaling Jaya', client: 'Delima Holdings',
+    pic: 'Zul F.', crew: [], obj: 'Measure wall for saw cutting quote. Bring camera and tape.' },
+];
+const ini = n => n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const logo = '<img class="logo" src="/xradar-logo.png" alt="Xradar">';
+
+const V = {
+  a: { note: 'A: light and clean, like the app. Each site is a white card with the date, time, place, team (PIC ringed) and the job.',
+    html: () => `<div class="pa">
+      <div class="pa-hd"><div class="pa-brand">${logo}<span>Site brief</span></div>
+        <small>Wed 3 – Thu 4 Dec 2026</small><h2>3 jobs this week</h2><p>Please check your site, time and team. Ask your PIC if anything is unclear.</p></div>
+      <div class="pa-list">${SITES.map(s => `<div class="pa-card${s.visit ? ' visit' : ''}"><span class="pa-bar"></span><div>
+        <div class="pa-row1"><span class="chip${s.visit ? ' blue' : ''}">${s.type}</span><span class="chip grey">${s.dow} ${s.day} ${s.mon}${s.days > 1 ? ` · ${s.days} days` : ''}</span><span class="chip grey">${s.time}</span></div>
+        <h3>${s.name}</h3>
+        <div class="pa-meta"><div>${I.pin}<span>${s.loc} · ${s.client}</span></div></div>
+        <div class="team"><span class="av pic">${ini(s.pic)}</span>${s.crew.map(c => `<span class="av">${ini(c)}</span>`).join('')}<b>${s.pic}</b><span>PIC${s.crew.length ? ` · ${s.crew.join(', ')}` : ''}</span></div>
+        <div class="obj"><b>Job</b>${s.obj}</div></div></div>`).join('')}</div>
+      <div class="pa-ft"><span>Sent from Xyte</span><span>2 Dec 2026, 4:30 pm</span></div></div>` },
+  b: { note: 'B: each site is a "job ticket" with a big date stub on the left, so people find their day fast. White background, orange line.',
+    html: () => `<div class="pb">
+      <div class="pb-hd"><div><h2>Site brief</h2><p>3 jobs · Wed 3 – Thu 4 Dec 2026</p></div>${logo}</div>
+      <div class="pb-list">${SITES.map(s => `<div class="pb-t"><div class="pb-date"><small>${s.dow}</small><b>${s.day}</b><span>${s.mon}</span>${s.days > 1 ? `<em>${s.days} days</em>` : ''}</div>
+        <div class="pb-body"><h3>${s.name}</h3><dl class="pb-kv">
+          <dt>Time</dt><dd>${s.time}</dd><dt>Where</dt><dd>${s.loc}</dd><dt>Client</dt><dd>${s.client}</dd>
+          <dt>Team</dt><dd><b>${s.pic}</b> (PIC)${s.crew.length ? `, ${s.crew.join(', ')}` : ''}</dd><dt>Job</dt><dd>${s.obj}</dd></dl></div></div>`).join('')}</div>
+      <div class="pb-ft"><span>Sent from Xyte · 2 Dec 2026, 4:30 pm</span><span>Questions? Ask your PIC</span></div></div>` },
+  c: { note: 'C: dark and bold, stands out most in a busy group chat. Big numbered list, orange highlights for the date.',
+    html: () => `<div class="pc">
+      <div class="pc-brand">${logo}<span>Site brief</span></div>
+      <h2>This week<br><span>3 jobs</span></h2><p class="sub">Wed 3 – Thu 4 Dec 2026</p>
+      <div class="pc-list">${SITES.map((s, i) => `<div class="pc-item"><div class="pc-n">${String(i + 1).padStart(2, '0')}</div><div>
+        <h3>${s.name}</h3>
+        <div class="pc-tags"><span class="hot">${I.cal} ${s.dow} ${s.day} ${s.mon}${s.days > 1 ? ` · ${s.days}d` : ''}</span><span>${I.clock} ${s.time}</span><span>${I.pin} ${s.loc}</span></div>
+        <div class="pc-team"><b>${s.pic}</b> (PIC)${s.crew.length ? ` · ${s.crew.join(', ')}` : ''}</div>
+        <div class="pc-obj">${s.obj}</div></div></div>`).join('')}</div>
+      <div class="pc-ft"><span>Sent from Xyte</span><span>2 Dec 2026, 4:30 pm</span></div></div>` },
+};
+function render(v) {
+  document.getElementById('poster').innerHTML = V[v].html();
+  document.getElementById('note').textContent = V[v].note;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+}
+document.getElementById('tabs').onclick = e => { if (e.target.dataset.v) render(e.target.dataset.v); };
+render((location.hash||'#a').slice(1));
+</script>
+</body>
+</html>

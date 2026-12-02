@@ -99,7 +99,7 @@ export function buildAssignmentMessage({
   return blocks.map(block => block.join('\n')).join('\n\n')
 }
 
-const SESSION_LABEL = { AM: 'Morning (AM)', PM: 'Afternoon (PM)', 'Night Work': 'Night work', 'Full Day': 'Full day' }
+export const SESSION_LABEL = { AM: 'Morning (AM)', PM: 'Afternoon (PM)', 'Night Work': 'Night work', 'Full Day': 'Full day' }
 
 // One message covering several sites, for a group chat or anyone on the team.
 // entries — [{ site, picName, crewNames, dayRoster }] (short names), in the order to list them

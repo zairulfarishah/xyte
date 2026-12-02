@@ -148,6 +148,7 @@ button.x-stat:hover, a.x-stat:hover { box-shadow: 0 8px 22px rgba(23,35,53,.09);
 .x-modal { background: #fff; border-radius: var(--x-r-lg); box-shadow: var(--x-sh-2); width: min(520px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; font-family: var(--x-font); color: var(--x-ink); }
 .x-modal.sm { width: min(400px, 100%); }
 .x-modal.lg { width: min(760px, 100%); }
+.x-modal.xl { width: min(1040px, 100%); }
 .x-modal-h { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--x-border-2); }
 .x-modal-h h3 { font-size: 16px; font-weight: 600; flex: 1; margin: 0; }
 .x-modal-b { padding: 16px 18px; overflow-y: auto; }

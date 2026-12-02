@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site Poster Art</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,600&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #161b26; font-family: Inter, system-ui, sans-serif; padding: 20px 16px 48px; }
+  .top { max-width: 1000px; margin: 0 auto 18px; text-align: center; }
+  h1 { color: #fff; font-size: 19px; }
+  .lead { color: #aab4c8; font-size: 13px; margin-top: 6px; line-height: 1.5; }
+  .tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .tabs button { font: 600 13px Inter, sans-serif; padding: 8px 14px; border-radius: 999px; border: 1px solid #3a4459; background: #232a3a; color: #cfd6e4; cursor: pointer; }
+  .tabs button.on { background: #f07c1e; border-color: #f07c1e; color: #fff; }
+  .note { color: #aab4c8; font-size: 12.5px; text-align: center; margin: 10px auto 0; max-width: 600px; line-height: 1.5; }
+  #poster { width: 540px; max-width: 100%; margin: 18px auto 0; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+  svg { flex: none; }
+  .logo { height: 24px; display: block; }
+  .logo.w { filter: brightness(0) invert(1); }
+
+  /* ═════ 1 · BLUEPRINT ═════ */
+  .bp { position: relative; overflow: hidden; color: #eaf3ff; font-family: 'Space Grotesk', Inter, sans-serif; padding: 28px 28px 22px;
+        background-color: #0f4c8a;
+        background-image:
+          linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px),
+          linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px),
+          radial-gradient(120% 80% at 80% 0%, #1a66b3 0%, #0f4c8a 50%, #0b3a6b 100%);
+        background-size: 60px 60px, 60px 60px, 12px 12px, 12px 12px, 100% 100%; }
+  .bp-art { position: absolute; right: -70px; top: -50px; width: 320px; opacity: .45; }
+  .bp-frame { position: absolute; inset: 12px; border: 1.5px solid rgba(255,255,255,.35); pointer-events: none; }
+  .bp-frame::before, .bp-frame::after { content: ''; position: absolute; width: 14px; height: 14px; border: 2px solid #fff; }
+  .bp-frame::before { left: -4px; top: -4px; border-right: 0; border-bottom: 0; } .bp-frame::after { right: -4px; bottom: -4px; border-left: 0; border-top: 0; }
+  .bp-top { position: relative; display: flex; justify-content: space-between; align-items: center; }
+  .bp-mono { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .14em; color: #9cc6f2; }
+  .bp h2 { position: relative; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 82px; line-height: .86; letter-spacing: .01em; margin-top: 30px; }
+  .bp h2 em { font-style: normal; color: #ffb066; }
+  .bp-dim { position: relative; display: flex; align-items: center; gap: 8px; margin-top: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #cfe3fa; }
+  .bp-dim i { flex: 1; height: 1px; background: rgba(255,255,255,.5); position: relative; }
+  .bp-dim i::before, .bp-dim i::after { content: ''; position: absolute; top: -4px; width: 1px; height: 9px; background: rgba(255,255,255,.7); } .bp-dim i::before { left: 0; } .bp-dim i::after { right: 0; }
+  .bp-list { position: relative; margin-top: 22px; display: flex; flex-direction: column; gap: 14px; }
+  .bp-job { position: relative; border: 1.5px solid rgba(255,255,255,.55); background: rgba(8,42,80,.35); padding: 14px 16px 14px 70px; }
+  .bp-job .no { position: absolute; left: 0; top: 0; bottom: 0; width: 56px; border-right: 1.5px dashed rgba(255,255,255,.45); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .bp-job .no b { font-family: 'Bebas Neue'; font-weight: 400; font-size: 34px; line-height: 1; }
+  .bp-job .no small { font-family: 'JetBrains Mono'; font-size: 9px; letter-spacing: .12em; color: #9cc6f2; }
+  .bp-job h3 { font-size: 17px; font-weight: 700; line-height: 1.25; }
+  .bp-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .bp-tags span { font-family: 'JetBrains Mono'; font-size: 10.5px; padding: 3px 7px; border: 1px solid rgba(255,255,255,.45); color: #e3efff; }
+  .bp-tags span.hot { background: #ffb066; border-color: #ffb066; color: #0b3a6b; font-weight: 700; }
+  .bp-kv { margin-top: 9px; font-size: 12.5px; color: #d6e7fb; line-height: 1.5; }
+  .bp-kv b { color: #fff; }
+  .bp-stamp { position: absolute; right: 36px; top: 112px; transform: rotate(-12deg); border: 2.5px solid #ffb066; color: #ffb066; font-family: 'Bebas Neue'; font-size: 22px; letter-spacing: .08em; padding: 2px 10px 0; border-radius: 6px; opacity: .9; }
+  .bp-ft { position: relative; margin-top: 18px; display: grid; grid-template-columns: 1fr auto; border-top: 1.5px solid rgba(255,255,255,.45); padding-top: 10px; }
+
+  /* ═════ 2 · SUNSET CITY (illustrated) ═════ */
+  .sc { position: relative; overflow: hidden; color: #fff; background: #1b1d3a; }
+  .sc-sky { position: relative; height: 330px; background: linear-gradient(180deg, #2a1f5c 0%, #7a2e6b 38%, #e2544a 66%, #f9a34a 88%, #ffd27a 100%); overflow: hidden; }
+  .sc-sun { position: absolute; left: 50%; bottom: 70px; width: 170px; height: 170px; margin-left: -85px; border-radius: 50%;
+            background: linear-gradient(180deg, #fff3b0, #ffb347); box-shadow: 0 0 80px 20px rgba(255,190,90,.55); }
+  .sc-sun::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
+    background: repeating-linear-gradient(180deg, transparent 0 58%, rgba(226,84,74,.9) 58% 62%, transparent 62% 70%, rgba(226,84,74,.9) 70% 75%, transparent 75% 82%, rgba(226,84,74,.9) 82% 89%); }
+  .sc-city { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; }
+  .sc-hd { position: absolute; left: 26px; right: 26px; top: 24px; display: flex; justify-content: space-between; align-items: center; }
+  .sc-hd span { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.8); }
+  .sc-title { position: absolute; left: 26px; top: 66px; }
+  .sc-title small { font-size: 13px; font-weight: 600; color: #ffe0b0; letter-spacing: .04em; }
+  .sc-title h2 { font-family: 'Fraunces', serif; font-weight: 800; font-size: 50px; line-height: .98; letter-spacing: -.02em; margin-top: 4px; text-shadow: 0 2px 20px rgba(60,10,60,.35); }
+  .sc-title h2 i { font-weight: 600; font-style: italic; color: #fff3c4; }
+  .sc-body { position: relative; padding: 4px 18px 20px; background: linear-gradient(180deg, #14162e, #1b1d3a); }
+  .sc-card { position: relative; display: grid; grid-template-columns: 64px 1fr; gap: 14px; background: linear-gradient(135deg, rgba(255,255,255,.09), rgba(255,255,255,.03));
+             border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 14px; margin-top: 12px; }
+  .sc-date { border-radius: 14px; background: linear-gradient(180deg, #ffb347, #e2544a); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 0; color: #2a1230; }
+  .sc-date small { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; }
+  .sc-date b { font-family: 'Fraunces'; font-weight: 800; font-size: 28px; line-height: 1; }
+  .sc-date span { font-size: 10.5px; font-weight: 700; }
+  .sc-card h3 { font-size: 16.5px; font-weight: 700; line-height: 1.25; }
+  .sc-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12.5px; color: #c9c6e6; }
+  .sc-meta span { display: inline-flex; gap: 5px; align-items: center; }
+  .sc-team { display: flex; align-items: center; gap: 6px; margin-top: 9px; }
+  .sc-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #1b0f24; background: #ffd27a; margin-left: -6px; border: 2px solid #1f2142; }
+  .sc-av:first-child { margin-left: 0; background: #ff8a5c; }
+  .sc-team b { font-size: 12.5px; margin-left: 4px; } .sc-team span { font-size: 12px; color: #a9a6cc; }
+  .sc-job { margin-top: 8px; font-size: 12.5px; color: #e4e1f7; line-height: 1.45; border-left: 2px solid #ff8a5c; padding-left: 9px; }
+  .sc-ft { display: flex; justify-content: space-between; margin-top: 16px; font-size: 11px; color: #8d8ab3; }
+
+  /* ═════ 3 · ARCTIC ═════ */
+  .ar { position: relative; overflow: hidden; color: #0d2a3f; padding: 30px 26px 22px;
+        background: radial-gradient(90% 55% at 15% 0%, #c9f3ff 0%, transparent 60%), radial-gradient(70% 50% at 100% 20%, #d9d4ff 0%, transparent 60%),
+                    linear-gradient(180deg, #eefaff 0%, #f6fbff 55%, #e7f1fb 100%); }
+  .ar-aurora { position: absolute; left: -10%; right: -10%; top: -30px; height: 260px; opacity: .85; }
+  .ar-peaks { position: absolute; left: 0; right: 0; top: 150px; width: 100%; opacity: .9; }
+  .ar-top { position: relative; display: flex; justify-content: space-between; align-items: center; }
+  .ar-top span { font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #3a7ca5; }
+  .ar h2 { position: relative; font-family: 'Fraunces', serif; font-weight: 800; font-size: 54px; line-height: .95; letter-spacing: -.025em; margin-top: 26px;
+           background: linear-gradient(100deg, #0b4d78 0%, #1d8ab8 45%, #6b5fd3 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .ar .sub { position: relative; font-size: 14px; color: #3f6680; margin-top: 8px; font-weight: 500; }
+  .ar-list { position: relative; margin-top: 62px; display: flex; flex-direction: column; gap: 12px; }
+  .ar-card { background: rgba(255,255,255,.82); border: 1px solid rgba(255,255,255,.95); border-radius: 20px; padding: 16px; box-shadow: 0 10px 30px -12px rgba(30,90,140,.35), inset 0 1px 0 #fff; }
+  .ar-row { display: flex; align-items: center; gap: 8px; }
+  .ar-pill { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: linear-gradient(90deg, #0b4d78, #1d8ab8); color: #fff; }
+  .ar-pill.soft { background: #e3f2fb; color: #1d6b96; }
+  .ar-card h3 { font-size: 17px; font-weight: 700; margin-top: 9px; line-height: 1.25; color: #0d2a3f; }
+  .ar-meta { margin-top: 6px; font-size: 12.5px; color: #4a6b80; display: flex; gap: 5px; align-items: center; }
+  .ar-team { margin-top: 9px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #4a6b80; }
+  .ar-av { width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #1d8ab8, #6b5fd3); color: #fff; display: grid; place-items: center; font-size: 9.5px; font-weight: 800; }
+  .ar-team b { color: #0d2a3f; }
+  .ar-job { margin-top: 9px; font-size: 12.5px; color: #2c4d63; background: #f1f8fd; border-radius: 12px; padding: 8px 10px; line-height: 1.45; }
+  .ar-ft { position: relative; margin-top: 16px; display: flex; justify-content: space-between; font-size: 11px; color: #6b8aa0; }
+
+  /* ═════ 4 · CONCRETE & ORANGE (Swiss) ═════ */
+  .cs { position: relative; overflow: hidden; color: #141414; background: #e9e6e1; font-family: 'Space Grotesk', Inter, sans-serif; }
+  .cs::before { content: ''; position: absolute; inset: 0; opacity: .5; pointer-events: none;
+    background-image: radial-gradient(rgba(0,0,0,.09) 1px, transparent 1.2px), radial-gradient(rgba(255,255,255,.6) 1px, transparent 1.2px);
+    background-size: 7px 7px, 11px 11px; background-position: 0 0, 3px 5px; }
+  .cs-hero { position: relative; background: #f07c1e; color: #141414; padding: 24px 26px 26px; overflow: hidden; }
+  .cs-hero::after { content: ''; position: absolute; right: -60px; bottom: -120px; width: 230px; height: 230px; border-radius: 50%; border: 34px solid #141414; opacity: .9; }
+  .cs-hero::before { content: ''; position: absolute; right: 44px; top: 92px; width: 70px; height: 70px; background: repeating-linear-gradient(45deg, #141414 0 6px, transparent 6px 14px); }
+  .cs-top { position: relative; display: flex; justify-content: space-between; align-items: center; z-index: 1; }
+  .cs-top span { font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; background: #141414; color: #f07c1e; padding: 4px 8px; }
+  .cs-big { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 12px; margin-top: 28px; }
+  .cs-big b { font-family: 'Bebas Neue'; font-weight: 400; font-size: 132px; line-height: .78; }
+  .cs-big div { padding-bottom: 6px; }
+  .cs-big strong { display: block; font-family: 'Bebas Neue'; font-weight: 400; font-size: 40px; line-height: .9; }
+  .cs-big small { font-size: 13px; font-weight: 700; }
+  .cs-list { position: relative; padding: 8px 22px 6px; }
+  .cs-job { display: grid; grid-template-columns: 74px 1fr; gap: 14px; padding: 16px 0; border-bottom: 2px solid #141414; }
+  .cs-job:last-child { border-bottom: 0; }
+  .cs-d { text-align: left; }
+  .cs-d small { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: #f07c1e; }
+  .cs-d b { display: block; font-family: 'Bebas Neue'; font-weight: 400; font-size: 46px; line-height: .85; }
+  .cs-d span { font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+  .cs-job h3 { font-size: 18px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
+  .cs-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .cs-tags span { font-size: 11px; font-weight: 700; padding: 3px 8px; background: #141414; color: #fff; }
+  .cs-tags span.o { background: #f07c1e; color: #141414; }
+  .cs-kv { margin-top: 8px; font-family: Inter, sans-serif; font-size: 12.5px; line-height: 1.5; color: #3b3b3b; }
+  .cs-kv b { color: #141414; }
+  .cs-ft { position: relative; background: #141414; color: #bdbdbd; padding: 12px 26px; display: flex; justify-content: space-between; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Site brief poster: more artistic</h1>
+  <p class="lead">Four new looks, each a "real" poster for the group chat. Same content: dates, sites, time, place, team, job. Sample sites and names, not real data.</p>
+  <div class="tabs" id="tabs">
+    <button data-v="bp" class="on">1 · Blueprint</button>
+    <button data-v="sc">2 · Sunset city</button>
+    <button data-v="ar">3 · Arctic</button>
+    <button data-v="cs">4 · Concrete &amp; orange</button>
+  </div>
+  <p class="note" id="note"></p>
+</div>
+<div id="poster"></div>
+
+<script>
+const SITES = [
+  { name: 'Menara Cahaya — Level 12 Coring', type: 'Coring', dow: 'WED', day: '03', mon: 'DEC', days: 3, time: 'Full day', loc: 'Jalan Ampang, KL', client: 'Bina Teguh Sdn Bhd',
+    pic: 'Hafiz R.', crew: ['Aina S.', 'Danial H.'], obj: 'Core 12 holes 150mm for M&E risers, L12 slab. Scan before coring.' },
+  { name: 'Plaza Seri Indah — GPR Scan', type: 'Scanning', dow: 'WED', day: '03', mon: 'DEC', days: 1, time: 'Morning (AM)', loc: 'Seksyen 13, Shah Alam', client: 'Cerah Builders',
+    pic: 'Kumar P.', crew: ['Iqbal M.'], obj: 'GPR scan ground floor slab, mark rebar and conduits for new openings.' },
+  { name: 'Wisma Delima — Site Visit', type: 'Site visit', dow: 'THU', day: '04', mon: 'DEC', days: 1, time: 'Afternoon (PM)', loc: 'Petaling Jaya', client: 'Delima Holdings',
+    pic: 'Zul F.', crew: [], obj: 'Measure wall for saw cutting quote. Bring camera and tape.' },
+];
+const ini = n => n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const team = s => `<b>${s.pic}</b> (PIC)${s.crew.length ? ` · ${s.crew.join(', ')}` : ''}`;
+const logo = (w) => `<img class="logo${w ? ' w' : ''}" src="/xradar-logo.png" alt="Xradar">`;
+const pin = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const clock = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+
+// radar / scan rings drawn as a technical drawing
+const radarArt = `<svg class="bp-art" viewBox="0 0 300 300" fill="none" stroke="#fff" stroke-width="1.2">
+  ${[40, 80, 120, 160].map(r => `<circle cx="150" cy="150" r="${r}" stroke-dasharray="${r === 160 ? '4 6' : '0'}"/>`).join('')}
+  <path d="M150 -10V310M-10 150H310" stroke-dasharray="2 5"/>
+  <path d="M150 150 L263 37" stroke-width="2"/><path d="M150 150 L263 37 A160 160 0 0 1 310 150 Z" fill="rgba(255,255,255,.12)" stroke="none"/>
+  <rect x="60" y="200" width="70" height="44" stroke-dasharray="3 3"/><circle cx="95" cy="222" r="9"/><path d="M60 260h70M60 256v8M130 256v8"/>
+  <text x="70" y="280" fill="#fff" stroke="none" font-family="JetBrains Mono" font-size="10">Ø150 CORE</text></svg>`;
+
+// city skyline with a crane, for the sunset poster
+const city = `<svg class="sc-city" viewBox="0 0 540 150" preserveAspectRatio="none">
+  <path fill="#3a1d4f" d="M0 150V96h26V70h30v26h18V58h34v38h14V80h26v70z" opacity=".75"/>
+  <path fill="#2b1840" d="M150 150V64h40V30h10v34h22v86zM240 150V90h26V48h44v102zM330 150V74h22V40h38v110zM400 150V86h30V60h28v26h22v64zM480 150V70h34v-18h26v98z"/>
+  <path fill="#1b1d3a" d="M0 150v-26h60v-12h40v38zM100 150v-30h56v30zM180 150v-20h80v20zM270 150v-34h46v34zM330 150v-24h70v24zM410 150v-30h60v30zM470 150v-18h70v18z"/>
+  <g stroke="#2b1840" stroke-width="3" fill="none"><path d="M352 40V-0"/><path d="M300 6h140M352 6l40 34M352 6l-30 20"/><path d="M430 6v40" stroke-width="1.5"/></g>
+  <rect x="424" y="46" width="12" height="9" fill="#2b1840"/>
+  <g fill="#ffd27a" opacity=".85">${Array.from({ length: 26 }, (_, i) => `<rect x="${158 + (i * 37) % 360}" y="${70 + (i * 23) % 60}" width="3" height="4"/>`).join('')}</g></svg>`;
+
+const aurora = `<svg class="ar-aurora" viewBox="0 0 600 260" preserveAspectRatio="none"><defs>
+  <linearGradient id="a1" x1="0" x2="1"><stop offset="0" stop-color="#7ee8fa" stop-opacity="0"/><stop offset=".4" stop-color="#7ee8fa" stop-opacity=".55"/><stop offset="1" stop-color="#a78bfa" stop-opacity=".1"/></linearGradient>
+  <linearGradient id="a2" x1="0" x2="1"><stop offset="0" stop-color="#a7f3d0" stop-opacity=".1"/><stop offset=".6" stop-color="#5eead4" stop-opacity=".45"/><stop offset="1" stop-color="#7ee8fa" stop-opacity="0"/></linearGradient></defs>
+  <path d="M0 120 C120 40 220 160 330 80 S520 30 600 90 L600 150 C500 110 420 170 320 140 S120 110 0 180Z" fill="url(#a1)"/>
+  <path d="M0 170 C140 110 240 200 360 140 S520 120 600 160 L600 200 C480 170 380 230 260 200 S80 190 0 220Z" fill="url(#a2)"/></svg>`;
+const peaks = `<svg class="ar-peaks" viewBox="0 0 540 110" preserveAspectRatio="none">
+  <path d="M0 110 L70 50 L110 75 L170 20 L230 80 L280 45 L340 95 L400 35 L460 70 L540 30 V110Z" fill="#cfe6f5"/>
+  <path d="M170 20 L190 42 L178 40 L170 50 L160 38Z M400 35 L418 55 L404 52 L396 60 L388 48Z" fill="#fff"/>
+  <path d="M0 110 L60 80 L130 100 L200 70 L270 98 L330 76 L420 104 L480 84 L540 96 V110Z" fill="#e6f2fa"/></svg>`;
+
+const V = {
+  bp: { note: '1 · Blueprint: a technical drawing on blue grid paper, with a radar scan and core-hole sketch. Fits a scanning and coring company. Big condensed title, "ISSUED" stamp.',
+    html: () => `<div class="bp">${radarArt}<div class="bp-frame"></div>
+      <div class="bp-top">${logo(true)}<span class="bp-mono">DWG · SITE-BRIEF · REV 02</span></div>
+      <h2>THIS WEEK'S<br><em>3 JOBS</em></h2>
+      <div class="bp-dim"><span>WED 03 DEC</span><i></i><span>THU 04 DEC 2026</span></div>
+      <div class="bp-list">${SITES.map((s, i) => `<div class="bp-job"><div class="no"><small>JOB</small><b>${String(i + 1).padStart(2, '0')}</b></div>
+        <h3>${s.name}</h3>
+        <div class="bp-tags"><span class="hot">${s.dow} ${s.day} ${s.mon}${s.days > 1 ? ` · ${s.days} DAYS` : ''}</span><span>${s.time.toUpperCase()}</span><span>${s.type.toUpperCase()}</span></div>
+        <div class="bp-kv">${s.loc} · ${s.client}<br>${team(s)}<br>${s.obj}</div></div>`).join('')}</div>
+      <div class="bp-stamp">ISSUED</div>
+      <div class="bp-ft"><span class="bp-mono">SENT FROM XYTE · 02.12.2026 16:30</span><span class="bp-mono">SHEET 1 / 1</span></div></div>` },
+  sc: { note: '2 · Sunset city: an illustrated sunset over a KL-style skyline with a tower crane, big serif title. Warm and friendly, feels like a weekly "edition".',
+    html: () => `<div class="sc"><div class="sc-sky"><div class="sc-sun"></div>${city}
+        <div class="sc-hd">${logo(true)}<span>Site brief</span></div>
+        <div class="sc-title"><small>Wed 3 – Thu 4 Dec 2026</small><h2>This week<br><i>on site</i></h2></div></div>
+      <div class="sc-body">${SITES.map(s => `<div class="sc-card"><div class="sc-date"><small>${s.dow}</small><b>${s.day}</b><span>${s.mon}</span></div><div>
+        <h3>${s.name}</h3>
+        <div class="sc-meta"><span>${clock}${s.time}${s.days > 1 ? ` · ${s.days} days` : ''}</span><span>${pin}${s.loc}</span></div>
+        <div class="sc-team">${[s.pic, ...s.crew].map(n => `<span class="sc-av">${ini(n)}</span>`).join('')}<b>${s.pic}</b><span>PIC${s.crew.length ? ` · ${s.crew.join(', ')}` : ''}</span></div>
+        <div class="sc-job">${s.obj}</div></div></div>`).join('')}
+        <div class="sc-ft"><span>Sent from Xyte</span><span>2 Dec 2026, 4:30 pm</span></div></div></div>` },
+  ar: { note: '3 · Arctic: icy blue with northern lights and snowy peaks, frosted white cards. Calm and fresh, very clean to read.',
+    html: () => `<div class="ar">${aurora}${peaks}
+      <div class="ar-top">${logo(false)}<span>Site brief</span></div>
+      <h2>3 jobs<br>this week</h2><p class="sub">Wed 3 – Thu 4 Dec 2026</p>
+      <div class="ar-list">${SITES.map(s => `<div class="ar-card">
+        <div class="ar-row"><span class="ar-pill">${s.dow} ${Number(s.day)} ${s.mon}${s.days > 1 ? ` · ${s.days} days` : ''}</span><span class="ar-pill soft">${s.time}</span><span class="ar-pill soft">${s.type}</span></div>
+        <h3>${s.name}</h3>
+        <div class="ar-meta">${pin}${s.loc} · ${s.client}</div>
+        <div class="ar-team">${[s.pic, ...s.crew].map(n => `<span class="ar-av">${ini(n)}</span>`).join('')}<span>${team(s)}</span></div>
+        <div class="ar-job">${s.obj}</div></div>`).join('')}</div>
+      <div class="ar-ft"><span>Sent from Xyte</span><span>2 Dec 2026, 4:30 pm</span></div></div>` },
+  cs: { note: '4 · Concrete & orange: Swiss-poster style with a huge "3", hazard stripes and a concrete texture. Loud and confident, matches Xyte\'s orange.',
+    html: () => `<div class="cs"><div class="cs-hero">
+        <div class="cs-top">${logo(false)}<span>Site brief</span></div>
+        <div class="cs-big"><b>3</b><div><strong>JOBS THIS<br>WEEK</strong><small>Wed 3 – Thu 4 Dec 2026</small></div></div></div>
+      <div class="cs-list">${SITES.map(s => `<div class="cs-job"><div class="cs-d"><small>${s.dow}</small><b>${s.day}</b><span>${s.mon}</span></div><div>
+        <h3>${s.name}</h3>
+        <div class="cs-tags"><span class="o">${s.time}${s.days > 1 ? ` · ${s.days} days` : ''}</span><span>${s.type}</span></div>
+        <div class="cs-kv">${s.loc} · ${s.client}<br>${team(s)}<br>${s.obj}</div></div></div>`).join('')}</div>
+      <div class="cs-ft"><span>Sent from Xyte</span><span>2 Dec 2026, 4:30 pm</span></div></div>` },
+};
+function render(v) {
+  document.getElementById('poster').innerHTML = V[v].html();
+  document.getElementById('note').textContent = V[v].note;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  history.replaceState(null, '', '#' + v);
+}
+document.getElementById('tabs').onclick = e => { if (e.target.dataset.v) render(e.target.dataset.v); };
+render((location.hash || '#bp').slice(1));
+</script>
+</body>
+</html>

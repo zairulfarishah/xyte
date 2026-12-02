@@ -4,7 +4,7 @@ import { supabase } from '../supabase'
 import {
   Pencil, Trash2, Search, ArrowUpRight, MapPin, MessageCircle, X,
   Calendar, Check, CheckCircle, SlidersHorizontal, MoreHorizontal, Copy,
-  AlertTriangle, FileWarning, Filter, Plus, CheckSquare, Square, Layers, EyeOff, Eye, UserRound, ArrowUpDown, Package,
+  AlertTriangle, FileWarning, Filter, Plus, CheckSquare, Square, Layers, EyeOff, Eye, UserRound, ArrowUpDown, Package, Download,
 } from 'lucide-react'
 import { siteInvChip, useSiteInventory } from '../utils/siteInventory'
 import { notifyMany, siteRoleIds } from '../utils/notify'
@@ -16,7 +16,7 @@ import { getSiteHeaderImage } from '../utils/siteHeader'
 import { doApplies, mergeCompletionMeta, parseCompletionMeta, reportApplies, reportStatusOf, validateCompletionRequirement } from '../utils/completionMeta'
 import { fetchTeamLeaves } from '../utils/teamLeaves'
 import { useViewport } from '../utils/useViewport'
-import { buildAssignmentMessage, buildSitesBrief, openWhatsApp, openWhatsAppShare, shortNameOf } from '../utils/whatsapp'
+import { SESSION_LABEL, buildAssignmentMessage, buildSitesBrief, openWhatsApp, openWhatsAppShare, shortNameOf } from '../utils/whatsapp'
 import { getSiteTitle } from '../utils/siteTitle'
 import {
   assignmentMemberId, assignmentsForDate, crewForDate, getSiteDates, hasDailyCrew,
@@ -25,6 +25,8 @@ import {
 import { Button, EmptyState, Field, FilterBar, Modal, Page, PageHeader, Pagination, StatusBadge, Tabs } from '../components/ui'
 import { REPORT_STATUS, SITE_STATUS, statusInfo } from '../components/ui/status'
 import SitePhoneCard from './SitePhoneCard'
+import SitePoster from '../components/SitePoster'
+import { posterPng } from '../utils/sitePoster'
 import './Sites.css'
 
 const TYPE_LABEL = {
@@ -164,6 +166,15 @@ function siteBriefEntry(site) {
   }
 }
 
+// Address for the poster: drop bare house / lot numbers ("11", "No. 2", "Lot 5A", "11-1") and leading postcodes,
+// then keep the first two named parts
+function posterPlace(location) {
+  return String(location || '').split(',')
+    .map(x => x.trim().replace(/^\d{5}\s+/, ''))
+    .filter(x => x && !/^(no\.?|lot|unit)?\s*\d[\w\-/]*$/i.test(x))
+    .slice(0, 2).join(', ')
+}
+
 // First two parts of the address — full one is on hover
 function shortLocation(location) {
   return String(location || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 2).join(', ')
@@ -208,7 +219,10 @@ export default function Sites() {
   const [selectMode, setSelectMode]     = useState(false)
   const [selected, setSelected]         = useState(() => new Set())
   const [bulkSaving, setBulkSaving]     = useState(false)
-  const [brief, setBrief]               = useState(null)   // { text, people } for the multi-site WhatsApp brief
+  const [brief, setBrief]               = useState(null)   // { text, jobs, people } for the multi-site WhatsApp brief
+  const [posterBusy, setPosterBusy]     = useState(false)
+  const [posterErr, setPosterErr]       = useState('')
+  const posterRef = useRef(null)
   const invMap = useSiteInventory()                       // inventory out / returned per site, for the card chip
   const pendingDeletes = useRef(new Map())
   const searchRef = useRef(null)
@@ -430,10 +444,51 @@ export default function Sites() {
       if (!m?.phone) return
       people.set(m.id, { member: m, pic: people.get(m.id)?.pic || isPic(a) })
     }))
+    const entries = picked.map(siteBriefEntry)
     setBrief({
-      text: buildSitesBrief(picked.map(siteBriefEntry)),
+      text: buildSitesBrief(entries),
+      // Poster rows; a rotating crew lists everyone who works any of the days
+      jobs: entries.map(e => ({
+        ...e,
+        typeLabel: TYPE_LABEL[e.site.site_type] || TYPE_LABEL.site_scanning,
+        time: SESSION_LABEL[e.site.site_session] || e.site.site_session || '',
+        place: posterPlace(e.site.location),
+        crewNames: e.dayRoster.length > 1 ? [...new Set(e.dayRoster.flatMap(d => [d.picName, ...(d.crewNames || [])]).filter(Boolean))] : e.crewNames,
+      })),
       people: [...people.values()].sort((a, b) => b.pic - a.pic || a.member.full_name.localeCompare(b.member.full_name)),
     })
+  }
+
+  // Copy the poster picture, then open WhatsApp with the text (map links) ready as the message.
+  // The picture is pasted into the group with Ctrl+V.
+  async function sharePoster() {
+    setPosterErr('')
+    setPosterBusy(true)
+    try {
+      const png = posterPng(posterRef.current)
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+      openWhatsAppShare(brief.text)
+      toast('Poster copied. Pick your group, press Ctrl+V and send')
+    } catch {
+      setPosterErr('Could not copy the picture here. Use Download picture and attach it instead.')
+    }
+    setPosterBusy(false)
+  }
+
+  async function downloadPoster() {
+    setPosterErr('')
+    setPosterBusy(true)
+    try {
+      const png = await posterPng(posterRef.current)
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(png)
+      a.download = `site-brief-${new Date().toISOString().slice(0, 10)}.png`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+    } catch {
+      setPosterErr('Could not make the picture. Try again.')
+    }
+    setPosterBusy(false)
   }
 
   async function copyBrief() {
@@ -1072,17 +1127,23 @@ export default function Sites() {
 
       {/* ── WHATSAPP BRIEF ── */}
       {brief && (
-        <Modal title="WhatsApp brief" onClose={() => setBrief(null)}>
-          <div className="ss-upd">
-            <Field label="Message — edit anything before sending">
-              <textarea className="x-control" style={{ minHeight: isMobile ? '220px' : '260px', resize:'vertical', lineHeight:1.5 }}
+        <Modal title={`WhatsApp brief · ${brief.jobs.length} site${brief.jobs.length === 1 ? '' : 's'}`} size="xl" onClose={() => { setBrief(null); setPosterErr('') }}>
+          <div className="pst-share">
+          <div className="pst-frame"><SitePoster ref={posterRef} jobs={brief.jobs} /></div>
+          <div className="ss-upd pst-side">
+            <button className="x-btn ss-wa-send" onClick={sharePoster} disabled={posterBusy}>
+              <MessageCircle /> {posterBusy ? 'Making poster…' : 'Copy poster & open WhatsApp'}
+            </button>
+            <Button icon={Download} onClick={downloadPoster} disabled={posterBusy}>Download picture</Button>
+            {posterErr && <p className="pst-err">{posterErr}</p>}
+            <ol className="pst-steps"><li>Click the green button</li><li>Pick your group in WhatsApp</li><li>Press <b>Ctrl + V</b> to add the poster, then send</li></ol>
+            <Field label="Message sent with it (map links) — edit if needed">
+              <textarea className="x-control" style={{ minHeight: '160px', resize:'vertical', lineHeight:1.5 }}
                 value={brief.text} onChange={e => setBrief(b => ({ ...b, text:e.target.value }))} />
             </Field>
             <div style={{ display:'flex', gap:'8px', flexWrap:'wrap' }}>
-              <button className="x-btn ss-wa-send" onClick={() => openWhatsAppShare(brief.text)}>
-                <MessageCircle /> Send to a chat or group
-              </button>
-              <Button icon={Copy} onClick={copyBrief}>Copy</Button>
+              <Button size="sm" icon={MessageCircle} onClick={() => openWhatsAppShare(brief.text)}>Send text only</Button>
+              <Button size="sm" icon={Copy} onClick={copyBrief}>Copy text</Button>
             </div>
             {brief.people.length > 0 && (
               <Field label="Or send straight to someone on these sites">
@@ -1095,6 +1156,7 @@ export default function Sites() {
                 </div>
               </Field>
             )}
+          </div>
           </div>
         </Modal>
       )}

@@ -1,0 +1,51 @@
+/* Site brief poster — "Concrete & orange". Classes prefixed pst-. Fixed 540px wide; saved at 2x. */
+.pst { position: relative; width: 540px; overflow: hidden; color: #141414; background: #e9e6e1; font-family: 'Space Grotesk', Inter, sans-serif; text-align: left; }
+.pst::before { content: ''; position: absolute; inset: 0; opacity: .5; pointer-events: none;
+  background-image: radial-gradient(rgba(0,0,0,.09) 1px, transparent 1.2px), radial-gradient(rgba(255,255,255,.6) 1px, transparent 1.2px);
+  background-size: 7px 7px, 11px 11px; background-position: 0 0, 3px 5px; }
+
+.pst-hero { position: relative; background: #f07c1e; padding: 24px 26px 38px; overflow: hidden; }
+/* Black ring in the corner, hazard tape along the bottom edge — kept apart so they never collide */
+.pst-hero::after { content: ''; position: absolute; right: -70px; bottom: -110px; width: 220px; height: 220px; border-radius: 50%; border: 30px solid #141414; }
+.pst-hero::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 12px;
+  background: repeating-linear-gradient(-45deg, #141414 0 10px, #f07c1e 10px 20px); border-top: 2px solid #141414; }
+.pst-top { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; }
+.pst-top img { height: 24px; display: block; }
+.pst-top span { font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; background: #141414; color: #f07c1e; padding: 4px 8px; }
+.pst-big { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 12px; margin-top: 28px; padding-right: 120px; }
+.pst-big > b { font-family: 'Bebas Neue', Impact, sans-serif; font-weight: 400; font-size: 132px; line-height: .78; }
+.pst-big > div { padding-bottom: 6px; }
+.pst-big strong { display: block; font-family: 'Bebas Neue', Impact, sans-serif; font-weight: 400; font-size: 40px; line-height: .9; }
+.pst-big small { display: block; font-size: 13px; font-weight: 700; margin-top: 4px; }
+
+.pst-list { position: relative; padding: 8px 22px 6px; }
+.pst-job { display: grid; grid-template-columns: 74px 1fr; gap: 14px; padding: 16px 0; border-bottom: 2px solid #141414; }
+.pst-job:last-child { border-bottom: 0; }
+.pst-d small { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: #f07c1e; }
+.pst-d b { display: block; font-family: 'Bebas Neue', Impact, sans-serif; font-weight: 400; font-size: 46px; line-height: .85; }
+.pst-d span { font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+.pst-t { min-width: 0; }
+.pst-t h3 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; color: #141414; overflow-wrap: anywhere; }
+.pst-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.pst-tags span { font-size: 11px; font-weight: 700; padding: 3px 8px; background: #141414; color: #fff; }
+.pst-tags span.o { background: #f07c1e; color: #141414; }
+.pst-kv { margin-top: 8px; font-family: Inter, sans-serif; font-size: 12.5px; line-height: 1.5; color: #3b3b3b; }
+.pst-kv b { color: #141414; }
+.pst-client { color: #6b6b6b; }
+.pst-job-txt { white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+.pst-ft { position: relative; background: #141414; color: #bdbdbd; padding: 12px 26px; display: flex; justify-content: space-between; font-size: 11px; }
+
+/* In the brief window: poster scaled to fit, the rest beside it */
+.pst-share { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+/* align-items: flex-start — without it the poster is stretched to the box height and its bottom gets cut off */
+.pst-frame { background: #1e2433; border-radius: 14px; padding: 16px; max-height: 70vh; overflow: auto; display: flex; justify-content: center; align-items: flex-start; }
+.pst-frame .pst { flex: none; box-shadow: 0 12px 36px rgba(0,0,0,.4); }
+.pst-side { display: flex; flex-direction: column; gap: 12px; }
+.pst-side .x-btn { width: 100%; justify-content: center; }
+.pst-steps { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--x-ink-2); line-height: 1.7; }
+.pst-err { color: var(--x-danger-ink); font-size: 12.5px; font-weight: 600; margin: 0; }
+@media (max-width: 900px) {
+  .pst-share { grid-template-columns: 1fr; }
+  .pst-frame { max-height: 60vh; padding: 10px; justify-content: flex-start; }
+}
