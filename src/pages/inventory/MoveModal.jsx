@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronUp, Minus, Plus, QrCode, Search, ShoppingCart, X } from 'lucide-react'
+import { Check, ChevronUp, MapPinned, Minus, Plus, QrCode, Search, ShoppingCart, X } from 'lucide-react'
 import { activeMembers } from '../../utils/members'
 import { toast } from '../../utils/toast'
 import { CatIcon } from './Board'
 import { FileButton } from './Forms'
 import { QrScanner } from './QrTools'
 import {
-  ITEM_STATUS, bookingClashes, catLabel, checkIn, checkOut, fmtDate, isOut, returnConsumables, siteLabel, todayIso,
+  ITEM_STATUS, bookingClashes, catLabel, checkIn, checkOut, createTrip, fmtDate, isOut, returnConsumables, siteLabel, todayIso, tripSpan,
 } from './invModel'
 
 // Check out / return as a "cart": cards on the left, drag (or tap +) into the cart on the right.
@@ -26,6 +26,11 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
   const [target, setTarget] = useState(initial.person ? 'person' : 'site')
   const [siteId, setSiteId] = useState(initial.mode === 'in' ? '' : initial.siteId || '')
   const [person, setPerson] = useState(initial.person || '')
+  // Trip: one check-out for several sites (e.g. 3 sites in Perlis) — returned and counted as one
+  const [multi, setMulti] = useState(false)
+  const [tripIds, setTripIds] = useState([])
+  const [tripName, setTripName] = useState('')
+  const [siteQ, setSiteQ] = useState('')
   const [from, setFrom] = useState(initial.mode === 'in' ? initial.siteId || '' : '') // return: which site / person
   const [cart, setCart] = useState(() => [
     ...(initial.itemIds || []).map(id => ({ k: 'eq', id })),
@@ -187,17 +192,25 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
 
   const eqLines = cart.filter(l => l.k === 'eq').map(l => itemById.get(l.id)).filter(Boolean)
   const consLines = cart.filter(l => l.k === 'cons')
+  const tripSites = tripIds.map(id => data.activeSites.find(x => x.id === id)).filter(Boolean)
+  const trip = mode === 'out' && target === 'site' && multi
+  const span = tripSites.length ? tripSpan(tripSites) : null
+  const tripLabel = tripName.trim() || (tripSites.length ? `${tripSites[0].site_name}${tripSites.length > 1 ? ` + ${tripSites.length - 1} more` : ''}` : '')
   const site = data.activeSites.find(x => x.id === siteId) || data.siteMap.get(siteId)
-  const moving = mode === 'out' ? eqLines.filter(i => isOut(i) && !(target === 'site' && i.site_id === siteId)) : []
-  // Check out to a site that already has things: the new lines join that site's list
-  // (returns are by site, so it all comes back as one list)
-  const toSiteNow = mode === 'out' && target === 'site' && siteId
+  const moving = mode === 'out' ? eqLines.filter(i => isOut(i) && !(target === 'site' && !multi && i.site_id === siteId)) : []
+  // Check out to a site (or a trip still out) that already has things: the new lines join its list
+  // (returns are by site, so it all comes back as one list). A new trip starts empty.
+  const toSiteNow = mode === 'out' && target === 'site' && !multi && siteId
   const alreadyEq = toSiteNow ? data.items.filter(i => i.status === 'site' && i.site_id === siteId && !inCart.has(`i:${i.id}`)) : []
   const alreadyCons = toSiteNow ? (data.consOut || []).filter(o => o.site_id === siteId && Number(o.qty) > 0) : []
   const alreadyN = alreadyEq.length + alreadyCons.length
-  const clashes = mode === 'out' && target === 'site' && siteId
-    ? eqLines.flatMap(i => bookingClashes(data.bookings, i.id, todayIso(), site?.end_date || todayIso()).filter(b => b.site_id !== siteId).map(b => ({ i, b })))
+  // Bookings for another job in the dates this goes out (a trip: any of its sites is fine)
+  const ownSites = new Set(trip ? tripIds : [siteId, ...(site?.site_ids || [])])
+  const clashes = mode === 'out' && target === 'site' && (trip ? tripSites.length : siteId)
+    ? eqLines.flatMap(i => bookingClashes(data.bookings, i.id, todayIso(), (trip ? span.end : site?.end_date) || todayIso()).filter(b => !ownSites.has(b.site_id)).map(b => ({ i, b })))
     : []
+  const siteChoices = data.activeSites.filter(x => !siteQ.trim() || `${x.site_name} ${x.location || ''}`.toLowerCase().includes(siteQ.trim().toLowerCase()))
+  const toggleTripSite = id => setTripIds(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
 
   async function save() {
     setError(null)
@@ -207,7 +220,8 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
       if (blank) return setError(`How many ${consById.get(blank.id)?.name} came back? Enter 0 if none.`)
     }
     if (mode === 'out') {
-      if (target === 'site' && !siteId) return setError('Choose the site.')
+      if (trip && tripSites.length < 2) return setError('Tick at least 2 sites for a trip (or switch to One site).')
+      if (target === 'site' && !trip && !siteId) return setError('Choose the site.')
       if (target === 'person' && !person) return setError('Who is it issued to?')
       const bad = consLines.find(l => !(Number(l.qty) > 0))
       if (bad) return setError(`Enter a quantity for ${consById.get(bad.id)?.name}.`)
@@ -219,14 +233,18 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
     setBusy(true)
     try {
       if (mode === 'out') {
+        // Sites are in date order so the first (the one saved on each row) is where the trip starts
+        const t = trip ? await createTrip({ name: tripLabel, sites: [...tripSites].sort((a, b) => String(a.scheduled_date).localeCompare(String(b.scheduled_date))), byId: memberId }) : null
         await checkOut({
           itemIds: eqLines.map(i => i.id), consumables: consLines.map(l => ({ id: l.id, qty: Number(l.qty) })),
-          siteId: target === 'site' ? siteId : null, memberId: target === 'site' ? memberId : person,
+          siteId: target === 'site' ? (t ? t.id : siteId) : null, memberId: target === 'site' ? memberId : person,
           dueBack: null, note, photoUrl: photo, byId: memberId,
         })
-        toast(alreadyN && target === 'site'
-          ? `${cart.length} added to ${site?.site_name || 'site'} — ${alreadyN + cart.length} lines there now`
-          : `${cart.length} line${cart.length === 1 ? '' : 's'} checked out ${target === 'site' ? `to ${site?.site_name || 'site'}` : `to ${memberName(person)}`}`)
+        toast(t
+          ? `${cart.length} line${cart.length === 1 ? '' : 's'} checked out to ${tripLabel} (${tripSites.length} sites)`
+          : alreadyN && target === 'site'
+            ? `${cart.length} added to ${site?.site_name || 'site'} — ${alreadyN + cart.length} lines there now`
+            : `${cart.length} line${cart.length === 1 ? '' : 's'} checked out ${target === 'site' ? `to ${site?.site_name || 'site'}` : `to ${memberName(person)}`}`)
       } else {
         if (eqLines.length) await checkIn({ items: eqLines, condition, note, photoUrl: photo, byId: memberId, faultText: fault })
         if (consLines.length) await returnConsumables({ lines: consLines.map(l => ({ id: l.id, siteId: l.siteId, out: l.out, back: Number(l.qty) || 0 })), finished, note, byId: memberId, memberId })
@@ -234,12 +252,12 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
       }
       onSaved()
     } catch (err) {
-      setError(/does not exist|schema cache/i.test(err.message) ? 'Inventory tables are missing — run sql/setup-inventory.sql first.' : err.message)
+      setError(/does not exist|schema cache/i.test(err.message) && !/trip/i.test(err.message) ? 'Inventory tables are missing — run sql/setup-inventory.sql first.' : err.message)
     } finally { setBusy(false) }
   }
 
   const goLabel = busy ? 'Saving…'
-    : mode === 'out' ? (cart.length ? (alreadyN ? `Add ${cart.length} to site · ${alreadyN + cart.length} total` : `Check out ${cart.length} ${target === 'site' ? 'to site' : 'to person'}`) : 'Check out')
+    : mode === 'out' ? (cart.length ? (alreadyN ? `Add ${cart.length} to site · ${alreadyN + cart.length} total` : `Check out ${cart.length} ${target === 'person' ? 'to person' : trip ? `to trip (${tripSites.length} sites)` : 'to site'}`) : 'Check out')
       : (cart.length ? `Return ${cart.length}` : 'Return')
 
   return (
@@ -292,7 +310,7 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
                     return (
                       <button key={g.key} type="button" className={`ivc-site${g.mine ? ' mine' : ''}`} onClick={() => pickFrom(g.key)}>
                         <b>{g.label}</b>
-                        <small>{st ? siteLabel(st) : 'Personal issue'}</small>
+                        <small>{st?.is_trip ? `Trip · ${st.trip_sites.length} sites: ${st.location}` : st ? siteLabel(st) : 'Personal issue'}</small>
                         <span>{g.mine ? <em>Yours: {g.mine}</em> : <em className="other">Taken by others</em>}<i>{g.n} out</i></span>
                       </button>
                     )
@@ -304,7 +322,7 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
                   const line = { k: 'eq', id: i.id }
                   const taken = inCart.has(keyOf(line))
                   const off = mode === 'out' && !canOut(i)
-                  const st = mode === 'in' ? (i.holder_id === memberId ? 'Yours' : `By ${memberName(i.holder_id).split(' ')[0]}`) : i.status === 'site' ? `At ${siteName(i.site_id)}` : i.status === 'issued' ? `With ${memberName(i.holder_id).split(' ')[0]}` : ITEM_STATUS[i.status]?.label
+                  const st = mode === 'in' ? (i.holder_id === memberId ? 'Yours' : `By ${memberName(i.holder_id).split(' ')[0]}`) : i.status === 'site' ? `${data.siteMap.get(i.site_id)?.is_trip ? 'On' : 'At'} ${siteName(i.site_id)}` : i.status === 'issued' ? `With ${memberName(i.holder_id).split(' ')[0]}` : ITEM_STATUS[i.status]?.label
                   return (
                     <div key={i.id} className={`ivc-card${taken ? ' in' : ''}${off ? ' off' : ''}`} {...dragProps(line, off || taken)} title={off ? `${ITEM_STATUS[i.status]?.label} — can't check out` : undefined}>
                       <div className="ivc-ph">
@@ -347,12 +365,49 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
 
               <div className="ivc-dest">
                 {mode === 'out' && target === 'site' && (
+                  <div className="ivc-mseg" role="group" aria-label="Where to">
+                    <button type="button" className={!multi ? 'on' : ''} onClick={() => setMulti(false)}>One site</button>
+                    <button type="button" className={multi ? 'on' : ''} onClick={() => setMulti(true)}><MapPinned size={14} /> Trip · several sites</button>
+                  </div>
+                )}
+                {mode === 'out' && target === 'site' && !multi && (
                   <label><span>Site</span>
                     <select className="x-select" value={siteId} onChange={e => setSiteId(e.target.value)}>
                       <option value="">Choose a site…</option>
                       {data.activeSites.map(x => <option key={x.id} value={x.id}>{siteLabel(x)}</option>)}
+                      {data.openTrips?.length > 0 && (
+                        <optgroup label="Trips still out (add more to them)">
+                          {data.openTrips.map(t => <option key={t.id} value={t.id}>{t.site_name} · {t.trip_sites.length} sites</option>)}
+                        </optgroup>
+                      )}
                     </select>
                   </label>
+                )}
+                {trip && (
+                  <div className="ivc-trip">
+                    {!data.tripsReady && <p className="ivc-ferr">Trips need a database update — run sql/migrate-inventory-trips.sql in Supabase first.</p>}
+                    <label><span>Trip name</span>
+                      <input className="x-control" value={tripName} onChange={e => setTripName(e.target.value)} placeholder={tripLabel || 'e.g. Perlis trip'} />
+                    </label>
+                    <div className="ivc-tsites">
+                      <span>Sites on this trip{tripSites.length ? ` · ${tripSites.length} ticked` : ''}</span>
+                      {data.activeSites.length > 6 && <input className="x-control" value={siteQ} onChange={e => setSiteQ(e.target.value)} placeholder="Find a site…" />}
+                      <div className="ivc-tlist">
+                        {siteChoices.map(x => {
+                          const on = tripIds.includes(x.id)
+                          return (
+                            <button key={x.id} type="button" className={`ivc-trow${on ? ' on' : ''}`} onClick={() => toggleTripSite(x.id)} aria-pressed={on}>
+                              <span className="ivc-box">{on && <Check size={12} />}</span>
+                              <b>{x.site_name}</b>
+                              <small>{siteLabel(x).slice(x.site_name.length).trim().replace(/^\(|\)$/g, '')}</small>
+                            </button>
+                          )
+                        })}
+                        {siteChoices.length === 0 && <p className="ivc-none">No site matches.</p>}
+                      </div>
+                    </div>
+                    {span && <p className="ivc-tsum"><b>{tripLabel}</b>{tripSites.length} site{tripSites.length === 1 ? '' : 's'} · {fmtDate(span.start)} – {fmtDate(span.end)} · due back after the last site. Returned and counted as one.</p>}
+                  </div>
                 )}
                 {mode === 'out' && target === 'person' && (
                   <label><span>Issued to</span>
@@ -436,7 +491,7 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
                 {mode === 'in' && consLines.length > 0 && (
                   <label className="iv-check">
                     <input type="checkbox" checked={finished} onChange={e => setFinished(e.target.checked)} />
-                    <span><b>Done at this site</b> — consumables not brought back count as used</span>
+                    <span><b>{data.siteMap.get(from)?.is_trip ? 'Trip finished' : 'Done at this site'}</b> — consumables not brought back count as used{data.siteMap.get(from)?.is_trip ? ' on the trip' : ''}</span>
                   </label>
                 )}
                 {mode === 'in' && eqLines.length > 0 && (
@@ -461,7 +516,7 @@ export default function MoveModal({ data, memberId, initial = {}, onClose, onSav
                 {error && <p className="ivc-ferr" role="alert">{error}</p>}
                 <div className="ivc-sum">
                   <span>{eqLines.length} equipment · {consLines.length} consumable{consLines.length === 1 ? '' : 's'}</span>
-                  <b>{mode === 'out' ? (target === 'site' ? site?.site_name || '' : person ? memberName(person) : '') : ''}</b>
+                  <b>{mode === 'out' ? (target === 'site' ? (trip ? (tripSites.length ? `${tripLabel} · ${tripSites.length} sites` : '') : site?.site_name || '') : person ? memberName(person) : '') : ''}</b>
                 </div>
                 <button type="button" className="ivc-go" disabled={busy || !cart.length} onClick={save}>{goLabel}</button>
               </footer>

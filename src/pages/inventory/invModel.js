@@ -179,6 +179,43 @@ function countUse(rows) {
   return m
 }
 export const consOutOf = (data, consumableId) => (data.consOut || []).filter(c => c.consumable_id === consumableId)
+
+// ── trips ───────────────────────────────────────────────────
+// A trip is one check-out for several sites (sql/migrate-inventory-trips.sql). In the database a row on a
+// trip keeps site_id = the trip's first site and trip_id = the trip. In the app (after loadInventory) its
+// site_id is the trip's id, and the trip sits in data.siteMap like a site ("Perlis trip"), so lists, the
+// board, returns and reports treat the whole trip as one place. Writes map it back with dbSite().
+let tripMap = new Map()
+let tripsReady = false
+export const isTrip = id => !!id && tripMap.has(id)
+function dbSite(id) {
+  const t = id && tripMap.get(id)
+  return { site_id: t ? t.site_ids?.[0] || null : id || null, ...(tripsReady ? { trip_id: t ? t.id : null } : {}) }
+}
+const realSite = id => dbSite(id).site_id
+function tripAsSite(t, siteMap) {
+  const sites = (t.site_ids || []).map(id => siteMap.get(id)).filter(Boolean)
+  return {
+    id: t.id, site_name: t.name, scheduled_date: t.start_date, end_date: t.end_date, site_status: 'ongoing', is_hidden: false,
+    is_trip: true, site_ids: t.site_ids || [], trip_sites: sites, location: sites.map(s => s.site_name).join(' · '),
+    site_assignments: sites.flatMap(s => s.site_assignments || []),
+  }
+}
+// Dates covered by a set of sites: first start → last end
+export function tripSpan(sites) {
+  const starts = sites.map(s => String(s.scheduled_date || '').slice(0, 10)).filter(Boolean).sort()
+  const ends = sites.map(s => String(s.end_date || s.scheduled_date || '').slice(0, 10)).filter(Boolean).sort()
+  return { start: starts[0] || todayIso(), end: ends[ends.length - 1] || starts[0] || todayIso() }
+}
+export async function createTrip({ name, sites, byId }) {
+  if (!tripsReady) throw new Error('Trips need a database update — run sql/migrate-inventory-trips.sql in Supabase.')
+  const { start, end } = tripSpan(sites)
+  const t = must(await supabase.from('inv_trips').insert({
+    name: name.trim(), site_ids: sites.map(s => s.id), start_date: start, end_date: end, by_id: byId || null,
+  }).select().single())
+  tripMap.set(t.id, t)
+  return t
+}
 export const consAtSite = (data, siteId) => (data.consOut || []).filter(c => c.site_id === siteId)
 
 // ── loading ─────────────────────────────────────────────────
@@ -186,7 +223,7 @@ const SITE_COLS = 'id, site_name, location, scheduled_date, end_date, site_statu
 
 export async function loadInventory() {
   const today = todayIso()
-  const [items, cons, plans, logs, bookings, moves, sites, members, cats, consMoves, usage] = await Promise.all([
+  const [items, cons, plans, logs, bookings, moves, sites, members, cats, consMoves, usage, trips] = await Promise.all([
     supabase.from('inv_items').select('*').order('tag'),
     supabase.from('inv_consumables').select('*').order('name'),
     supabase.from('inv_plans').select('*').eq('active', true),
@@ -197,29 +234,43 @@ export async function loadInventory() {
     supabase.from('team_members').select('id, full_name, short_name, avatar_url, email, is_hidden').order('full_name'),
     supabase.from('inv_categories').select('*').order('sort').order('name'),
     // Consumables taken to sites: out − back − used gives what is still on each site
-    supabase.from('inv_moves').select('kind, qty, consumable_id, site_id, created_at, member_id, by_id').not('consumable_id', 'is', null).not('site_id', 'is', null)
+    // '*' so trip_id comes along once sql/migrate-inventory-trips.sql has been run
+    supabase.from('inv_moves').select('*').not('consumable_id', 'is', null).not('site_id', 'is', null)
       .in('kind', ['out', 'in', 'site_used']).order('created_at').limit(10000),
     // How often each thing went out (last 6 months) — the check-out cart lists the most used first
     supabase.from('inv_moves').select('item_id, consumable_id').in('kind', ['out', 'issue', 'used']).gte('created_at', `${addDays(today, -180)}T00:00:00`).limit(20000),
+    supabase.from('inv_trips').select('*').order('created_at', { ascending: false }).limit(500),
   ])
   const firstError = [items, cons, plans, logs, bookings, moves, sites, members].find(r => r.error)?.error
   if (firstError) throw firstError
   // Before sql/migrate-inventory-categories.sql is run the list falls back to the Excel defaults
   setCategories(cats.error ? null : cats.data)
+  tripsReady = !trips.error
+  tripMap = new Map((trips.data || []).map(t => [t.id, t]))
 
-  // Sites that items, bookings or moves point at but that are finished or hidden still need a name
+  // Sites that items, bookings, moves or trips point at but that are finished or hidden still need a name
   const siteMap = new Map((sites.data || []).map(s => [s.id, s]))
-  const consOut = consOnSites(consMoves.data || [])
-  const missing = [...new Set([...(items.data || []), ...(bookings.data || []), ...(moves.data || []), ...consOut].map(r => r.site_id).filter(id => id && !siteMap.has(id)))]
+  const missing = [...new Set([
+    ...[...(items.data || []), ...(bookings.data || []), ...(moves.data || []), ...(consMoves.data || [])].map(r => r.site_id),
+    ...(trips.data || []).flatMap(t => t.site_ids || []),
+  ].filter(id => id && !siteMap.has(id)))]
   if (missing.length) {
     const { data } = await supabase.from('sites').select(SITE_COLS).in('id', missing)
     ;(data || []).forEach(s => siteMap.set(s.id, s))
   }
+  tripMap.forEach(t => siteMap.set(t.id, tripAsSite(t, siteMap)))
+  // Rows on a trip are shown under the trip (real_site_id keeps the first site)
+  const viaTrip = r => (r.trip_id && tripMap.has(r.trip_id) ? { ...r, real_site_id: r.site_id, site_id: r.trip_id } : r)
+  const consOut = consOnSites((consMoves.data || []).map(viaTrip))
   const siteEnd = id => { const s = siteMap.get(id); return s ? String(s.end_date || s.scheduled_date || '').slice(0, 10) || null : null }
+  const tripItems = (items.data || []).map(viaTrip)
+  // Trips with something still out on them — offered again in the check-out site picker
+  const openIds = new Set([...tripItems.filter(i => i.status === 'site').map(i => i.site_id), ...consOut.map(o => o.site_id)].filter(isTrip))
   return {
-    items: (items.data || []).map(i => ({ ...i, site_end: i.status === 'site' ? siteEnd(i.site_id) : null })), consumables: cons.data || [], plans: plans.data || [],
-    logs: logs.data || [], bookings: bookings.data || [], moves: moves.data || [],
+    items: tripItems.map(i => ({ ...i, site_end: i.status === 'site' ? siteEnd(i.site_id) : null })), consumables: cons.data || [], plans: plans.data || [],
+    logs: logs.data || [], bookings: bookings.data || [], moves: (moves.data || []).map(viaTrip),
     activeSites: sites.data || [], siteMap, members: members.data || [],
+    openTrips: [...openIds].map(id => siteMap.get(id)), tripsReady,
     categories: categories(), categoriesReady: !cats.error, consOut, popular: countUse(usage.data || []),
   }
 }
@@ -237,6 +288,7 @@ export async function uploadFile(file, folder) {
 // ── items ───────────────────────────────────────────────────
 const must = ({ error, data }) => {
   if (error) {
+    if (/inv_trips|trip_id/i.test(error.message)) throw new Error('Trips need a database update — run sql/migrate-inventory-trips.sql in Supabase.')
     if (/registered_on|column .*condition/i.test(error.message)) throw new Error('Equipment needs a database update — run sql/migrate-inventory-categories.sql in Supabase.')
     if (/inv_categories/i.test(error.message)) throw new Error('Categories need a database update — run sql/migrate-inventory-categories.sql in Supabase.')
     if (/photo_url/i.test(error.message)) throw new Error('Consumable photos need a database update — run sql/migrate-inventory-photos.sql in Supabase.')
@@ -294,11 +346,11 @@ export async function checkOut({ itemIds = [], consumables = [], siteId, memberI
   const kind = siteId ? 'out' : 'issue'
   if (itemIds.length) {
     must(await supabase.from('inv_items').update({
-      status: siteId ? 'site' : 'issued', site_id: siteId || null, holder_id: memberId || null,
+      status: siteId ? 'site' : 'issued', ...dbSite(siteId), holder_id: memberId || null,
       out_since: now, due_back: dueBack || null, overdue_notified_on: null, updated_at: now,
     }).in('id', itemIds))
     must(await supabase.from('inv_moves').insert(itemIds.map(item_id => ({
-      kind, item_id, site_id: siteId || null, member_id: memberId || null, by_id: byId || null, note: note || null, photo_url: photoUrl || null, batch,
+      kind, item_id, ...dbSite(siteId), member_id: memberId || null, by_id: byId || null, note: note || null, photo_url: photoUrl || null, batch,
     }))))
   }
   for (const line of consumables.filter(l => Number(l.qty) > 0)) {
@@ -316,7 +368,7 @@ export async function returnConsumables({ lines = [], finished = true, note, byI
     const rest = Math.round((Number(l.out) - back) * 100) / 100
     if (finished && rest > 0) {
       must(await supabase.from('inv_moves').insert({
-        kind: 'site_used', consumable_id: l.id, qty: rest, site_id: l.siteId, member_id: memberId || byId || null, by_id: byId || null, note: note || null, batch,
+        kind: 'site_used', consumable_id: l.id, qty: rest, ...dbSite(l.siteId), member_id: memberId || byId || null, by_id: byId || null, note: note || null, batch,
       }))
     }
   }
@@ -330,16 +382,16 @@ export async function checkIn({ items = [], condition = 'ok', note, photoUrl, by
   const ids = items.map(i => i.id)
   if (!ids.length) return
   must(await supabase.from('inv_items').update({
-    status, site_id: null, holder_id: null, out_since: null, due_back: null, updated_at: now,
+    status, ...dbSite(null), holder_id: null, out_since: null, due_back: null, updated_at: now,
   }).in('id', ids))
   must(await supabase.from('inv_moves').insert(items.map(i => ({
     kind: condition === 'lost' ? 'lost' : i.status === 'issued' ? 'return' : 'in',
-    item_id: i.id, site_id: i.site_id || null, member_id: i.holder_id || null, by_id: byId || null,
+    item_id: i.id, ...dbSite(i.site_id), member_id: i.holder_id || null, by_id: byId || null,
     condition, note: note || null, photo_url: photoUrl || null, batch,
   }))))
   if (condition === 'damaged') {
     must(await supabase.from('inv_service_logs').insert(items.map(i => ({
-      item_id: i.id, kind: 'fault', status: 'open', title: faultText || note || 'Damaged on return', site_id: i.site_id || null,
+      item_id: i.id, kind: 'fault', status: 'open', title: faultText || note || 'Damaged on return', site_id: realSite(i.site_id),
       by_id: byId || null, doc_url: photoUrl || null,
     }))))
   }
@@ -349,7 +401,7 @@ export async function checkIn({ items = [], condition = 'ok', note, photoUrl, by
 export async function reportFault({ item, title, note, photoUrl, byId, toRepair, vendor }) {
   must(await supabase.from('inv_service_logs').insert({
     item_id: item.id, kind: toRepair ? 'repair' : 'fault', status: 'open', title, note: note || null, doc_url: photoUrl || null,
-    vendor: vendor || null, site_id: item.site_id || null, by_id: byId || null,
+    vendor: vendor || null, site_id: realSite(item.site_id), by_id: byId || null,
   }))
   if (toRepair) await setStatus(item, 'repair', 'repair_out', byId, vendor ? `To ${vendor}` : note)
   await notifyAdmin(`Fault reported on ${item.tag} ${item.name}: ${title}`, 'Inventory', 'inventory')
@@ -359,9 +411,9 @@ export async function reportFault({ item, title, note, photoUrl, byId, toRepair,
 export async function setStatus(item, status, kind, byId, note) {
   const now = new Date().toISOString()
   must(await supabase.from('inv_items').update({
-    status, site_id: null, holder_id: null, out_since: null, due_back: null, updated_at: now,
+    status, ...dbSite(null), holder_id: null, out_since: null, due_back: null, updated_at: now,
   }).eq('id', item.id))
-  if (kind) must(await supabase.from('inv_moves').insert({ kind, item_id: item.id, site_id: item.site_id || null, member_id: item.holder_id || null, by_id: byId || null, note: note || null }))
+  if (kind) must(await supabase.from('inv_moves').insert({ kind, item_id: item.id, ...dbSite(item.site_id), member_id: item.holder_id || null, by_id: byId || null, note: note || null }))
 }
 
 export async function closeRepair(log, { cost, vendor, note, byId, item }) {
@@ -425,7 +477,7 @@ export async function changeStock({ consumableId, delta, kind, siteId, memberId,
   if (qty > Number(row?.reorder_level || 0)) patch.low_notified_on = null
   must(await supabase.from('inv_consumables').update(patch).eq('id', consumableId))
   must(await supabase.from('inv_moves').insert({
-    kind, consumable_id: consumableId, qty: Math.abs(Number(delta)), site_id: siteId || null, member_id: memberId || null,
+    kind, consumable_id: consumableId, qty: Math.abs(Number(delta)), ...dbSite(siteId), member_id: memberId || null,
     by_id: byId || null, note: note || null, batch: batch || null,
   }))
 }

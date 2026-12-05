@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip check-out preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#142131;--navy-2:#1d2d42;--orange:#f07c1e;--orange-d:#d9650c;--orange-soft:#fff1e5;
+  --bg:#f4f6fa;--surface:#fff;--ink:#172335;--ink-2:#3d4a5f;--ink-3:#5d6b85;
+  --border:#e2e8f0;--border-2:#eef2f6;
+  --ok:#16a36a;--ok-bg:#e6f6ee;--ok-ink:#0f7a4e;--bad-bg:#fdecec;--bad-ink:#b42c2c;--info-bg:#e8f1fc;--info-ink:#245ea9;
+  --trip-bg:#efedfb;--trip-ink:#5443ad;
+  --sh:0 1px 2px rgba(23,35,53,.05),0 4px 14px rgba(23,35,53,.06);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#2a3547;font:14px/1.45 Inter,system-ui,sans-serif;color:var(--ink-2)}
+/* preview switcher (not part of the app) */
+.pv{position:fixed;top:0;left:0;right:0;height:48px;z-index:10;background:#0d1622;display:flex;align-items:center;gap:8px;padding:0 16px;color:#c5cfdc;font-size:12.5px}
+.pv b{color:#fff;margin-right:6px}
+.pv button{border:0;border-radius:99px;padding:6px 14px;font:inherit;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+.pv button.on{background:var(--orange)}
+.pv small{margin-left:auto}
+.shell{position:fixed;inset:64px 16px 16px;background:var(--bg);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.view{display:none;flex:1;min-height:0;flex-direction:column}
+.view.on{display:flex}
+/* header */
+.hd{display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--navy);color:#fff;flex-wrap:wrap}
+.hd h1{margin:0;font-size:16px;font-weight:600}
+.seg{display:inline-flex;background:rgba(255,255,255,.1);border-radius:99px;padding:3px}
+.seg button{border:0;background:none;color:#c5cfdc;font:inherit;font-size:13px;font-weight:500;padding:6px 14px;border-radius:99px;cursor:pointer}
+.seg button.on{background:var(--orange);color:#fff}
+.hd .x{margin-left:auto;border:0;background:rgba(255,255,255,.1);color:#fff;width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer}
+/* body */
+.bd{flex:1;display:grid;grid-template-columns:1fr 400px;min-height:0}
+.left{display:flex;flex-direction:column;min-height:0;padding:14px 16px 0;overflow:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px;align-content:start;padding-bottom:16px}
+.card{position:relative;background:#fff;border:1px solid var(--border-2);border-radius:14px;overflow:hidden;box-shadow:var(--sh)}
+.card.inCart{opacity:.45;filter:grayscale(1)}
+.ph{height:92px;display:flex;align-items:center;justify-content:center;position:relative;font-weight:700;font-size:22px;color:rgba(23,35,53,.35)}
+.ph .tag{position:absolute;left:8px;top:8px;background:rgba(20,33,49,.85);color:#fff;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:6px}
+.st{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:99px;white-space:nowrap}
+.ph .st{position:absolute;right:8px;top:8px}
+.st.store{background:var(--ok-bg);color:var(--ok-ink)}
+.st.site{background:var(--info-bg);color:var(--info-ink)}
+.st.trip{background:var(--trip-bg);color:var(--trip-ink)}
+.cb{padding:9px 11px 11px}
+.cb b{display:block;color:var(--ink);font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb small{display:block;color:var(--ink-3);font-size:11.5px}
+/* cart */
+.cart{background:#fff;border-left:1px solid var(--border);display:flex;flex-direction:column;min-height:0;overflow:auto}
+.dest{padding:14px 16px;border-bottom:1px solid var(--border-2);display:grid;gap:10px}
+.lbl{font-size:11.5px;color:var(--ink-3);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.mini-seg{display:grid;grid-template-columns:1fr 1fr;background:#f1f4f8;border-radius:10px;padding:3px}
+.mini-seg button{border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--ink-3);padding:7px;border-radius:8px;cursor:pointer}
+.mini-seg button.on{background:#fff;color:var(--ink);box-shadow:var(--sh)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--border);background:#fff;border-radius:99px;padding:5px 11px;font:inherit;font-size:12.5px;color:var(--ink-2);cursor:pointer}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.sites{display:grid;gap:6px}
+.srow{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:10px;padding:8px 10px;cursor:pointer;background:#fff}
+.srow.on{border-color:var(--orange);background:var(--orange-soft)}
+.srow .box{width:18px;height:18px;border-radius:5px;border:2px solid #c3cddb;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700}
+.srow.on .box{background:var(--orange);border-color:var(--orange)}
+.srow b{display:block;color:var(--ink);font-size:13px}
+.srow small{color:var(--ink-3);font-size:11.5px}
+.srow .d{margin-left:auto;text-align:right;font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.tripbox{background:var(--navy);color:#fff;border-radius:12px;padding:12px 14px}
+.tripbox small{color:#c5cfdc;font-size:11.5px;display:block}
+.tripbox input{width:100%;margin:4px 0 6px;height:34px;border:0;border-radius:8px;padding:0 10px;font:inherit;font-weight:600;color:var(--ink)}
+.tripbox .meta{display:flex;gap:14px;font-size:12px;color:#dfe6f0}
+.who{display:flex;align-items:center;gap:10px;background:#f8fafc;border:1px solid var(--border-2);border-radius:10px;padding:8px 10px}
+.av{width:32px;height:32px;border-radius:50%;background:var(--navy);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.who b{display:block;color:var(--ink);font-size:13px}
+.who small{color:var(--ink-3);font-size:11.5px}
+.drop{margin:12px;border:2px dashed #cfd7e3;border-radius:14px;padding:8px}
+.ln{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:#f8fafc;margin-bottom:6px}
+.ln .mini{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:rgba(23,35,53,.5);flex:none}
+.ln .t{flex:1;min-width:0}
+.ln .t b{display:block;font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln .t small{color:var(--ink-3);font-size:11.5px}
+.qtyv{border:1px solid var(--border);border-radius:8px;background:#fff;padding:4px 10px;font-weight:600;color:var(--ink);font-size:13px}
+.warn{margin:0 12px 8px;background:#fff8ea;border:1px solid #f4dfa9;color:#93600f;border-radius:10px;padding:8px 10px;font-size:12px}
+.ft{padding:12px 16px 16px;border-top:1px solid var(--border-2);margin-top:auto}
+.sum{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-3);margin-bottom:10px}
+.sum b{color:var(--ink)}
+.go{width:100%;height:46px;border:0;border-radius:12px;background:var(--orange);color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(240,124,30,.35)}
+/* view 2: item while out */
+.v2{flex:1;overflow:auto;padding:18px;display:grid;grid-template-columns:1fr 360px;gap:16px;align-content:start}
+.panel{background:#fff;border-radius:16px;box-shadow:var(--sh);padding:16px}
+.panel h3{margin:0 0 10px;font-size:14px;color:var(--ink);display:flex;justify-content:space-between}
+.panel h3 small{font-weight:500;color:var(--ink-3);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11.5px;color:var(--ink-3);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border)}
+td{padding:9px 8px;border-bottom:1px solid var(--border-2);color:var(--ink-2)}
+td b{color:var(--ink)}
+.tripline{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:12px;background:var(--trip-bg);margin-bottom:10px}
+.tripline b{color:var(--ink)}
+.tripline ol{margin:6px 0 0;padding-left:18px;color:var(--ink-2);font-size:12.5px}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:13px}
+.kv span{color:var(--ink-3)}
+.kv b{color:var(--ink);font-weight:500}
+/* view 3: return */
+.from{display:grid;gap:8px}
+.fcard{border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;background:#fff;cursor:pointer}
+.fcard.on{border-color:var(--orange);background:var(--orange-soft)}
+.fcard b{display:block;color:var(--ink);font-size:13px}
+.fcard small{color:var(--ink-3);font-size:11.5px}
+.fcard .n{margin-left:auto;font-size:12px;color:var(--ink-3)}
+.use{padding:8px;border-radius:10px;background:#f8fafc;margin-bottom:8px}
+.use .top{display:flex;align-items:center;gap:10px}
+.use .t{flex:1}
+.use .t b{display:block;font-size:13px;color:var(--ink)}
+.use .t small{color:var(--ink-3);font-size:11.5px}
+.use input{width:64px;height:30px;border:1px solid var(--border);border-radius:8px;text-align:center;font:inherit;font-weight:600;color:var(--ink)}
+.split{margin-top:8px;display:grid;gap:5px;padding-left:46px}
+.split div{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
+.split div span{flex:1}
+.split input{width:56px;height:28px}
+.hint{font-size:12px;color:var(--ink-3)}
+.ok{color:var(--ok-ink);font-weight:600}
+@media (max-width:860px){
+  .shell{inset:48px 0 0;border-radius:0}
+  .bd,.v2{grid-template-columns:1fr}
+  .cart{border-left:0;border-top:1px solid var(--border)}
+}
+</style>
+</head>
+<body>
+<div class="pv"><b>Trip check-out · preview</b>
+  <button class="on" data-v="1">1 · Check out to a trip</button>
+  <button data-v="2">2 · While it's out</button>
+  <button data-v="3">3 · Return from the trip</button>
+  <small>Made-up sites and items</small>
+</div>
+
+<div class="shell">
+  <!-- VIEW 1 -->
+  <div class="view on" id="v1">
+    <div class="hd"><h1>Check out</h1>
+      <div class="seg"><button class="on">Check out</button><button>Return</button></div>
+      <div class="seg"><button class="on">To a site</button><button>Issue to a person</button></div>
+      <button class="x">×</button></div>
+    <div class="bd">
+      <section class="left"><div class="grid" id="g1"></div></section>
+      <aside class="cart">
+        <div class="dest">
+          <div class="mini-seg" id="mode"><button data-m="one">One site</button><button class="on" data-m="trip">Trip · several sites</button></div>
+          <div id="tripPick">
+            <div class="lbl" style="margin-bottom:6px">State</div>
+            <div class="chips" id="states"></div>
+            <div class="lbl" style="margin:12px 0 6px">Sites on this trip</div>
+            <div class="sites" id="sites"></div>
+          </div>
+          <div class="tripbox" id="tripbox"></div>
+          <div class="who"><span class="av">ZF</span><div><b>Zairul</b><small>Taking out under your name · one checkout for the whole trip</small></div></div>
+        </div>
+        <div class="drop" id="cart1"></div>
+        <div class="warn">GPR-01 is booked for Arau Bridge on 9 Dec, so it's already part of this trip. No clash.</div>
+        <div class="ft"><div class="sum"><span>4 equipment · 3 consumables</span><b id="sumR"></b></div>
+          <button class="go" id="go1"></button></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- VIEW 2 -->
+  <div class="view" id="v2">
+    <div class="hd"><h1>Inventory · Equipment</h1><button class="x">×</button></div>
+    <div class="v2">
+      <div class="panel"><h3>Equipment <small>what the list shows while the trip is out</small></h3>
+        <table><thead><tr><th>ID</th><th>Item</th><th>Status</th><th>Where</th><th>Since</th></tr></thead><tbody id="tbl"></tbody></table>
+      </div>
+      <div class="panel"><h3>CD-01 · Hilti DD 350 <small>item drawer</small></h3>
+        <div class="tripline"><div><b>Out on Perlis trip</b> <span class="st trip">3 sites</span>
+          <ol><li>Kangar Hospital Block C · 7–8 Dec</li><li>Arau Bridge Pier 4 · 9 Dec</li><li>Padang Besar Depot · 10–12 Dec</li></ol></div></div>
+        <div class="kv"><span>Taken by</span><b>Zairul</b><span>Checked out</span><b>7 Dec 2026, 6:40 am</b><span>Due back</span><b>12 Dec 2026 (last site ends)</b><span>Serial</span><b>SN 4821-77A</b></div>
+      </div>
+      <div class="panel" style="grid-column:1/-1"><h3>Site page · Arau Bridge Pier 4 <small>each site still lists what it has</small></h3>
+        <table><tbody>
+          <tr><td><b>CD-01</b> Hilti DD 350 core drill</td><td><span class="st trip">Perlis trip</span></td><td>shared with 2 other sites</td></tr>
+          <tr><td><b>GPR-01</b> GSSI SIR-4000 GPR</td><td><span class="st trip">Perlis trip</span></td><td>shared with 2 other sites</td></tr>
+          <tr><td><b>Diamond core bit 52mm</b></td><td><span class="st trip">Perlis trip</span></td><td>8 pc taken for the trip</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 3 -->
+  <div class="view" id="v3">
+    <div class="hd"><h1>Return</h1>
+      <div class="seg"><button>Check out</button><button class="on">Return</button></div>
+      <button class="x">×</button></div>
+    <div class="bd">
+      <section class="left">
+        <div class="lbl" style="margin-bottom:8px">Where are you returning from?</div>
+        <div class="from">
+          <div class="fcard on"><span class="av" style="background:var(--trip-ink)">P</span><div><b>Perlis trip</b><small>Kangar Hospital · Arau Bridge · Padang Besar</small></div><span class="n">7 lines · all yours</span></div>
+          <div class="fcard"><span class="av">K</span><div><b>KLCC Tower B – Coring L12</b><small>Site · since 2 Dec</small></div><span class="n">2 lines</span></div>
+          <div class="fcard"><span class="av">S</span><div><b>Sara (personal)</b><small>Personal issue</small></div><span class="n">1 line</span></div>
+        </div>
+        <p class="hint" style="margin-top:14px">Picking the trip puts everything from all 3 sites in the cart at once.</p>
+      </section>
+      <aside class="cart">
+        <div class="dest">
+          <div class="lbl">Consumables used</div>
+          <div class="mini-seg" id="useMode"><button class="on" data-u="total">One total for trip</button><button data-u="split">Split per site</button></div>
+          <div class="hint" id="useHint"></div>
+        </div>
+        <div class="drop" id="cart3"></div>
+        <div class="ft"><div class="sum"><span>4 equipment back · 3 consumables</span><b>Perlis trip</b></div>
+          <button class="go">Return 7 from Perlis trip</button></div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const EQ=[['CD-01','Hilti DD 350 core drill','SN 4821-77A','#fde9d4'],['CD-02','Hilti DD 350 core drill','SN 4821-91C','#fde9d4'],['GPR-01','GSSI SIR-4000 GPR','SN 40-1187','#e6f6ee'],['GN-01','Honda EU30is generator','SN EZGF-1102','#fff4d6'],['WS-01','Tyrolit wire saw','SN TY-88120','#e5ecfb'],['FS-01','Husqvarna floor saw','SN FS-44120','#fdecec']];
+const CART=['CD-01','CD-02','GPR-01','GN-01'];
+const CONS=[['Diamond core bit 52mm','pc',8,'#fde9d4'],['Marking spray – red','can',6,'#fdecec'],['Petrol RON95','L',40,'#e6f6ee']];
+const SITES={Perlis:[['Kangar Hospital Block C','Coring L3 slab','7–8 Dec'],['Arau Bridge Pier 4','Wire saw','9 Dec'],['Padang Besar Depot','GPR scan + coring','10–12 Dec'],['Kuala Perlis Jetty','Floor saw','18 Dec']],Kedah:[['Alor Setar Mall','Coring','8 Dec'],['Jitra Water Plant','Wire saw','11 Dec']],Selangor:[['Shah Alam Factory 2','Demolition','7 Dec']]};
+let state='Perlis', picked=new Set([0,1,2]), mode='trip', use=location.hash==='#split'?'split':'total';
+const ini=s=>s.split(' ').map(w=>w[0]).join('').slice(0,3);
+
+function v1(){
+  $('g1').innerHTML=EQ.map(e=>`<div class="card ${CART.includes(e[0])?'inCart':''}"><div class="ph" style="background:${e[3]}">${e[0].split("-")[0]}<span class="tag">${e[0]}</span><span class="st store">In store</span></div><div class="cb"><b>${e[1]}</b><small>${e[2]}</small></div></div>`).join('');
+  document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  $('tripPick').style.display=mode==='trip'?'':'none';
+  $('states').innerHTML=Object.keys(SITES).map(s=>`<button class="chip ${s===state?'on':''}" data-s="${s}">${s} <span style="opacity:.6">${SITES[s].length}</span></button>`).join('')+'<button class="chip">All</button>';
+  $('states').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{state=b.dataset.s;picked=new Set();v1()});
+  $('sites').innerHTML=SITES[state].map((s,i)=>`<div class="srow ${picked.has(i)?'on':''}" data-i="${i}"><span class="box">${picked.has(i)?'✓':''}</span><div><b>${s[0]}</b><small>${s[1]}</small></div><span class="d">${s[2]}</span></div>`).join('');
+  $('sites').querySelectorAll('.srow').forEach(r=>r.onclick=()=>{const i=+r.dataset.i;picked.has(i)?picked.delete(i):picked.add(i);v1()});
+  const sel=[...picked].sort().map(i=>SITES[state][i]);
+  const name=mode==='trip'?`${state} trip`:'Kangar Hospital Block C';
+  $('tripbox').innerHTML=mode==='trip'
+    ? `<small>Trip name (you can change it)</small><input value="${state} trip · ${sel.length?sel[0][2].split('–')[0]+' Dec':''}"><div class="meta"><span>${sel.length} site${sel.length===1?'':'s'}</span><span>${sel.length?sel[0][2].split(/[– ]/)[0]+' – '+sel[sel.length-1][2].split('–').pop():'pick sites'}</span><span>Due back after last site</span></div>`
+    : `<small>Site</small><input value="Kangar Hospital Block C (7–8 Dec)">`;
+  $('cart1').innerHTML=CART.map(id=>{const e=EQ.find(x=>x[0]===id);return `<div class="ln"><span class="mini" style="background:${e[3]}">${e[0].split("-")[0]}</span><div class="t"><b>${e[0]} · ${e[1]}</b><small>${e[2]}</small></div></div>`}).join('')
+    +CONS.map(c=>`<div class="ln"><span class="mini" style="background:${c[3]}">${ini(c[0])}</span><div class="t"><b>${c[0]}</b><small>for the whole trip</small></div><span class="qtyv">${c[2]} ${c[1]}</span></div>`).join('');
+  $('sumR').textContent=mode==='trip'?`${name} · ${sel.length} sites`:name;
+  $('go1').textContent=mode==='trip'?`Check out 7 to ${name} (${sel.length} sites)`:'Check out 7 to site';
+}
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;v1()});
+
+$('tbl').innerHTML=[['CD-01','Hilti DD 350 core drill','trip'],['CD-02','Hilti DD 350 core drill','trip'],['GPR-01','GSSI SIR-4000 GPR','trip'],['GN-01','Honda EU30is generator','trip'],['GN-02','Yamaha EF6300 generator','site'],['WS-01','Tyrolit wire saw','store']].map(r=>
+  `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td><span class="st ${r[2]}">${{trip:'On trip',site:'At site',store:'In store'}[r[2]]}</span></td><td>${{trip:'Perlis trip · 3 sites',site:'KLCC Tower B',store:'Store'}[r[2]]}</td><td>${r[2]==='store'?'—':r[2]==='trip'?'7 Dec':'2 Dec'}</td></tr>`).join('');
+
+const TRIP3=['Kangar Hospital','Arau Bridge','Padang Besar'];
+const BACK=[[2,[3,1,2]],[2,[2,1,1]],[12,[10,6,12]]];
+function v3(){
+  document.querySelectorAll('#useMode button').forEach(b=>b.classList.toggle('on',b.dataset.u===use));
+  $('useHint').textContent=use==='total'?'Say how many came back. The rest counts as used on the Perlis trip.':'Say how many came back, then how the used amount splits across the 3 sites, so each site report is right.';
+  $('cart3').innerHTML=CART.map(id=>{const e=EQ.find(x=>x[0]===id);return `<div class="ln"><span class="mini" style="background:${e[3]}">${e[0].split("-")[0]}</span><div class="t"><b>${e[0]} · ${e[1]}</b><small>from Perlis trip</small></div><span class="ok">Back</span></div>`}).join('')
+   +CONS.map((c,i)=>{const used=c[2]-BACK[i][0];return `<div class="use"><div class="top"><span class="mini" style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:rgba(23,35,53,.5);background:${c[3]}">${ini(c[0])}</span><div class="t"><b>${c[0]}</b><small>Took ${c[2]} ${c[1]} · ${used} ${c[1]} used</small></div><input value="${BACK[i][0]}" title="Brought back"></div>
+     ${use==='split'?`<div class="split">${TRIP3.map((s,j)=>`<div><span>${s}</span><input value="${BACK[i][1][j]}"> ${c[1]}</div>`).join('')}<div class="hint">${BACK[i][1].reduce((a,b)=>a+b,0)} of ${used} ${c[1]} split <span class="ok">✓</span></div></div>`:''}</div>`}).join('');
+}
+document.querySelectorAll('#useMode button').forEach(b=>b.onclick=()=>{use=b.dataset.u;v3()});
+
+document.querySelectorAll('.pv [data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.pv [data-v]').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v'+b.dataset.v))});
+v1(); v3();
+const h=location.hash==='#split'?'3':location.hash.slice(2); if(h) document.querySelector(`.pv [data-v="${h}"]`)?.click();
+</script>
+</body>
+</html>

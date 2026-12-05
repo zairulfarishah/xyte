@@ -61,6 +61,9 @@ export default function ItemDrawer({ item, data, memberId, isAdmin, ui, phone, o
           <div className="iv-dr-where">
             <StatusBadge map={ITEM_STATUS} value={item.status} />
             {item.status === 'site' && <span><b>{siteName(item.site_id) || 'Site'}</b> · {memberName(item.holder_id)} · since {fmtDate(item.out_since)}</span>}
+            {item.status === 'site' && data.siteMap.get(item.site_id)?.is_trip && (
+              <span className="iv-dr-trip">Trip · {data.siteMap.get(item.site_id).trip_sites.map(s => `${s.site_name} (${fmtDate(s.scheduled_date)})`).join(' → ')} · due back after {fmtDate(data.siteMap.get(item.site_id).end_date)}</span>
+            )}
             {item.status === 'issued' && <span>With <b>{memberName(item.holder_id)}</b> since {fmtDate(item.out_since)}</span>}
             {item.status === 'store' && <span>{item.store_spot || 'Store'}</span>}
             {late && <StatusBadge tone="danger">{lateText(item)} — not returned</StatusBadge>}
