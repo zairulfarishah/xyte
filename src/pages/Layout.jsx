@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AppWindow, BrickWall, Copy, Download, DoorOpen, FilePlus2, FolderOpen, Hand, Maximize, MousePointer2, Plus, Redo2, Ruler, Save,
-  Square, SquareDashed, Trash2, Type, Undo2, Grid3x3, RectangleHorizontal, Box, Layers, SquareX, Slice, History, MapPin, StickyNote, Weight, Calculator, SquareDashedBottom, Magnet,
+  Square, SquareDashed, Trash2, Type, Undo2, Grid3x3, RectangleHorizontal, Box, Layers, SquareX, Slice, History, MapPin, StickyNote, Weight, Calculator, SquareDashedBottom, Magnet, CircleDashed,
 } from 'lucide-react'
 import { supabase } from '../supabase'
 import { useAuth } from '../context/AuthContext'
@@ -44,6 +44,7 @@ const TOOLS = [
   { id: 'footing', label: 'Footing', key: 'F', Icon: SquareDashedBottom, hint: 'Click on a column of the lowest level to put a footing under it (sized for its load when Loads is on). Pile caps: change the type on the right.' },
   { id: 'slab', label: 'Slab', key: 'S', Icon: Layers, hint: 'Click each corner of the slab, then the first corner (or Enter) to close. For a grid, select it and use "Slabs in all bays".' },
   { id: 'void', label: 'Opening', key: 'O', Icon: SquareX, hint: 'Slab opening (lift, stair, shaft): click each corner, then the first corner (or Enter) to close.' },
+  { id: 'roundvoid', label: 'Round hole', key: 'Q', Icon: CircleDashed, hint: 'Click the centre of a round opening in the slab, then type its diameter.' },
   { id: 'section', label: 'Section', key: 'X', Icon: Slice, hint: 'Click two points to cut a section through the building. It looks to the left of the line you draw.' },
   { id: 'load', label: 'Load', key: 'L', Icon: Weight, hint: 'Click on a slab where equipment or debris will go.' },
   { id: 'wall', label: 'Wall', key: 'W', Icon: BrickWall, hint: 'Click point to point. Type a length + Enter for exact walls. Shift = straight. Esc or right-click to stop. Set RC (concrete) walls on the right.' },
@@ -57,7 +58,7 @@ const TOOLS = [
 // The tool panel: Select and Pan always, then one category of tools at a time (tabs).
 const ALWAYS = ['select', 'pan']
 const CATS = [
-  { id: 'structure', label: 'Structure', tools: ['grid', 'column', 'beam', 'footing', 'slab', 'void', 'section', 'load'] },
+  { id: 'structure', label: 'Structure', tools: ['grid', 'column', 'beam', 'footing', 'slab', 'void', 'roundvoid', 'section', 'load'] },
   { id: 'plan', label: 'Plan', tools: ['wall', 'room', 'door', 'window'] },
   { id: 'notes', label: 'Notes', tools: ['dim', 'label', 'note'] },
 ]

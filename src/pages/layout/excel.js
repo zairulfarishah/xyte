@@ -125,6 +125,7 @@ export async function downloadExcel(plan, fileName, scanBy = {}, td = null) {
   head(os, [['Level', 'level', 16], ['Name', 'name', 20], ['Width (mm)', 'w', 12], ['Length (mm)', 'l', 12], ['Area (m²)', 'a', 11]])
   for (const lv of levels) for (const o of lv.items.filter(i => i.type === 'void')) {
     const xs = o.pts.map(q => q.x), ys = o.pts.map(q => q.y)
+    if (o.round) { os.addRow({ level: lv.name, name: o.name, w: `Ø${Math.round(o.dia)}`, l: `Ø${Math.round(o.dia)}`, a: +(Math.PI * (o.dia / 2000) ** 2).toFixed(3) }); continue }
     os.addRow({ level: lv.name, name: o.name, w: Math.round(Math.max(...xs) - Math.min(...xs)), l: Math.round(Math.max(...ys) - Math.min(...ys)), a: +(polyArea(o.pts) / 1e6).toFixed(3) })
   }
 

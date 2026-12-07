@@ -3,7 +3,7 @@ import {
   activeLevel, updateItems, updateLevel, removeItem, uid, dist, same, round, snapPoints, projectOnSeg,
   wallCorners, wallAxes, onWall, clampOpening, centroid, polyArea, moveItem, cloneItems, bounds, fmtMm, fmtArea,
   syncGrid, findNode, gridNode, gridLabels, setGrid, removeGrid, moveLine, gridAxis, columnCorners, beamCorners, beamAxis, nextLabel,
-  pointInPoly, itemPoints, pileLayout,
+  pointInPoly, itemPoints, pileLayout, circlePts,
 } from './geometry'
 import { markOf } from './rebar'
 import { SCAN_STATUS, scanToPlan } from './scan'
@@ -296,7 +296,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
         return
       }
       if (mod || e.altKey) return
-      const keys = { v: 'select', h: 'pan', w: 'wall', r: 'room', s: 'slab', o: 'void', x: 'section', c: 'column', f: 'footing', d: 'door', n: 'window', m: 'dim', t: 'label', b: 'beam', g: 'grid', p: 'note', l: 'load' }
+      const keys = { v: 'select', h: 'pan', w: 'wall', r: 'room', s: 'slab', o: 'void', q: 'roundvoid', x: 'section', c: 'column', f: 'footing', d: 'door', n: 'window', m: 'dim', t: 'label', b: 'beam', g: 'grid', p: 'note', l: 'load' }
       const k = keys[e.key.toLowerCase()]
       if (k) { setTool(k); finishDraft() }
     }
@@ -441,6 +441,18 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       }, hit.wall)
       add(o)
       setSel(o.id)
+      return
+    }
+    if (tool === 'roundvoid') {
+      // click the centre, then give the diameter
+      ask({ title: 'Round opening', label: 'Diameter (mm)', value: String(plan.roundVoidDia || 600), numeric: true }).then(ans => {
+        const dia = parseFloat(ans)
+        if (!(dia > 0)) return
+        const id = uid()
+        add({ id, type: 'void', round: true, dia, pts: circlePts(p, dia), name: 'Round opening' })
+        update(pl => ({ ...pl, roundVoidDia: dia }), false)
+        setSel(id)
+      })
       return
     }
     if (tool === 'note') {
@@ -936,6 +948,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
 }
 
 function handlePoints(it) {
+  if (it.round) return []          // round opening: size it with Diameter on the right
   if (it.type === 'wall' || it.type === 'dim' || it.type === 'beam') return [['a', it.a], ['b', it.b]]
   if (it.pts) return it.pts.map((p, k) => [String(k), p])
   return []
@@ -1026,6 +1039,9 @@ function AllDims({ items, px }) {
       out.push(<Measure key={`${it.id}w`} a={c0} b={c1} n={away(c0, c1)} px={px} col={col} />)
       out.push(<Measure key={`${it.id}d`} a={c1} b={c2} n={away(c1, c2)} px={px} col={col} />)
       if (isSteel(it)) label(`${it.id}s`, it.x, it.y + Math.max(it.w, it.d) / 2 + px(18), steelName(it.steel), '#1e40af')
+    } else if (it.round) {
+      const c = centroid(it.pts)
+      label(it.id, c.x, c.y + it.dia / 2 + px(4), `Ø${Math.round(it.dia)}`, '#b91c1c')
     } else if (it.pts && (it.type === 'slab' || it.type === 'room' || it.type === 'void')) {
       const c = centroid(it.pts)
       const col = it.type === 'void' ? '#b91c1c' : it.type === 'room' ? '#1d4ed8' : '#475569'

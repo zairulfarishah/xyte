@@ -152,11 +152,21 @@ export const clampOpening = (o, wall) => {
   return { ...o, width, offset: Math.max(width / 2, Math.min(len - width / 2, o.offset)) }
 }
 
+// A round slab opening is kept as a 48-sided polygon, so areas, 3D and sections treat it like any opening.
+export function circlePts(c, dia, n = 48) {
+  const r = dia / 2
+  return Array.from({ length: n }, (_, k) => {
+    const a = (k / n) * Math.PI * 2
+    return { x: Math.round(c.x + r * Math.cos(a)), y: Math.round(c.y + r * Math.sin(a)) }
+  })
+}
+
 // Every point worth snapping to on a level.
 export function snapPoints(items, grids = []) {
   const out = []
   for (const it of items) {
     if (it.type === 'wall' || it.type === 'dim') out.push(it.a, it.b)
+    else if (it.round) { const c = centroid(it.pts); out.push(c, ...[0, 12, 24, 36].map(k => it.pts[k]).filter(Boolean)) }   // round opening: centre and quarter points
     else if (it.pts) out.push(...it.pts)   // room, slab, void
     else if (it.type === 'column' || it.type === 'footing') out.push({ x: it.x, y: it.y })
     else if (it.type === 'beam') out.push(it.a, it.b)

@@ -9,7 +9,7 @@ import { STEEL_SECTIONS, DEFAULT_STEEL, isSteel, findSection, steelFields, concr
 import {
   activeLevel, updateItems, updateLevel, removeItem, dist, same, wallAxes, clampOpening,
   polyArea, polyPerimeter, fmtMm, fmtArea, planStats, syncGrid, gridMembers, nodeName, bayName,
-  gridLabels, setGrid, removeGrid, insertLine, deleteLine, levelAbove, schedule, slabNetArea,
+  gridLabels, setGrid, removeGrid, insertLine, deleteLine, levelAbove, schedule, slabNetArea, centroid, circlePts,
 } from './geometry'
 
 // Number box that only applies on Enter or when it loses focus, so one edit is one undo step.
@@ -47,6 +47,9 @@ function Text({ label, value, onChange, placeholder }) {
     </label>
   )
 }
+
+// A square of side s centred on c (a round opening turned back into a drawn one).
+const squareAround = (c, s) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: Math.round(c.x + a * s / 2), y: Math.round(c.y + b * s / 2) }))
 
 // What the Column / Beam tools draw: concrete, or a steel section.
 function NewMember({ label, k, plan, update }) {
@@ -310,9 +313,25 @@ export default function Inspector({ plan, sel, setSel, picked = [], update, tool
     body = (
       <>
         <Text label="Name" value={it.name} onChange={v => set({ name: v })} placeholder="Lift, stair, shaft…" />
-        <Info label="Size" value={(() => { const xs = it.pts.map(q => q.x), ys = it.pts.map(q => q.y); return `${fmtMm(Math.max(...xs) - Math.min(...xs))} × ${fmtMm(Math.max(...ys) - Math.min(...ys))}` })()} />
+        <div style={S.seg} role="group" aria-label="Opening shape">
+          <button style={{ ...S.segBtn, ...(!it.round ? S.segOn : null) }} aria-pressed={!it.round}
+            onClick={() => it.round && set({ round: undefined, dia: undefined, pts: squareAround(centroid(it.pts), it.dia) })}>Drawn shape</button>
+          <button style={{ ...S.segBtn, ...(it.round ? S.segOn : null) }} aria-pressed={!!it.round}
+            onClick={() => {
+              if (it.round) return
+              const xs = it.pts.map(q => q.x), ys = it.pts.map(q => q.y)
+              const dia = Math.round(Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)))
+              set({ round: true, dia, pts: circlePts(centroid(it.pts), dia) })
+            }}>Round</button>
+        </div>
+        {it.round && <>
+          <Num label="Diameter" value={it.dia} onChange={v => set({ dia: v, pts: circlePts(centroid(it.pts), v) })} min={20} step={50} />
+          <Num label="Centre X" value={Math.round(centroid(it.pts).x)} onChange={v => set({ pts: circlePts({ x: v, y: centroid(it.pts).y }, it.dia) })} min={-1e9} />
+          <Num label="Centre Y" value={Math.round(centroid(it.pts).y)} onChange={v => set({ pts: circlePts({ x: centroid(it.pts).x, y: v }, it.dia) })} min={-1e9} />
+        </>}
+        {!it.round && <Info label="Size" value={(() => { const xs = it.pts.map(q => q.x), ys = it.pts.map(q => q.y); return `${fmtMm(Math.max(...xs) - Math.min(...xs))} × ${fmtMm(Math.max(...ys) - Math.min(...ys))}` })()} />}
         <Info label="Area" value={fmtArea(polyArea(it.pts))} />
-        <p style={S.hint}>A hole through the slab it sits in: taken off the slab area and concrete, and left open in 3D and sections. Drag the corners to reshape.</p>
+        <p style={S.hint}>A hole through the slab it sits in: taken off the slab area and concrete, and left open in 3D and sections. {it.round ? 'Drag it to move it; change its size with Diameter.' : 'Drag the corners to reshape.'}</p>
       </>
     )
   } else if (it.type === 'column') {
