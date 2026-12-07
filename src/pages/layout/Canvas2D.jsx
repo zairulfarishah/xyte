@@ -31,6 +31,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
   const [view, setView] = useState({ ox: -1000, oy: -1000, z: 0.05 })   // screen = (world - o) * z
   const [draft, setDraft] = useState(null)       // { pts: [p] } while drawing walls / rooms / dims / calibration
   const [cursor, setCursor] = useState(null)     // snapped world point under the pointer
+  const [catchPt, setCatchPt] = useState(null)   // point a dragged item has caught on (Snap on)
   const [typed, setTyped] = useState('')         // length typed while drawing
   const drag = useRef(null)
   const [box, setBox] = useState(null)           // { a, b } while Ctrl+dragging a selection box
@@ -122,7 +123,8 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
     })
   }, [level.cad])
 
-  const snap = useCallback((p, from, { exclude, extra = [] } = {}) => {
+  // noGrid: still catch on nearby points, but don't round to the grid (used when dragging)
+  const snap = useCallback((p, from, { exclude, extra = [], noGrid } = {}) => {
     const tol = 10 / view.z
     if (plan.free || altDown.current) {
       // free: exactly where the pointer is; Shift still keeps it straight
@@ -147,7 +149,8 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       } else if (Math.abs(p.y - from.y) < tol) { r.y = from.y; lockY = true }
       else if (Math.abs(p.x - from.x) < tol) { r.x = from.x; lockX = true }
     }
-    if (plan.snap) {
+    if (noGrid) { r.x = Math.round(r.x); r.y = Math.round(r.y) }
+    else if (plan.snap) {
       if (!lockX) r.x = round(r.x, plan.grid)
       if (!lockY) r.y = round(r.y, plan.grid)
     }
@@ -489,14 +492,35 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       const base = (raw.x - d.start.x) * u.x + (raw.y - d.start.y) * u.y
       const on = d.axis === 'x' ? gridNode(d.origGrid, d.k, 0) : gridNode(d.origGrid, 0, d.k)   // a point on the line before the drag
       const dd = hitPt ? Math.round((hitPt.x - on.x) * u.x + (hitPt.y - on.y) * u.y)
-        : plan.snap && !isFree() ? round(base, Math.min(plan.grid, 50)) : Math.round(base)
+        : Math.round(base)
       if (!dd && !d.pushed) return
       update(pl => setGrid(pl, d.gid, () => moveLine(d.origGrid, d.axis, d.k, dd)), push)
       d.pushed = true
     } else if (d.kind === 'move') {
-      let dx = raw.x - d.start.x, dy = raw.y - d.start.y
-      if (plan.snap && !isFree()) { dx = round(dx, plan.grid); dy = round(dy, plan.grid) }
-      else { dx = Math.round(dx); dy = Math.round(dy) }
+      let dx = Math.round(raw.x - d.start.x), dy = Math.round(raw.y - d.start.y)
+      // Smooth, never in grid steps. With Snap on, the item catches when one of its points
+      // (column centre, wall / beam end, slab corner…) comes near a gridline crossing or another item's point.
+      let hit = null
+      if (!isFree()) {
+        if (!d.anchors) {
+          const moving = d.ids || new Set([d.id])
+          const mv = d.orig.filter(i => moving.has(i.id))
+          d.anchors = [...snapPoints(mv), ...mv.filter(i => i.x != null && i.type !== 'column' && i.type !== 'footing').map(i => ({ x: i.x, y: i.y }))]
+            .sort((p, q) => dist(p, d.start) - dist(q, d.start)).slice(0, 12)    // the points nearest where you grabbed
+          const others = d.orig.filter(i => !moving.has(i.id))
+          d.targets = [...snapPoints(others, grids), ...cadPts]
+        }
+        let bd = 10 / view.z
+        for (const a of d.anchors) {
+          const ax = a.x + dx, ay = a.y + dy
+          for (const q of d.targets) {
+            const dd = Math.hypot(q.x - ax, q.y - ay)
+            if (dd < bd) { bd = dd; hit = { a, q } }
+          }
+        }
+        if (hit) { dx = hit.q.x - hit.a.x; dy = hit.q.y - hit.a.y }
+      }
+      setCatchPt(hit ? hit.q : null)
       if (!dx && !dy && !d.pushed) return
       const it = d.orig.find(i => i.id === d.id)
       const ends = it.type === 'wall' && !d.ids ? [it.a, it.b] : []
@@ -515,7 +539,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       const other = it.pts
         ? it.pts[(+d.key + it.pts.length - 1) % it.pts.length]
         : d.key === 'a' ? it.b : it.a
-      const p = snap(raw, other, { exclude: d.origPt })
+      const p = snap(raw, other, { exclude: d.origPt, noGrid: true })
       update(pl => updateItems(pl, () => d.orig.map(i => {
         if (i.id === d.id) {
           // reshaping a grid-bay slab by hand unlinks it from the bay
@@ -536,7 +560,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       const w = d.orig.find(i => i.id === o.wallId)
       if (!w) return
       const pr = projectOnSeg(raw, w.a, w.b)
-      const offset = round(pr.t * dist(w.a, w.b), plan.snap && !isFree() ? 50 : 1)
+      const offset = Math.round(pr.t * dist(w.a, w.b))
       update(pl => updateItems(pl, () => d.orig.map(i => (i.id === d.id ? clampOpening({ ...i, offset }, w) : i))), push)
       d.pushed = true
     } else if (d.kind === 'bg') {
@@ -553,6 +577,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
   function onPointerUp() {
     const d = drag.current
     drag.current = null
+    setCatchPt(null)
     if (d?.kind === 'box' && box) {
       // everything wholly inside the box joins the selection
       const x0 = Math.min(box.a.x, box.b.x), x1 = Math.max(box.a.x, box.b.x), y0 = Math.min(box.a.y, box.b.y), y1 = Math.max(box.a.y, box.b.y)
@@ -769,6 +794,9 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
 
         {items.filter(i => i.type === 'dim').map(d => <Dim key={d.id} d={d} px={px} selected={isOn(d.id)} />)}
 
+        {/* every element's size, when Dimensions is on */}
+        {plan.showDims && <AllDims items={items} px={px} />}
+
         {/* equipment and debris on the slab */}
         {items.filter(i => i.type === 'load').map(ld => {
           const on = isOn(ld.id)
@@ -892,6 +920,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
         {draft?.pts.map((p, k) => (
           <circle key={k} cx={p.x} cy={p.y} r={px(3.5)} fill={C.draft} style={{ pointerEvents: 'none' }} />
         ))}
+        {catchPt && <rect x={catchPt.x - px(7)} y={catchPt.y - px(7)} width={px(14)} height={px(14)} fill="none" stroke="#16a34a" strokeWidth={2.5} vectorEffect="non-scaling-stroke" style={{ pointerEvents: 'none' }} />}
         {cursor && tool !== 'select' && (
           cursor.snapped
             ? <rect x={cursor.x - px(6)} y={cursor.y - px(6)} width={px(12)} height={px(12)} fill="none" stroke="#16a34a" strokeWidth={2} vectorEffect="non-scaling-stroke" />
@@ -926,6 +955,100 @@ function WallLength({ w, px }) {
       {fmtMm(len)}
     </text>
   )
+}
+
+// A length written along a side, off to one side of it (n = which way, unit vector).
+function SideLen({ a, b, n, gap, px, col, text }) {
+  const len = dist(a, b)
+  if (len < 1 || len < px(40)) return null       // too short on screen to label
+  const m = { x: (a.x + b.x) / 2 + n.x * gap, y: (a.y + b.y) / 2 + n.y * gap }
+  let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI
+  if (ang > 90 || ang < -90) ang += 180
+  return (
+    <text x={m.x} y={m.y} fontSize={px(10.5)} textAnchor="middle" dominantBaseline="central" fill={col} fontWeight="700"
+      transform={`rotate(${ang} ${m.x} ${m.y})`} style={{ paintOrder: 'stroke', stroke: '#fff', strokeWidth: px(3) }}>
+      {text ?? fmtMm(len)}
+    </text>
+  )
+}
+
+// A small dimension line beside a side a→b: offset outward along n, with end ticks and the length.
+// Always drawn, however small the side is on screen (for columns and footings).
+function Measure({ a, b, n, px, col }) {
+  const L = dist(a, b)
+  if (L < 1) return null
+  const off = px(8), t = px(3.5)
+  const A = { x: a.x + n.x * off, y: a.y + n.y * off }, B = { x: b.x + n.x * off, y: b.y + n.y * off }
+  const tick = p => `M${p.x - n.x * t} ${p.y - n.y * t}L${p.x + n.x * t} ${p.y + n.y * t}`
+  const m = { x: (A.x + B.x) / 2 + n.x * px(8), y: (A.y + B.y) / 2 + n.y * px(8) }
+  let ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI
+  if (ang > 90 || ang < -90) ang += 180
+  return (
+    <g>
+      <path d={`M${A.x} ${A.y}L${B.x} ${B.y}${tick(A)}${tick(B)}`} stroke={col} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      <text x={m.x} y={m.y} fontSize={px(10.5)} textAnchor="middle" dominantBaseline="central" fill={col} fontWeight="800"
+        transform={`rotate(${ang} ${m.x} ${m.y})`} style={{ paintOrder: 'stroke', stroke: '#fff', strokeWidth: px(3) }}>
+        {Math.round(L)}
+      </text>
+    </g>
+  )
+}
+
+// Sizes of everything on the level: wall lengths, beam spans, column / footing sizes,
+// slab, room and opening side lengths, door and window widths.
+function AllDims({ items, px }) {
+  const out = []
+  const label = (key, x, y, text, col) => out.push(
+    <text key={key} x={x} y={y} fontSize={px(10.5)} textAnchor="middle" dominantBaseline="hanging" fill={col} fontWeight="700"
+      style={{ paintOrder: 'stroke', stroke: '#fff', strokeWidth: px(3) }}>{text}</text>,
+  )
+  for (const it of items) {
+    if (it.type === 'wall') out.push(<WallLength key={it.id} w={it} px={px} />)
+    else if (it.type === 'beam') {
+      const ax = beamAxis(it), L = dist(ax.a, ax.b)
+      if (L < 1) continue
+      const n = { x: -(ax.b.y - ax.a.y) / L, y: (ax.b.x - ax.a.x) / L }
+      out.push(<SideLen key={it.id} a={ax.a} b={ax.b} n={n} gap={it.width / 2 + px(9)} px={px} col="#9a3412" text={`L ${fmtMm(L)}`} />)
+    } else if (it.type === 'column' || it.type === 'footing') {
+      const col = it.type === 'footing' ? '#92400e' : '#c2410c'
+      if (it.shape === 'round') {
+        label(it.id, it.x, it.y + it.w / 2 + px(4), `Ø${it.w}`, col)
+        continue
+      }
+      // CAD-style: width along the top side, depth along the right side, outside the column
+      const [c0, c1, c2] = columnCorners(it)
+      const away = (a, b) => {      // unit normal pointing away from the centre
+        const L = dist(a, b) || 1
+        let n = { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }
+        if (((a.x + b.x) / 2 - it.x) * n.x + ((a.y + b.y) / 2 - it.y) * n.y < 0) n = { x: -n.x, y: -n.y }
+        return n
+      }
+      out.push(<Measure key={`${it.id}w`} a={c0} b={c1} n={away(c0, c1)} px={px} col={col} />)
+      out.push(<Measure key={`${it.id}d`} a={c1} b={c2} n={away(c1, c2)} px={px} col={col} />)
+      if (isSteel(it)) label(`${it.id}s`, it.x, it.y + Math.max(it.w, it.d) / 2 + px(18), steelName(it.steel), '#1e40af')
+    } else if (it.pts && (it.type === 'slab' || it.type === 'room' || it.type === 'void')) {
+      const c = centroid(it.pts)
+      const col = it.type === 'void' ? '#b91c1c' : it.type === 'room' ? '#1d4ed8' : '#475569'
+      it.pts.forEach((a, k) => {
+        const b = it.pts[(k + 1) % it.pts.length], L = dist(a, b)
+        if (L < 1) return
+        let n = { x: -(b.y - a.y) / L, y: (b.x - a.x) / L }
+        const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+        // inside the shape, so rooms and slabs sharing a side don't sit on top of each other
+        if ((c.x - m.x) * n.x + (c.y - m.y) * n.y < 0) n = { x: -n.x, y: -n.y }
+        out.push(<SideLen key={`${it.id}:${k}`} a={a} b={b} n={n} gap={px(it.type === 'room' ? 22 : 10)} px={px} col={col} />)
+      })
+    } else if (it.type === 'opening') {
+      const w = items.find(i => i.id === it.wallId)
+      if (!w) continue
+      const { n } = wallAxes(w)
+      const a = onWall(w, it.offset - it.width / 2), b = onWall(w, it.offset + it.width / 2)
+      out.push(<SideLen key={it.id} a={a} b={b} n={{ x: -n.x, y: -n.y }} gap={w.thickness / 2 + px(10)} px={px} col="#0f172a" />)
+    } else if (it.type === 'load') {
+      label(it.id, it.x, it.y + it.d / 2 + px(3), `${it.w}×${it.d}`, '#8A6528')
+    }
+  }
+  return <g style={{ pointerEvents: 'none' }}>{out}</g>
 }
 
 function Dim({ d, px, selected }) {

@@ -546,10 +546,22 @@ export default function Layout() {
           </select>
         )}
         {mode === '2d' && (
-          <button style={{ ...S.btn, ...(plan.free ? { background: '#eff6ff', border: '1px solid #93c5fd', color: '#1d4ed8' } : null) }} aria-pressed={!!plan.free}
-            onClick={() => update(p => ({ ...p, free: !p.free || undefined }))}
-            title={plan.free ? 'Free placement: nothing snaps. Click to snap to gridlines and items again.' : 'Snapping to gridlines and items. Click to place things freely (or hold Alt for one click).'}>
-            <Magnet size={14} /> {plan.free ? 'Free placement' : 'Snap on'}
+          <div style={S.seg} role="group" aria-label="Placement">
+            <button style={{ ...S.segBtn, ...(!plan.free ? S.segOn : null) }} aria-pressed={!plan.free} onClick={() => update(p => ({ ...p, free: undefined }), false)}
+              title="Snap: things catch onto gridline crossings and other items' corners when you bring them close (green square). Hold Alt to place freely once.">
+              <Magnet size={14} /> Snap
+            </button>
+            <button style={{ ...S.segBtn, ...(plan.free ? S.segOn : null) }} aria-pressed={!!plan.free} onClick={() => update(p => ({ ...p, free: true }), false)}
+              title="Free: things go exactly where you put them; nothing catches.">
+              Free
+            </button>
+          </div>
+        )}
+        {mode === '2d' && (
+          <button style={{ ...S.btn, ...(plan.showDims ? { background: '#eff6ff', border: '1px solid #93c5fd', color: '#1d4ed8' } : null) }} aria-pressed={!!plan.showDims}
+            onClick={() => update(p => ({ ...p, showDims: !p.showDims || undefined }), false)}
+            title={plan.showDims ? 'Hide the sizes of every element' : 'Show the sizes of every element: walls, beams, columns, slabs, rooms, openings'}>
+            <Ruler size={14} /> Dimensions
           </button>
         )}
         {mode === '2d' && <button style={S.btn} onClick={() => setFitSignal(n => n + 1)} title="Zoom to fit"><Maximize size={14} /> Fit</button>}
