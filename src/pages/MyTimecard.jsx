@@ -109,6 +109,35 @@ function teamTimeMismatches(segments, teamRows) {
   return out
 }
 
+// Teammates assigned to the same site that day who haven't keyed in that site yet —
+// offered "same time as me" after a save. Skips full-day leave, former members, and
+// anyone whose day would clash with the copied slot.
+// Returns [{ slot, siteId, mine, people: [{ memberId, note }] }]
+function crewToCopy({ date, segments, viewId, sites, members, leaves, teamRows }) {
+  const out = []
+  segments.forEach((mine, slot) => {
+    if (!mine.site_id || !mine.time_in || !mine.time_out) return
+    const site = sites.find(s => s.id === mine.site_id)
+    if (!site) return
+    const people = []
+    for (const a of assignmentsForDate(site.site_assignments || [], date)) {
+      const id = assignmentMemberId(a)
+      if (!id || id === viewId || people.some(p => p.memberId === id)) continue
+      const member = members.find(m => m.id === id)
+      if (!member || !isActiveMember(member)) continue
+      const leave = getMemberLeaveOnDate(leaves, id, date)
+      if (isFullLeave(leave)) continue
+      const row = teamRows.find(r => r.member_id === id)
+      const theirs = row ? savedSlots(row).filter(slotHasTime) : []
+      if (theirs.some(t => t.site_id === mine.site_id)) continue // already keyed in this site
+      if (hasOverlap([...theirs, mine])) continue
+      people.push({ memberId: id, note: leave ? getLeaveSessionLabel(leave.leave_session) + ' leave' : theirs.length ? 'has another slot that day' : '' })
+    }
+    if (people.length) out.push({ slot, siteId: mine.site_id, mine, people })
+  })
+  return out
+}
+
 const isFullLeave = leave => leave?.leave_session === 'FULL_DAY'
 
 function saveErrorText(err) {
@@ -138,6 +167,7 @@ export default function MyTimecard({ month, setMonth, viewId, setViewId }) {
   const [loadedKey, setLoadedKey] = useState(null)    // member|month the cards belong to
   const [teamCards, setTeamCards] = useState([])      // teammates' rows this month, for the same-site time check
   const [timePrompt, setTimePrompt] = useState(null)  // { date, items } — your time differs from the team
+  const [copyPrompt, setCopyPrompt] = useState(null)  // { date, items } — set the same time for the crew at that site
   const promptedRef = useRef(new Set())               // mismatches already shown, so they don't pop up again
   const [error, setError]     = useState('')
   const [saving, setSaving]   = useState(null)        // work_date being saved, or 'fill'
@@ -196,7 +226,7 @@ export default function MyTimecard({ month, setMonth, viewId, setViewId }) {
     let cancelled = false
     supabase
       .from('timecards')
-      .select('member_id, work_date, segments, time_in, time_out, site_id')
+      .select('member_id, work_date, segments, time_in, time_out, site_id, remarks, highlight')
       .neq('member_id', viewId)
       .gte('work_date', dates[0])
       .lte('work_date', dates[dates.length - 1])
@@ -212,14 +242,43 @@ export default function MyTimecard({ month, setMonth, viewId, setViewId }) {
 
   const nameOf = id => { const m = members.find(x => x.id === id); return m?.short_name || m?.full_name?.split(' ')[0] || 'a teammate' }
 
-  // After a save: if a finished slot differs from a teammate at the same site, ask once
+  // After a save: if a finished slot differs from a teammate at the same site, ask once.
+  // Otherwise offer to set the same time for the crew at that site who haven't keyed in yet.
   function checkTeamTimes(date, segments) {
     const items = teamTimeMismatches(segments.filter(s => s.time_in && s.time_out), teamByDate[date] || [])
-    if (!items.length) return
-    const key = `${date}|${JSON.stringify(items.map(i => [i.mine, i.others]))}`
+    if (items.length) {
+      const key = `${date}|${JSON.stringify(items.map(i => [i.mine, i.others]))}`
+      if (promptedRef.current.has(key)) return
+      promptedRef.current.add(key)
+      setTimePrompt({ date, items })
+      return
+    }
+    const crew = crewToCopy({ date, segments, viewId, sites, members, leaves, teamRows: teamByDate[date] || [] })
+    if (!crew.length) return
+    const key = `copy|${date}|${JSON.stringify(crew.map(i => [i.mine, i.people.map(p => p.memberId)]))}`
     if (promptedRef.current.has(key)) return
     promptedRef.current.add(key)
-    setTimePrompt({ date, items })
+    setCopyPrompt({ date, items: crew })
+  }
+
+  // "Same time for the crew": add my slot to each picked teammate's day. Returns an error text or ''.
+  async function copyToCrew(date, picks) {
+    const rows = []
+    const memberIds = [...new Set(picks.map(p => p.memberId))]
+    for (const id of memberIds) {
+      const row = (teamByDate[date] || []).find(r => r.member_id === id)
+      const added = picks.filter(p => p.memberId === id).map(p => copyPrompt.items.find(i => i.slot === p.slot).mine)
+      const segments = [...(row ? savedSlots(row).filter(slotHasTime) : []), ...added]
+        .sort((a, b) => (toMinutes(a.time_in) ?? 0) - (toMinutes(b.time_in) ?? 0))
+      if (hasOverlap(segments)) continue
+      rows.push(timecardRow(date, segments, row?.remarks || '', row?.highlight || '', id))
+    }
+    if (!rows.length) return 'Nothing to set — their times clash with this slot.'
+    const { data, error: err } = await supabase.from('timecards').upsert(rows, { onConflict: 'member_id,work_date' }).select()
+    if (err) return saveErrorText(err)
+    setTeamCards(prev => [...prev.filter(r => !(r.work_date === date && memberIds.includes(r.member_id))), ...(data || [])])
+    setCopyPrompt(null)
+    return ''
   }
 
   // "Use their time" — copy a teammate's in / out into my slot
@@ -274,10 +333,10 @@ export default function MyTimecard({ month, setMonth, viewId, setViewId }) {
     setDrafts(prev => ({ ...prev, [date]: values }))
   }
 
-  function timecardRow(date, segments, remarks, highlight) {
+  function timecardRow(date, segments, remarks, highlight, forMember = viewId) {
     const { worked, normal, ot } = calcTimecard(date, segments)
     return {
-      member_id: viewId,
+      member_id: forMember,
       work_date: date,
       segments,
       time_in: segments[0]?.time_in || null,
@@ -505,6 +564,10 @@ export default function MyTimecard({ month, setMonth, viewId, setViewId }) {
       {timePrompt && (
         <TeamTimeDialog prompt={timePrompt} sites={sites} nameOf={nameOf} canEdit={canEdit} own={viewId === memberId}
           onUse={(slot, other) => applyTeamTime(timePrompt.date, slot, other)} onClose={() => setTimePrompt(null)} />
+      )}
+      {copyPrompt && (
+        <CopyCrewDialog prompt={copyPrompt} sites={sites} nameOf={nameOf} own={viewId === memberId}
+          onCopy={picks => copyToCrew(copyPrompt.date, picks)} onClose={() => setCopyPrompt(null)} />
       )}
     </div>
   )
@@ -870,6 +933,68 @@ function TeamTimeDialog({ prompt, sites, nameOf, canEdit, own, onUse, onClose })
         </div>
         <div className="tc-mf">
           <button type="button" className="tc-btn pri" onClick={onClose}>{canEdit ? 'Keep mine' : 'OK'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// After you key in a site: "Ali and Abu were at this site too — same time for them?"
+function CopyCrewDialog({ prompt, sites, nameOf, own, onCopy, onClose }) {
+  const [picked, setPicked] = useState(() => new Set(prompt.items.flatMap(i => i.people.map(p => `${i.slot}|${p.memberId}`))))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape' && !busy) onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose, busy])
+  const toggle = key => setPicked(prev => {
+    const next = new Set(prev)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    return next
+  })
+  const d = new Date(`${prompt.date}T00:00:00`)
+  const range = s => `${formatTime12(s.time_in)} – ${formatTime12(s.time_out)}`
+  const n = new Set([...picked].map(k => k.split('|')[1])).size
+  async function submit() {
+    setBusy(true)
+    setErr('')
+    const e = await onCopy([...picked].map(k => { const [slot, memberId] = k.split('|'); return { slot: Number(slot), memberId } }))
+    setBusy(false)
+    if (e) setErr(e)
+  }
+  return (
+    <div className="tc-scrim" onMouseDown={e => { if (e.target === e.currentTarget && !busy) onClose() }}>
+      <div className="tc-modal" role="dialog" aria-modal="true" aria-label="Same time for the crew">
+        <h3>Same time for the crew?</h3>
+        <p>These people were assigned to the same site on {d.toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' })} and haven't keyed in yet. Set {own ? 'your' : 'this'} time for them too? They can still change it after.</p>
+        <div className="tc-tt">
+          {prompt.items.map(item => (
+            <div key={item.slot} className="tc-tt-site">
+              <b>{sites.find(s => s.id === item.siteId)?.site_name || 'Site'} · {range(item.mine)}</b>
+              <div className="tc-ml">
+                {item.people.map(p => {
+                  const key = `${item.slot}|${p.memberId}`
+                  return (
+                    <label key={key}>
+                      <input type="checkbox" checked={picked.has(key)} onChange={() => toggle(key)} />
+                      <b>{nameOf(p.memberId)}</b>
+                      {p.note && <span><em>{p.note}</em></span>}
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="tc-mf" style={{ alignItems: 'center' }}>
+          {err && <span style={{ color: '#b91c1c', fontSize: 13, marginRight: 'auto' }}>{err}</span>}
+          <button type="button" className="tc-btn" disabled={busy} onClick={onClose}>No, just {own ? 'me' : 'this one'}</button>
+          <button type="button" className="tc-btn pri" disabled={n === 0 || busy} onClick={submit}>
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={15} />} Set for {n} {n === 1 ? 'person' : 'people'}
+          </button>
         </div>
       </div>
     </div>
