@@ -54,8 +54,15 @@ const TOOLS = [
   { id: 'label', label: 'Label', key: 'T', Icon: Type, hint: 'Click where the text goes.' },
   { id: 'note', label: 'Site note', key: 'P', Icon: StickyNote, hint: 'Click to pin a site note, then add text and photos on the right.' },
 ]
-// headings shown above these tools in the tool bar
-const GROUPS = { grid: 'Structure', wall: 'Plan', dim: 'Notes' }
+// The tool panel: Select and Pan always, then one category of tools at a time (tabs).
+const ALWAYS = ['select', 'pan']
+const CATS = [
+  { id: 'structure', label: 'Structure', tools: ['grid', 'column', 'beam', 'footing', 'slab', 'void', 'section', 'load'] },
+  { id: 'plan', label: 'Plan', tools: ['wall', 'room', 'door', 'window'] },
+  { id: 'notes', label: 'Notes', tools: ['dim', 'label', 'note'] },
+]
+const catOf = tool => CATS.find(c => c.tools.includes(tool))?.id
+const toolById = id => TOOLS.find(t => t.id === id)
 
 const EXTRA_HINTS = {
   calibrate: 'Set scale: click two points on the drawing whose real distance you know.',
@@ -71,6 +78,10 @@ export default function Layout() {
   const [link, setLink] = useState(start?.link || null)       // { id, name, updated_at, dirty } when saved in Xyte
   const cleanRef = useRef(plan)                                // the plan as last opened / saved
   const [tool, setTool] = useState('select')
+  // which tool category the panel shows; follows the tool when it is picked by its key
+  const [cat, setCat] = useState('structure')
+  const [catTool, setCatTool] = useState(tool)
+  if (catTool !== tool) { setCatTool(tool); const c = catOf(tool); if (c && c !== cat) setCat(c) }
   const [mode, setMode] = useState('2d')                       // '2d' drawing or '3d' view
   // selection: one item (sel), or several (picked, Ctrl+click / Ctrl+box). Setting one clears the other.
   const [sel, setSelOne] = useState(null)
@@ -576,16 +587,29 @@ export default function Layout() {
       <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         {/* tools */}
         {mode === '2d' && <div style={S.rail}>
-          {TOOLS.map(t => (
-            <div key={t.id} style={{ display: 'contents' }}>
-              {GROUPS[t.id] && <div style={S.group}>{GROUPS[t.id]}</div>}
-              <button onClick={() => setTool(t.id)} title={`${t.label} (${t.key})`} aria-label={t.label} aria-pressed={tool === t.id}
+          {[...ALWAYS, '|tabs', ...CATS.find(c => c.id === cat).tools].map(id => {
+            if (id === '|tabs') return (
+              <div key="tabs" role="tablist" aria-label="Tool category" style={S.tabs}>
+                {CATS.map(c => (
+                  <button key={c.id} role="tab" aria-selected={cat === c.id} onClick={() => setCat(c.id)}
+                    style={{ ...S.tab, ...(cat === c.id ? S.tabOn : null) }}>
+                    {c.label}
+                    {/* a dot on the tab whose tool is in use while another tab is shown */}
+                    {catOf(tool) === c.id && cat !== c.id && <span style={S.tabDot} />}
+                  </button>
+                ))}
+              </div>
+            )
+            const t = toolById(id)
+            return (
+              <button key={t.id} onClick={() => setTool(t.id)} title={`${t.label} (${t.key})`} aria-label={t.label} aria-pressed={tool === t.id}
                 style={{ ...S.tool, ...(tool === t.id ? S.toolOn : null) }}>
                 <t.Icon size={16} />
                 <span style={{ fontSize: '9.5px', lineHeight: 1.1 }}>{t.label}</span>
+                <span style={S.key}>{t.key}</span>
               </button>
-            </div>
-          ))}
+            )
+          })}
         </div>}
 
         {/* canvas */}
@@ -673,7 +697,12 @@ const S = {
   segOn: { background: '#2563eb', color: '#fff' },
   rail: { width: '64px', flexShrink: 0, borderRight: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '2px', padding: '6px 4px', overflowY: 'auto' },
   group: { fontSize: '8.5px', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#94a3b8', textAlign: 'center', padding: '5px 0 1px', borderTop: '1px solid #e2e8f0', marginTop: '2px' },
-  tool: { display: 'grid', justifyItems: 'center', gap: '1px', padding: '4px 2px', border: '1px solid transparent', flexShrink: 0, borderRadius: '8px', background: 'transparent', color: '#475569', cursor: 'pointer' },
+  tabs: { display: 'grid', gap: '2px', margin: '4px 0', padding: '3px', background: '#e2e8f0', borderRadius: '8px', flexShrink: 0 },
+  tab: { position: 'relative', padding: '4px 2px', fontSize: '10px', fontWeight: 700, border: 0, borderRadius: '6px', background: 'transparent', color: '#475569', cursor: 'pointer' },
+  tabOn: { background: '#fff', color: '#1d4ed8', boxShadow: '0 1px 2px rgba(15,23,42,.12)' },
+  tabDot: { position: 'absolute', top: '3px', right: '3px', width: '5px', height: '5px', borderRadius: '50%', background: '#2563eb' },
+  key: { position: 'absolute', top: '2px', right: '4px', fontSize: '8.5px', fontWeight: 700, color: '#94a3b8' },
+  tool: { position: 'relative', display: 'grid', justifyItems: 'center', gap: '1px', padding: '4px 2px', border: '1px solid transparent', flexShrink: 0, borderRadius: '8px', background: 'transparent', color: '#475569', cursor: 'pointer' },
   toolOn: { background: '#eff6ff', border: '1px solid #93c5fd', color: '#1d4ed8' },
   side: { width: '270px', flexShrink: 0, borderLeft: '1px solid #e2e8f0', background: '#fff', overflowY: 'auto' },
   hint: { position: 'absolute', left: '10px', bottom: '10px', maxWidth: 'calc(100% - 20px)', padding: '6px 10px', fontSize: '12.5px', color: '#334155',
