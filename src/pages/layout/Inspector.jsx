@@ -51,23 +51,6 @@ function Text({ label, value, onChange, placeholder }) {
 // A square of side s centred on c (a round opening turned back into a drawn one).
 const squareAround = (c, s) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: Math.round(c.x + a * s / 2), y: Math.round(c.y + b * s / 2) }))
 
-// What the Column / Beam tools draw: concrete, or a steel section.
-function NewMember({ label, k, plan, update }) {
-  return (
-    <label style={S.field}>
-      <span style={S.lab}>{label}</span>
-      <select value={plan[k] || ''} onChange={e => update(p => ({ ...p, [k]: e.target.value || undefined }))} style={S.input}>
-        <option value="">Concrete</option>
-        {['UB', 'UC'].map(t => (
-          <optgroup key={t} label={`Steel ${t}`}>
-            {STEEL_SECTIONS.filter(s => s.name.startsWith(t)).map(s => <option key={s.name} value={s.name}>{s.name}</option>)}
-          </optgroup>
-        ))}
-      </select>
-    </label>
-  )
-}
-
 // Concrete or steel for a column or beam; steel picks a UB / UC section (or a custom I).
 function Material({ it, set, length }) {
   const steel = isSteel(it)
@@ -738,12 +721,8 @@ function LevelPanel({ plan, level, update, tool, setTool, onImport, importing, s
       <div style={{ ...S.head, marginTop: '10px' }}><b>Plan</b></div>
       <Num label="Grid" value={plan.grid} onChange={v => update(p => ({ ...p, grid: v }))} min={10} step={50} />
       <Num label="New wall thickness" value={plan.wallThickness || 200} onChange={v => update(p => ({ ...p, wallThickness: v }))} min={10} />
-      <NewMember label="New columns" k="newColumnSteel" plan={plan} update={update} />
-      <NewMember label="New beams" k="newBeamSteel" plan={plan} update={update} />
-      {!plan.newBeamSteel && <>
-        <Num label="New beam width" value={plan.beamWidth || 300} onChange={v => update(p => ({ ...p, beamWidth: v }))} min={10} step={25} />
-        <Num label="New beam depth" value={plan.beamDepth || 600} onChange={v => update(p => ({ ...p, beamDepth: v }))} min={10} step={25} />
-      </>}
+      <Num label="New beam width" value={plan.beamWidth || 300} onChange={v => update(p => ({ ...p, beamWidth: v }))} min={10} step={25} />
+      <Num label="New beam depth" value={plan.beamDepth || 600} onChange={v => update(p => ({ ...p, beamDepth: v }))} min={10} step={25} />
       <label style={{ ...S.field, cursor: 'pointer' }}>
         <span style={S.lab}>Free placement</span>
         <input type="checkbox" checked={!!plan.free} onChange={e => update(p => ({ ...p, free: e.target.checked || undefined }))} />

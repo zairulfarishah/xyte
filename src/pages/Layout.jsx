@@ -10,6 +10,7 @@ import Canvas2D from './layout/Canvas2D'
 import Inspector from './layout/Inspector'
 import { AskDialog, ExportDialog, GridDialog, NameDialog, ProjectList, ScanProjectPicker } from './layout/Dialogs'
 import { downloadDxf } from './layout/dxf'
+import { STEEL_SECTIONS, DEFAULT_STEEL } from './layout/steel'
 import { useScanPoints, fetchScanPoints } from './layout/scan'
 import { takedown, PRESETS } from './layout/loads'
 import LoadsDialog, { LoadItemDialog } from './layout/LoadsDialog'
@@ -34,6 +35,22 @@ const readDraft = () => {
 }
 const hasWork = p => p.grids?.length || p.levels.some(l => l.items.length || l.bg || l.cad)
 
+// I-section icons for the steel tools (same size and stroke as the lucide icons)
+function SteelColumnIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 4h14v3h-5.5v10H19v3H5v-3h5.5V7H5z" />
+    </svg>
+  )
+}
+function SteelBeamIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 7h18v2.5H3zM3 14.5h18V17H3zM11 9.5h2v5h-2z" />
+    </svg>
+  )
+}
+
 // Structure first, then architecture.
 const TOOLS = [
   { id: 'select', label: 'Select', key: 'V', Icon: MousePointer2, hint: 'Click to select, drag to move. Ctrl+click to select more, Ctrl+drag a box to select an area. Drag a gridline to move it. Drag empty space to pan.' },
@@ -44,6 +61,8 @@ const TOOLS = [
   { id: 'footing', label: 'Footing', key: 'F', Icon: SquareDashedBottom, hint: 'Click on a column of the lowest level to put a footing under it (sized for its load when Loads is on). Pile caps: change the type on the right.' },
   { id: 'slab', label: 'Slab', key: 'S', Icon: Layers, hint: 'Click each corner of the slab, then the first corner (or Enter) to close. For a grid, select it and use "Slabs in all bays".' },
   { id: 'void', label: 'Opening', key: 'O', Icon: SquareX, hint: 'Slab opening (lift, stair, shaft): click each corner, then the first corner (or Enter) to close.' },
+  { id: 'scolumn', label: 'Steel col.', key: 'K', Icon: SteelColumnIcon, hint: 'Click to place a steel column (I-section). Pick the size at the top; turn it with ⟳ on the right.' },
+  { id: 'sbeam', label: 'Steel beam', key: 'I', Icon: SteelBeamIcon, hint: 'Click where the steel beam starts and ends. Keeps going from the last point; Esc or right-click to stop. Type a length + Enter for exact. Pick the size at the top.' },
   { id: 'roundvoid', label: 'Round hole', key: 'Q', Icon: CircleDashed, hint: 'Click the centre of a round opening in the slab, then type its diameter.' },
   { id: 'section', label: 'Section', key: 'X', Icon: Slice, hint: 'Click two points to cut a section through the building. It looks to the left of the line you draw.' },
   { id: 'load', label: 'Load', key: 'L', Icon: Weight, hint: 'Click on a slab where equipment or debris will go.' },
@@ -59,6 +78,7 @@ const TOOLS = [
 const ALWAYS = ['select', 'pan']
 const CATS = [
   { id: 'structure', label: 'Structure', tools: ['grid', 'column', 'beam', 'footing', 'slab', 'void', 'roundvoid', 'section', 'load'] },
+  { id: 'steel', label: 'Steel', tools: ['scolumn', 'sbeam'] },
   { id: 'plan', label: 'Plan', tools: ['wall', 'room', 'door', 'window'] },
   { id: 'notes', label: 'Notes', tools: ['dim', 'label', 'note'] },
 ]
@@ -620,6 +640,7 @@ export default function Layout() {
               <Canvas2D plan={plan} tool={tool} setTool={setTool} sel={sel} setSel={setSel} picked={picked} setPicked={setPicked} update={update} undo={undo} redo={redo}
                 fitSignal={fitSignal} ask={ask} onGridAt={setGridAt} onLoadAt={setLoadAt} td={td} scanPts={level.scan?.show === false ? [] : scanPts} />
               {hint && <div style={S.hint}>{hint}</div>}
+              {(tool === 'scolumn' || tool === 'sbeam') && <MemberBar type={tool === 'scolumn' ? 'column' : 'beam'} plan={plan} update={update} />}
             </>
           ) : (
             <Suspense fallback={<div style={{ ...S.hint, top: '10px', bottom: 'auto' }}>Loading 3D…</div>}>
@@ -682,7 +703,27 @@ export default function Layout() {
   )
 }
 
+// Shown on the drawing while a Steel tool is on: the section it draws.
+function MemberBar({ type, plan, update }) {
+  const k = type === 'column' ? 'newColumnSteel' : 'newBeamSteel'
+  const value = plan[k] || DEFAULT_STEEL[type]
+  return (
+    <div style={S.memberBar}>
+      <b style={{ fontSize: '12.5px', color: '#0f172a' }}>Steel {type} size</b>
+      <select value={value} onChange={e => update(p => ({ ...p, [k]: e.target.value }), false)} style={S.select} aria-label={`Steel ${type} section`}>
+        {/* the usual kind first: UC for columns, UB for beams */}
+        {(type === 'column' ? ['UC', 'UB'] : ['UB', 'UC']).map(t => (
+          <optgroup key={t} label={t === 'UB' ? 'Universal beams (UB)' : 'Universal columns (UC)'}>
+            {STEEL_SECTIONS.filter(s => s.name.startsWith(t)).map(s => <option key={s.name} value={s.name}>{s.name}</option>)}
+          </optgroup>
+        ))}
+      </select>
+    </div>
+  )
+}
+
 const S = {
+  memberBar: { position: 'absolute', top: '10px', left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 10px', background: '#fff', border: '1px solid #cbd5e1', borderRadius: '10px', boxShadow: '0 4px 12px rgba(15,23,42,.12)', zIndex: 5 },
   bar: { display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 10px', background: '#f1f5f9', borderBottom: '1px solid #e2e8f0', flexWrap: 'wrap' },
   name: { fontSize: '14px', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   btn: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 10px', fontSize: '13px', fontWeight: 600, borderRadius: '7px',

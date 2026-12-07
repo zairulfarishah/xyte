@@ -9,10 +9,10 @@ import { markOf } from './rebar'
 import { SCAN_STATUS, scanToPlan } from './scan'
 import { cadSnapPoints } from './cad'
 import { loadKN, level3, footingSide } from './loads'
-import { isSteel, columnI, findSection, steelFields, steelName } from './steel'
+import { isSteel, columnI, findSection, steelFields, steelName, DEFAULT_STEEL } from './steel'
 
 const STRUCT = new Set(['column', 'beam', 'slab', 'wall', 'footing'])
-const DRAW_TOOLS = new Set(['wall', 'room', 'slab', 'void', 'dim', 'beam', 'section', 'calibrate'])
+const DRAW_TOOLS = new Set(['wall', 'room', 'slab', 'void', 'dim', 'beam', 'sbeam', 'section', 'calibrate'])
 const POLY_TOOLS = new Set(['room', 'slab', 'void'])
 const OPENING = {
   door: { width: 900, height: 2100, sill: 0 },
@@ -39,6 +39,9 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
   const shiftDown = useRef(false)
   const altDown = useRef(false)
   // Free placement: nothing snaps (the plan's Free setting, or hold Alt while clicking / dragging)
+  // the section the Steel column / Steel beam tools draw
+  const { newBeamSteel, newColumnSteel } = plan
+  const steelFor = useCallback(type => findSection(type === 'beam' ? newBeamSteel : newColumnSteel) || findSection(DEFAULT_STEEL[type]), [newBeamSteel, newColumnSteel])
   const isFree = () => !!plan.free || altDown.current
 
   const level = activeLevel(plan)
@@ -202,10 +205,10 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       if (!draft) { setDraft({ pts: [p] }); return }
       if (!same(p, last)) add({ id: uid(), type: 'dim', a: last, b: p })
       finishDraft()
-    } else if (tool === 'beam') {
+    } else if (tool === 'beam' || tool === 'sbeam') {
       if (!draft) { setDraft({ pts: [p] }); return }
       if (same(p, last)) { finishDraft(); return }
-      const st = plan.newBeamSteel && findSection(plan.newBeamSteel)
+      const st = tool === 'sbeam' && steelFor('beam')
       add({ id: uid(), type: 'beam', a: last, b: p, width: plan.beamWidth || 300, depth: plan.beamDepth || 600,
         ...(st ? steelFields('beam', st) : null),
         ga: findNode(grids, last), gb: findNode(grids, p) })
@@ -226,7 +229,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       setTool('select')
       setTimeout(() => fitRef.current(), 0)
     }
-  }, [tool, draft, add, thickness, level, items, grids, plan.sections, setSel, finishDraft, ask, update, setTool, plan.beamWidth, plan.beamDepth, plan.newBeamSteel])
+  }, [tool, draft, add, thickness, level, items, grids, plan.sections, setSel, finishDraft, ask, update, setTool, plan.beamWidth, plan.beamDepth, steelFor])
 
   // Typed length: the next point goes that far from the last one, towards the pointer.
   const applyTyped = useCallback(() => {
@@ -296,7 +299,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
         return
       }
       if (mod || e.altKey) return
-      const keys = { v: 'select', h: 'pan', w: 'wall', r: 'room', s: 'slab', o: 'void', q: 'roundvoid', x: 'section', c: 'column', f: 'footing', d: 'door', n: 'window', m: 'dim', t: 'label', b: 'beam', g: 'grid', p: 'note', l: 'load' }
+      const keys = { v: 'select', h: 'pan', w: 'wall', r: 'room', s: 'slab', o: 'void', q: 'roundvoid', x: 'section', c: 'column', f: 'footing', d: 'door', n: 'window', m: 'dim', t: 'label', b: 'beam', k: 'scolumn', i: 'sbeam', g: 'grid', p: 'note', l: 'load' }
       const k = keys[e.key.toLowerCase()]
       if (k) { setTool(k); finishDraft() }
     }
@@ -408,9 +411,9 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
 
     if (tool === 'grid') { onGridAt(p); return }
     if (tool === 'load') { onLoadAt(p); return }
-    if (tool === 'column') {
+    if (tool === 'column' || tool === 'scolumn') {
       const id = uid()
-      const st = plan.newColumnSteel && findSection(plan.newColumnSteel)
+      const st = tool === 'scolumn' && steelFor('column')
       add({ id, type: 'column', shape: 'rect', x: p.x, y: p.y, w: 400, d: 400, height: level.wallHeight, ...(st ? steelFields('column', st) : null) })
       return
     }
@@ -920,9 +923,9 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
           <polyline points={poly(cursor ? [...draft.pts, cursor] : draft.pts)} fill="rgba(37,99,235,0.08)" stroke={C.draft}
             strokeDasharray="5 4" strokeWidth={1.5} vectorEffect="non-scaling-stroke" style={{ pointerEvents: 'none' }} />
         )}
-        {draft && cursor && tool === 'beam' && (
+        {draft && cursor && (tool === 'beam' || tool === 'sbeam') && (
           <Beam b={{ a: last, b: cursor, width: plan.beamWidth || 300, depth: plan.beamDepth || 600,
-            ...(plan.newBeamSteel && findSection(plan.newBeamSteel) ? steelFields('beam', findSection(plan.newBeamSteel)) : null) }} px={px} />
+            ...(tool === 'sbeam' ? steelFields('beam', steelFor('beam')) : null) }} px={px} />
         )}
         {draft && cursor && (tool === 'dim' || tool === 'calibrate') && (
           tool === 'dim'
