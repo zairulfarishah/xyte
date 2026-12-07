@@ -547,17 +547,39 @@ export default function Sites() {
     pendingDeletes.current.set(site.id, { timer: setTimeout(commit, UNDO_MS), commit })
   }
 
-  // Admin hides a site from this page (any status), or brings it back
-  async function handleHide(site, hide) {
+  // Admin hides a site from this page (any status), or brings it back.
+  // Hiding also takes the crew off the site, so they're free for other jobs.
+  // Undo puts the crew back; unhiding later does not.
+  async function handleHide(site, hide, restoreCrew = null) {
     setMoreMenu(null)
+    let removed = []
+    if (hide) {
+      const { data, error } = await supabase.from('site_assignments').select('*').eq('site_id', site.id)
+      if (error) { toast(`Couldn't hide: ${error.message}`, { tone:'err', ms:7000 }); return }
+      removed = data || []
+    }
     const { error } = await supabase.from('sites').update({ is_hidden: hide }).eq('id', site.id)
     if (error) { toast(`Couldn't ${hide ? 'hide' : 'unhide'}: ${error.message}`, { tone:'err', ms:7000 }); return }
-    const patch = list => list.map(s => s.id === site.id ? { ...s, is_hidden: hide } : s)
+    if (removed.length) {
+      const { error: delError } = await supabase.from('site_assignments').delete().eq('site_id', site.id)
+      if (delError) { toast(`Hidden, but couldn't remove the crew: ${delError.message}`, { tone:'err', ms:7000 }); removed = [] }
+    }
+    if (restoreCrew?.rows.length) {
+      const { error: insError } = await supabase.from('site_assignments').insert(restoreCrew.rows)
+      if (insError) toast(`Unhid, but couldn't put the crew back: ${insError.message}`, { tone:'err', ms:7000 })
+      else restoreCrew.restored = true
+    }
+    const crewNow = removed.length ? [] : restoreCrew?.restored ? restoreCrew.state : null
+    const patch = list => list.map(s => s.id === site.id
+      ? { ...s, is_hidden: hide, ...(crewNow ? { site_assignments: crewNow } : {}) }
+      : s)
     setSites(patch)
     if (sitesCache) sitesCache.sites = patch(sitesCache.sites)
-    const toastId = toast(`${hide ? 'Hidden' : 'Unhid'} "${site.site_name}"`, {
+    const people = new Set(removed.map(a => a.member_id)).size
+    const undoCrew = removed.length ? { rows: removed, state: site.site_assignments || [] } : null
+    const toastId = toast(`${hide ? 'Hidden' : 'Unhid'} "${site.site_name}"${people ? ` · ${people} crew removed` : ''}`, {
       ms: UNDO_MS,
-      action: { label:'Undo', fn: () => { dismissToast(toastId); handleHide(site, !hide) } },
+      action: { label:'Undo', fn: () => { dismissToast(toastId); handleHide(site, !hide, undoCrew) } },
     })
   }
 
