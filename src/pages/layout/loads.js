@@ -13,6 +13,7 @@
 import { dist, polyArea, pointInPoly, projectOnSeg, beamAxis, nodeName, slabNetArea, columnCorners } from './geometry'
 import { slabMRd, beamCapacity, columnNRd, footingMRd } from './capacity'
 import { withRebar, markOf } from './rebar'
+import { isSteel, steelName } from './steel'
 
 export const CODES = {
   EC: { id: 'EC', name: 'MS EN 1990 / 1991 / 1992 (Eurocode)', short: 'MS EN', gG: 1.35, gQ: 1.5, density: 25, fy: 500 },
@@ -163,7 +164,8 @@ export function takedown(plan) {
     }
     for (const b of lvBeams) {
       const ax = beamAxis(b), Lm = dist(ax.a, ax.b) / 1000
-      const g = (b.width / 1000) * (Math.max(0, b.depth - slabAbove) / 1000) * rho      // kN/m, below the slab
+      const g = isSteel(b) ? b.steel.kg * 9.81 / 1000                                    // kN/m, steel section
+        : (b.width / 1000) * (Math.max(0, b.depth - slabAbove) / 1000) * rho              // kN/m, below the slab
       const acc = beamAcc.get(b.id)
       acc.self = g
       for (const bin of acc.bins) bin.G += g * Lm / BINS
@@ -205,11 +207,12 @@ export function takedown(plan) {
         M = Math.max(M, m)
       }
       const res = {
-        id, ref: beamRef(b), size: `${b.width} x ${b.depth}`, span: Lm, level: lv.id, self: acc.self,
+        id, ref: beamRef(b), size: isSteel(b) ? steelName(b.steel) : `${b.width} x ${b.depth}`, span: Lm, level: lv.id, self: acc.self,
         G, Q, wULS: Lm ? uls(G, Q, set) / Lm : 0, wSLS: Lm ? (G + Q) / Lm : 0,
         Ra: Ra, Rb: uls(RbG, RbQ, set), M, V: Math.max(Ra, uls(RbG, RbQ, set)),
       }
-      const cap = beamCapacity(withRebar(b, plan), set)
+      // steel members: loads are carried down, but their capacity is not checked here
+      const cap = isSteel(b) ? null : beamCapacity(withRebar(b, plan), set)
       if (cap) { res.MRd = cap.M; res.VRd = cap.V; res.MRdTop = cap.Mtop; res.util = Math.max(M / cap.M, res.V / cap.V); res.overReinforced = cap.overReinforced }
       R.beams[id] = res
       const send = (t, RG, RQ, end) => {
@@ -242,10 +245,10 @@ export function takedown(plan) {
     for (const c of lvCols) {
       const acc = colAcc.get(c.id)
       const Ac = c.shape === 'round' ? Math.PI * (c.w / 2000) ** 2 : (c.w / 1000) * (c.d / 1000)
-      const self = Ac * (c.height / 1000) * rho
+      const self = isSteel(c) ? c.steel.kg * 9.81 / 1000 * (c.height / 1000) : Ac * (c.height / 1000) * rho
       const G = acc.beams.G + acc.slab.G + acc.above.G + self, Q = acc.beams.Q + acc.slab.Q + acc.above.Q
-      const res = { id: c.id, ref: colRef(c), size: c.shape === 'round' ? `Ø${c.w}` : `${c.w} x ${c.d}`, level: lv.id, self, G, Q, NSLS: G + Q, N: uls(G, Q, set), fromAbove: uls(acc.above.G, acc.above.Q, set) }
-      const cap = columnNRd(withRebar(c, plan), set)
+      const res = { id: c.id, ref: colRef(c), size: isSteel(c) ? steelName(c.steel) : c.shape === 'round' ? `Ø${c.w}` : `${c.w} x ${c.d}`, level: lv.id, self, G, Q, NSLS: G + Q, N: uls(G, Q, set), fromAbove: uls(acc.above.G, acc.above.Q, set) }
+      const cap = isSteel(c) ? null : columnNRd(withRebar(c, plan), set)
       if (cap) { res.NRd = cap.N; res.util = res.N / cap.N; res.slender = cap.slender }
       R.cols[c.id] = res
       const sup = supportsOf(lv)

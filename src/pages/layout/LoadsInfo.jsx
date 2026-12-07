@@ -4,6 +4,7 @@ import { equipmentCheck, loadKN, loadSettings, levelLoad, footingSide, DISCLAIME
 import { Util } from './LoadsDialog'
 import { pointInPoly, updateItems } from './geometry'
 import { scanToPlan } from './scan'
+import { isSteel } from './steel'
 import { DESIGN_KINDS, COVER, designOf, designsOf, rebarOf, newDesign, setDesign, removeDesign, designUse, barText } from './rebar'
 
 // Load results and bar (reinforcement) design shown in the inspector.
@@ -228,7 +229,9 @@ export function BeamLoads({ it, set, td, plan, update }) {
         <Row a="Shear V" b={`${res.V.toFixed(0)} kN`} />
         <Row a="End reactions" b={`${res.Ra.toFixed(0)} / ${res.Rb.toFixed(0)} kN`} />
       </> : <p style={S.hint}>Turn on Loads (above the drawing) to see results.</p>}
-      <DesignBlock it={it} set={set} plan={plan} update={update} />
+      {isSteel(it)
+        ? <p style={S.hint}>Steel beam: its own weight is in the loads, but its strength is not checked here. Check the section with a steel engineer.</p>
+        : <DesignBlock it={it} set={set} plan={plan} update={update} />}
       {res?.MRd != null && <>
         <Row a="Capacity MRd / VRd" b={`${res.MRd.toFixed(0)} kN·m / ${res.VRd.toFixed(0)} kN`} />
         {res.MRdTop != null && <Row a="Top bars, over supports" b={`${res.MRdTop.toFixed(0)} kN·m`} />}
@@ -251,7 +254,9 @@ export function ColumnLoads({ it, set, td, plan, update }) {
         <Row a="Service load" b={`${res.NSLS.toFixed(0)} kN (${(res.NSLS / 9.81).toFixed(1)} t)`} />
         <Row a="From columns above" b={`${res.fromAbove.toFixed(0)} kN`} />
       </> : <p style={S.hint}>Turn on Loads (above the drawing) to see results.</p>}
-      <DesignBlock it={it} set={set} plan={plan} update={update} />
+      {isSteel(it)
+        ? <p style={S.hint}>Steel column: its own weight is in the loads, but its strength is not checked here. Check the section with a steel engineer.</p>
+        : <DesignBlock it={it} set={set} plan={plan} update={update} />}
       {res?.NRd != null && <>
         <Row a="Capacity NRd" b={`${res.NRd.toFixed(0)} kN`} />
         <Row a="Used" b={<Util r={res.util} />} />

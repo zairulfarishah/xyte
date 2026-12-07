@@ -318,7 +318,8 @@ export function syncGrid(items, grids = []) {
       const p = node(it.grid)
       if (p === false) continue
       if (!p) { out.push({ ...it, grid: undefined, ex: undefined, ey: undefined }); continue }
-      const x = p.x + (it.ex || 0), y = p.y + (it.ey || 0), rot = map.get(it.grid.g).rot || 0
+      // turn: an extra quarter turn on top of the grid's angle (e.g. which way a steel I faces)
+      const x = p.x + (it.ex || 0), y = p.y + (it.ey || 0), rot = (map.get(it.grid.g).rot || 0) + (it.turn || 0)
       out.push(x === it.x && y === it.y && (it.rot || 0) === rot ? it : { ...it, x, y, rot })
     } else if (it.type === 'beam' && (it.ga || it.gb)) {
       let b = it, drop = false

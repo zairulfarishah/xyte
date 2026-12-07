@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { Box, Eye, Layers, Maximize, MoveHorizontal, Square } from 'lucide-react'
 import { activeLevel, wallAxes, same, gridPoint, dist, beamAxis, pointInPoly, centroid, columnCorners, pileLayout } from './geometry'
+import { isSteel, iOutline } from './steel'
 
 // 3D view of the plan, built from the 2D data every time it changes.
 // Plan x → 3D x, plan y → 3D z, heights → 3D y. Units are metres in 3D.
@@ -18,6 +19,7 @@ function makeMaterials() {
     footing: std('#b8a48c'),
     pile: std('#a8a29e', { transparent: true, opacity: 0.6 }),
     beam: std('#fdba74'),
+    steel: std('#3b5b8f', { metalness: 0.4, roughness: 0.55 }),
     glass: std('#93c5fd', { transparent: true, opacity: 0.35, depthWrite: false }),
     edge: new THREE.LineBasicMaterial({ color: '#334155' }),
     grid: new THREE.LineDashedMaterial({ color: '#dc2626', dashSize: 0.6, gapSize: 0.25 }),
@@ -157,6 +159,28 @@ function build(c, plan, only) {
     }
   }
 
+  // A steel I-section run along a length (all in metres). The section's depth is across
+  // its local y; the run is along the extrusion, which is then stood up or laid along a beam.
+  const iGeometry = (s, len) => {
+    const pts = iOutline(s).map(([x, y]) => new THREE.Vector2(x * M, y * M))
+    return new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: len, bevelEnabled: false })
+  }
+  const addMesh = (geo, mat, setup) => {
+    const mesh = new THREE.Mesh(geo, mat)
+    setup(mesh)
+    group.add(mesh)
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), mats.edge)
+    e.position.copy(mesh.position)
+    e.rotation.copy(mesh.rotation)
+    group.add(e)
+  }
+  // steel column standing from y0 (m) for h (m)
+  const addSteelColumn = (col, y0, h) => {
+    const geo = iGeometry(col.steel, h)
+    geo.rotateX(-Math.PI / 2)               // extrusion goes up; section depth lies along plan y
+    addMesh(geo, mats.steel, m => { m.position.set(col.x * M, y0, col.y * M); m.rotation.y = -(col.rot || 0) * Math.PI / 180 })
+  }
+
   for (const lv of levels) {
     const base = lv.elevation
     const items = lv.items
@@ -213,7 +237,9 @@ function build(c, plan, only) {
     // columns stand on the floor
     for (const col of items.filter(i => i.type === 'column')) {
       const h = col.height * M
-      if (col.shape === 'round') {
+      if (isSteel(col)) {
+        addSteelColumn(col, base * M, h)
+      } else if (col.shape === 'round') {
         const geo = new THREE.CylinderGeometry(col.w / 2 * M, col.w / 2 * M, h, 32)
         const mesh = new THREE.Mesh(geo, mats.column)
         mesh.position.set(col.x * M, base * M + h / 2, col.y * M)
@@ -229,7 +255,8 @@ function build(c, plan, only) {
       addBox(mats.footing, f.x * M, (top - f.h / 2) * M, f.y * M, f.w * M, f.h * M, f.d * M, rot)
       const col = items.find(c => c.type === 'column' && (c.shape === 'round' ? dist(c, f) <= Math.max(f.w, f.d) / 2 : pointInPoly(c, columnCorners(f))))
       if (col && f.top > 0) {
-        if (col.shape === 'round') {
+        if (isSteel(col)) addSteelColumn(col, (base - f.top) * M, f.top * M)
+        else if (col.shape === 'round') {
           const mesh = new THREE.Mesh(new THREE.CylinderGeometry(col.w / 2 * M, col.w / 2 * M, f.top * M, 24), mats.column)
           mesh.position.set(col.x * M, (base - f.top / 2) * M, col.y * M)
           group.add(mesh)
@@ -251,6 +278,17 @@ function build(c, plan, only) {
       const len = dist(b.a, b.b)
       if (len < 1) continue
       const top = base + lv.wallHeight
+      if (isSteel(b0)) {
+        // section in the vertical plane across the beam, run along the beam
+        const geo = iGeometry(b0.steel, len * M)
+        geo.translate(0, 0, -len * M / 2)
+        const ang = Math.atan2(b.b.y - b.a.y, b.b.x - b.a.x)
+        addMesh(geo, mats.steel, m => {
+          m.position.set((b.a.x + b.b.x) / 2 * M, (top - b0.steel.h / 2) * M, (b.a.y + b.b.y) / 2 * M)
+          m.rotation.y = Math.PI / 2 - ang
+        })
+        continue
+      }
       addBox(mats.beam, (b.a.x + b.b.x) / 2 * M, (top - b0.depth / 2) * M, (b.a.y + b.b.y) / 2 * M,
         len * M, b0.depth * M, b0.width * M, -Math.atan2(b.b.y - b.a.y, b.b.x - b.a.x))
     }

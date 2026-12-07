@@ -9,6 +9,7 @@ import { markOf } from './rebar'
 import { SCAN_STATUS, scanToPlan } from './scan'
 import { cadSnapPoints } from './cad'
 import { loadKN, level3, footingSide } from './loads'
+import { isSteel, columnI, findSection, steelFields, steelName } from './steel'
 
 const STRUCT = new Set(['column', 'beam', 'slab', 'wall', 'footing'])
 const DRAW_TOOLS = new Set(['wall', 'room', 'slab', 'void', 'dim', 'beam', 'section', 'calibrate'])
@@ -35,6 +36,9 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
   const [box, setBox] = useState(null)           // { a, b } while Ctrl+dragging a selection box
   const spaceDown = useRef(false)
   const shiftDown = useRef(false)
+  const altDown = useRef(false)
+  // Free placement: nothing snaps (the plan's Free setting, or hold Alt while clicking / dragging)
+  const isFree = () => !!plan.free || altDown.current
 
   const level = activeLevel(plan)
   const items = level.items
@@ -120,6 +124,14 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
 
   const snap = useCallback((p, from, { exclude, extra = [] } = {}) => {
     const tol = 10 / view.z
+    if (plan.free || altDown.current) {
+      // free: exactly where the pointer is; Shift still keeps it straight
+      const r = { x: Math.round(p.x), y: Math.round(p.y) }
+      if (from && shiftDown.current) {
+        if (Math.abs(p.x - from.x) > Math.abs(p.y - from.y)) r.y = from.y; else r.x = from.x
+      }
+      return r
+    }
     let best = null, bd = tol
     for (const q of [...pts, ...extra]) {
       if (exclude && same(q, exclude)) continue
@@ -140,7 +152,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       if (!lockY) r.y = round(r.y, plan.grid)
     }
     return r
-  }, [pts, view.z, plan.snap, plan.grid])
+  }, [pts, view.z, plan.snap, plan.grid, plan.free])
 
   // ── creating things ──────────────────────────────────────
   const add = useCallback((...news) => update(p => updateItems(p, list => [...list, ...news])), [update])
@@ -190,7 +202,9 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
     } else if (tool === 'beam') {
       if (!draft) { setDraft({ pts: [p] }); return }
       if (same(p, last)) { finishDraft(); return }
+      const st = plan.newBeamSteel && findSection(plan.newBeamSteel)
       add({ id: uid(), type: 'beam', a: last, b: p, width: plan.beamWidth || 300, depth: plan.beamDepth || 600,
+        ...(st ? steelFields('beam', st) : null),
         ga: findNode(grids, last), gb: findNode(grids, p) })
       setDraft({ pts: [p] })
       setTyped('')
@@ -209,7 +223,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       setTool('select')
       setTimeout(() => fitRef.current(), 0)
     }
-  }, [tool, draft, add, thickness, level, items, grids, plan.sections, setSel, finishDraft, ask, update, setTool, plan.beamWidth, plan.beamDepth])
+  }, [tool, draft, add, thickness, level, items, grids, plan.sections, setSel, finishDraft, ask, update, setTool, plan.beamWidth, plan.beamDepth, plan.newBeamSteel])
 
   // Typed length: the next point goes that far from the last one, towards the pointer.
   const applyTyped = useCallback(() => {
@@ -313,6 +327,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
     const svg = svgRef.current
     svg.setPointerCapture(e.pointerId)
     shiftDown.current = e.shiftKey
+    altDown.current = e.altKey
     const raw = toWorld(e)
     const mod = e.ctrlKey || e.metaKey
     // Ctrl + right-click adds / removes an item from the selection
@@ -392,7 +407,8 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
     if (tool === 'load') { onLoadAt(p); return }
     if (tool === 'column') {
       const id = uid()
-      add({ id, type: 'column', shape: 'rect', x: p.x, y: p.y, w: 400, d: 400, height: level.wallHeight })
+      const st = plan.newColumnSteel && findSection(plan.newColumnSteel)
+      add({ id, type: 'column', shape: 'rect', x: p.x, y: p.y, w: 400, d: 400, height: level.wallHeight, ...(st ? steelFields('column', st) : null) })
       return
     }
     if (tool === 'footing') {
@@ -446,6 +462,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
 
   function onPointerMove(e) {
     shiftDown.current = e.shiftKey
+    altDown.current = e.altKey
     const d = drag.current
     const raw = toWorld(e)
     if (!d) {
@@ -468,17 +485,18 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       const u = gridAxis(d.origGrid, d.axis)
       const tol = 10 / view.z
       let hitPt = null, bd = tol
-      for (const q of cadPts) { const dq = dist(raw, q); if (dq < bd) { bd = dq; hitPt = q } }
+      if (!isFree()) for (const q of cadPts) { const dq = dist(raw, q); if (dq < bd) { bd = dq; hitPt = q } }
       const base = (raw.x - d.start.x) * u.x + (raw.y - d.start.y) * u.y
       const on = d.axis === 'x' ? gridNode(d.origGrid, d.k, 0) : gridNode(d.origGrid, 0, d.k)   // a point on the line before the drag
       const dd = hitPt ? Math.round((hitPt.x - on.x) * u.x + (hitPt.y - on.y) * u.y)
-        : plan.snap ? round(base, Math.min(plan.grid, 50)) : Math.round(base)
+        : plan.snap && !isFree() ? round(base, Math.min(plan.grid, 50)) : Math.round(base)
       if (!dd && !d.pushed) return
       update(pl => setGrid(pl, d.gid, () => moveLine(d.origGrid, d.axis, d.k, dd)), push)
       d.pushed = true
     } else if (d.kind === 'move') {
       let dx = raw.x - d.start.x, dy = raw.y - d.start.y
-      if (plan.snap) { dx = round(dx, plan.grid); dy = round(dy, plan.grid) }
+      if (plan.snap && !isFree()) { dx = round(dx, plan.grid); dy = round(dy, plan.grid) }
+      else { dx = Math.round(dx); dy = Math.round(dy) }
       if (!dx && !dy && !d.pushed) return
       const it = d.orig.find(i => i.id === d.id)
       const ends = it.type === 'wall' && !d.ids ? [it.a, it.b] : []
@@ -518,7 +536,7 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       const w = d.orig.find(i => i.id === o.wallId)
       if (!w) return
       const pr = projectOnSeg(raw, w.a, w.b)
-      const offset = round(pr.t * dist(w.a, w.b), plan.snap ? 50 : 1)
+      const offset = round(pr.t * dist(w.a, w.b), plan.snap && !isFree() ? 50 : 1)
       update(pl => updateItems(pl, () => d.orig.map(i => (i.id === d.id ? clampOpening({ ...i, offset }, w) : i))), push)
       d.pushed = true
     } else if (d.kind === 'bg') {
@@ -717,7 +735,14 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
         {items.filter(i => i.type === 'beam').map(b => <Beam key={b.id} b={b} px={px} selected={isOn(b.id)} mark={markOf(b, plan)} />)}
 
         {items.filter(i => i.type === 'column').map(c => (
-          c.shape === 'round'
+          isSteel(c)
+            ? <g key={c.id} data-id={c.id}>
+                {/* a clear box round the I, so the thin section is easy to click */}
+                <polygon points={poly(columnCorners(c))} fill="transparent" />
+                <polygon points={poly(columnI(c))} fill={isOn(c.id) ? '#3b82f6' : '#1e40af'}
+                  stroke={C.wallEdge} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              </g>
+          : c.shape === 'round'
             ? <circle key={c.id} data-id={c.id} cx={c.x} cy={c.y} r={c.w / 2} fill={isOn(c.id) ? '#3b82f6' : '#334155'}
                 stroke={C.wallEdge} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
             : <polygon key={c.id} data-id={c.id} points={poly(columnCorners(c))} fill={isOn(c.id) ? '#3b82f6' : '#334155'}
@@ -856,7 +881,8 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
             strokeDasharray="5 4" strokeWidth={1.5} vectorEffect="non-scaling-stroke" style={{ pointerEvents: 'none' }} />
         )}
         {draft && cursor && tool === 'beam' && (
-          <Beam b={{ a: last, b: cursor, width: plan.beamWidth || 300, depth: plan.beamDepth || 600 }} px={px} />
+          <Beam b={{ a: last, b: cursor, width: plan.beamWidth || 300, depth: plan.beamDepth || 600,
+            ...(plan.newBeamSteel && findSection(plan.newBeamSteel) ? steelFields('beam', findSection(plan.newBeamSteel)) : null) }} px={px} />
         )}
         {draft && cursor && (tool === 'dim' || tool === 'calibrate') && (
           tool === 'dim'
@@ -1030,15 +1056,18 @@ function Beam({ b, px, selected, mark }) {
   let ang = Math.atan2(u.y, u.x) * 180 / Math.PI
   if (ang > 90 || ang < -90) ang += 180
   const m = { x: (ax.a.x + ax.b.x) / 2, y: (ax.a.y + ax.b.y) / 2 }
-  const col = selected ? '#2563eb' : '#ea580c'
+  const steel = isSteel(b)
+  const col = selected ? '#2563eb' : steel ? '#1e40af' : '#ea580c'
   return (
     <g data-id={b.id}>
-      <polygon points={pts.map(p => `${p.x},${p.y}`).join(' ')} fill={selected ? 'rgba(37,99,235,.15)' : 'rgba(234,88,12,.08)'}
+      <polygon points={pts.map(p => `${p.x},${p.y}`).join(' ')} fill={selected ? 'rgba(37,99,235,.15)' : steel ? 'rgba(30,64,175,.08)' : 'rgba(234,88,12,.08)'}
         stroke={col} strokeWidth={selected ? 1.8 : 1.2} strokeDasharray="7 4" vectorEffect="non-scaling-stroke" />
+      {/* steel: the web as a solid centre line */}
+      {steel && <line x1={ax.a.x} y1={ax.a.y} x2={ax.b.x} y2={ax.b.y} stroke={col} strokeWidth={2} vectorEffect="non-scaling-stroke" />}
       {len > px(90) && (
         <text x={m.x} y={m.y} fontSize={px(10.5)} textAnchor="middle" dominantBaseline="central" fill={col} fontWeight="700"
           transform={`rotate(${ang} ${m.x} ${m.y})`} style={{ pointerEvents: 'none', paintOrder: 'stroke', stroke: '#f8fafc', strokeWidth: px(3) }}>
-          {mark ? `${mark} · ` : ''}{b.width}×{b.depth}
+          {mark ? `${mark} · ` : ''}{steel ? steelName(b.steel) : `${b.width}×${b.depth}`}
         </text>
       )}
     </g>

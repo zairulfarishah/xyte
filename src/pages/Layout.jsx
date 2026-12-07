@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AppWindow, BrickWall, Copy, Download, DoorOpen, FilePlus2, FolderOpen, Hand, Maximize, MousePointer2, Plus, Redo2, Ruler, Save,
-  Square, SquareDashed, Trash2, Type, Undo2, Grid3x3, RectangleHorizontal, Box, Layers, SquareX, Slice, History, MapPin, StickyNote, Weight, Calculator, SquareDashedBottom,
+  Square, SquareDashed, Trash2, Type, Undo2, Grid3x3, RectangleHorizontal, Box, Layers, SquareX, Slice, History, MapPin, StickyNote, Weight, Calculator, SquareDashedBottom, Magnet,
 } from 'lucide-react'
 import { supabase } from '../supabase'
 import { useAuth } from '../context/AuthContext'
@@ -39,8 +39,8 @@ const TOOLS = [
   { id: 'select', label: 'Select', key: 'V', Icon: MousePointer2, hint: 'Click to select, drag to move. Ctrl+click to select more, Ctrl+drag a box to select an area. Drag a gridline to move it. Drag empty space to pan.' },
   { id: 'pan', label: 'Pan', key: 'H', Icon: Hand, hint: 'Drag to move around. Scroll to zoom.' },
   { id: 'grid', label: 'Grid', key: 'G', Icon: Grid3x3, hint: 'Click where the first gridlines cross (e.g. A/1), then enter the spacings. The grid is shared by every level.' },
-  { id: 'column', label: 'Column', key: 'C', Icon: Square, hint: 'Click to place a column. Change its size on the right.' },
-  { id: 'beam', label: 'Beam', key: 'B', Icon: RectangleHorizontal, hint: 'Click column to column. Keeps going from the last point; Esc or right-click to stop. Type a length + Enter for exact.' },
+  { id: 'column', label: 'Column', key: 'C', Icon: Square, hint: 'Click anywhere to place a column (hold Alt to place it off the snap points). Change its size, or make it a steel I, on the right.' },
+  { id: 'beam', label: 'Beam', key: 'B', Icon: RectangleHorizontal, hint: 'Click where it starts and where it ends: any point, not only columns (hold Alt to place freely). Keeps going from the last point; Esc or right-click to stop. Type a length + Enter for exact. Steel I beams: pick on the right.' },
   { id: 'footing', label: 'Footing', key: 'F', Icon: SquareDashedBottom, hint: 'Click on a column of the lowest level to put a footing under it (sized for its load when Loads is on). Pile caps: change the type on the right.' },
   { id: 'slab', label: 'Slab', key: 'S', Icon: Layers, hint: 'Click each corner of the slab, then the first corner (or Enter) to close. For a grid, select it and use "Slabs in all bays".' },
   { id: 'void', label: 'Opening', key: 'O', Icon: SquareX, hint: 'Slab opening (lift, stair, shaft): click each corner, then the first corner (or Enter) to close.' },
@@ -544,6 +544,13 @@ export default function Layout() {
             <option value="">View section…</option>
             {plan.sections.map(s => <option key={s.id} value={s.id}>Section {s.name}–{s.name}</option>)}
           </select>
+        )}
+        {mode === '2d' && (
+          <button style={{ ...S.btn, ...(plan.free ? { background: '#eff6ff', border: '1px solid #93c5fd', color: '#1d4ed8' } : null) }} aria-pressed={!!plan.free}
+            onClick={() => update(p => ({ ...p, free: !p.free || undefined }))}
+            title={plan.free ? 'Free placement: nothing snaps. Click to snap to gridlines and items again.' : 'Snapping to gridlines and items. Click to place things freely (or hold Alt for one click).'}>
+            <Magnet size={14} /> {plan.free ? 'Free placement' : 'Snap on'}
+          </button>
         )}
         {mode === '2d' && <button style={S.btn} onClick={() => setFitSignal(n => n + 1)} title="Zoom to fit"><Maximize size={14} /> Fit</button>}
         <div style={S.seg} role="group" aria-label="View">

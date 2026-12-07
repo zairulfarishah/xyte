@@ -1,10 +1,11 @@
 // Excel schedule of the structure, level by level, from the same data as the drawing.
 import { dist, polyArea, nodeName, bayName, slabNetArea, schedule, levelAbove } from './geometry'
 import { SCAN_STATUS } from './scan'
+import { isSteel, steelName } from './steel'
 import { DISCLAIMER } from './loads'
 import { DESIGN_KINDS, designsOf, designUse, rebarOf, markOf, barText, barCells } from './rebar'
 
-const sizeOf = c => (c.shape === 'round' ? `Ø${c.w}` : `${c.w} x ${c.d}`)
+const sizeOf = c => (isSteel(c) ? steelName(c.steel) : c.shape === 'round' ? `Ø${c.w}` : `${c.w} x ${c.d}`)
 
 // Column sizes at each grid point on each level (the "column schedule").
 export function columnMatrix(plan) {
@@ -72,18 +73,18 @@ export async function downloadExcel(plan, fileName, scanBy = {}, td = null) {
   head(cs, [['Level', 'level', 16], ['Grid', 'ref', 10], ['Mark', 'mk', 8], ['Shape', 'shape', 12], ['Size (mm)', 'size', 12], ['Height (mm)', 'h', 12], ['Main bars', 'main', 11], ['Links', 'links', 12],
     ['Off grid X', 'ex', 11], ['Off grid Y', 'ey', 11], ['Angle (°)', 'rot', 10], ['Measured on site', 'ver', 16]])
   for (const lv of levels) for (const c of lv.items.filter(i => i.type === 'column')) {
-    cs.addRow({ level: lv.name, ref: c.grid ? nodeName(c.grid, plan.grids) : 'Free', mk: markOf(c, plan), shape: c.shape === 'round' ? 'Round' : 'Rectangular', size: sizeOf(c), h: c.height,
-      ...barCells('column', rebarOf(c, plan)), ex: c.ex || 0, ey: c.ey || 0, rot: c.rot || 0, ver: yes(c.verified) })
+    cs.addRow({ level: lv.name, ref: c.grid ? nodeName(c.grid, plan.grids) : 'Free', mk: markOf(c, plan), shape: isSteel(c) ? 'Steel I' : c.shape === 'round' ? 'Round' : 'Rectangular', size: sizeOf(c), h: c.height,
+      ...(isSteel(c) ? {} : barCells('column', rebarOf(c, plan))), ex: c.ex || 0, ey: c.ey || 0, rot: c.rot || 0, ver: yes(c.verified) })
   }
 
   // Beams
   const bs = wb.addWorksheet('Beams')
-  head(bs, [['Level', 'level', 16], ['From', 'from', 10], ['To', 'to', 10], ['Mark', 'mk', 8], ['Width (mm)', 'w', 11], ['Depth overall (mm)', 'd', 17], ['Below slab (mm)', 'bs', 15], ['Length c/c (m)', 'len', 14],
+  head(bs, [['Level', 'level', 16], ['From', 'from', 10], ['To', 'to', 10], ['Mark', 'mk', 8], ['Section', 'sec', 16], ['Width (mm)', 'w', 11], ['Depth overall (mm)', 'd', 17], ['Below slab (mm)', 'bs', 15], ['Length c/c (m)', 'len', 14],
     ['Top bars', 'top', 10], ['Bottom bars', 'bottom', 12], ['Links', 'links', 14], ['Shifted (mm)', 'off', 12], ['Measured on site', 'ver', 16]])
   for (const lv of levels) {
     const above = levelAbove(plan, lv)
     for (const b of lv.items.filter(i => i.type === 'beam')) {
-      bs.addRow({ level: lv.name, from: b.ga ? nodeName(b.ga, plan.grids) : 'Free', to: b.gb ? nodeName(b.gb, plan.grids) : 'Free', mk: markOf(b, plan), w: b.width, d: b.depth, ...barCells('beam', rebarOf(b, plan)),
+      bs.addRow({ level: lv.name, from: b.ga ? nodeName(b.ga, plan.grids) : 'Free', to: b.gb ? nodeName(b.gb, plan.grids) : 'Free', mk: markOf(b, plan), sec: isSteel(b) ? steelName(b.steel) : 'Concrete', w: b.width, d: b.depth, ...(isSteel(b) ? {} : barCells('beam', rebarOf(b, plan))),
         bs: above ? Math.max(0, b.depth - above.slab) : '', len: +(dist(b.a, b.b) / 1000).toFixed(3), off: b.off || 0, ver: yes(b.verified) })
     }
   }

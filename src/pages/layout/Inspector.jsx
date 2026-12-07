@@ -5,6 +5,7 @@ import { SCAN_STATUS, openInScanMarker } from './scan'
 import NoteBody from './NoteBody'
 import { SlabLoads, BeamLoads, ColumnLoads, FootingLoads, LoadItemBody } from './LoadsInfo'
 import { DESIGN_KINDS, designsOf, rebarOf, newDesign, barText } from './rebar'
+import { STEEL_SECTIONS, DEFAULT_STEEL, isSteel, findSection, steelFields, concreteFields } from './steel'
 import {
   activeLevel, updateItems, updateLevel, removeItem, dist, same, wallAxes, clampOpening,
   polyArea, polyPerimeter, fmtMm, fmtArea, planStats, syncGrid, gridMembers, nodeName, bayName,
@@ -44,6 +45,64 @@ function Text({ label, value, onChange, placeholder }) {
       <input value={text} placeholder={placeholder} onChange={e => setText(e.target.value)} onBlur={commit}
         onKeyDown={e => { if (e.key === 'Enter') { commit(); e.target.blur() } }} style={S.input} />
     </label>
+  )
+}
+
+// What the Column / Beam tools draw: concrete, or a steel section.
+function NewMember({ label, k, plan, update }) {
+  return (
+    <label style={S.field}>
+      <span style={S.lab}>{label}</span>
+      <select value={plan[k] || ''} onChange={e => update(p => ({ ...p, [k]: e.target.value || undefined }))} style={S.input}>
+        <option value="">Concrete</option>
+        {['UB', 'UC'].map(t => (
+          <optgroup key={t} label={`Steel ${t}`}>
+            {STEEL_SECTIONS.filter(s => s.name.startsWith(t)).map(s => <option key={s.name} value={s.name}>{s.name}</option>)}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+// Concrete or steel for a column or beam; steel picks a UB / UC section (or a custom I).
+function Material({ it, set, length }) {
+  const steel = isSteel(it)
+  const known = steel && findSection(it.steel.name)
+  const choose = v => {
+    if (v === 'rc') set({ ...concreteFields() })
+    else set({ ...steelFields(it.type, findSection(DEFAULT_STEEL[it.type])), design: undefined })
+  }
+  const pick = v => set(steelFields(it.type, v === '__custom' ? { ...it.steel, name: undefined, kg: undefined } : findSection(v)))
+  const custom = (k, v) => set(steelFields(it.type, { ...it.steel, name: undefined, kg: undefined, [k]: v }))
+  return (
+    <>
+      <div style={S.seg} role="group" aria-label="Material">
+        <button style={{ ...S.segBtn, ...(!steel ? S.segOn : null) }} aria-pressed={!steel} onClick={() => steel && choose('rc')}>Concrete</button>
+        <button style={{ ...S.segBtn, ...(steel ? S.segOn : null) }} aria-pressed={steel} onClick={() => !steel && choose('steel')}>Steel I</button>
+      </div>
+      {steel && <>
+        <label style={S.field}>
+          <span style={S.lab}>Section</span>
+          <select value={known ? it.steel.name : '__custom'} onChange={e => pick(e.target.value)} style={S.input}>
+            {['UB', 'UC'].map(k => (
+              <optgroup key={k} label={k === 'UB' ? 'Universal beams (UB)' : 'Universal columns (UC)'}>
+                {STEEL_SECTIONS.filter(s => s.name.startsWith(k)).map(s => <option key={s.name} value={s.name}>{s.name}</option>)}
+              </optgroup>
+            ))}
+            <option value="__custom">Custom I…</option>
+          </select>
+        </label>
+        {!known && <>
+          <Num label="Depth h" value={it.steel.h} onChange={v => custom('h', v)} min={50} step={5} />
+          <Num label="Flange width b" value={it.steel.b} onChange={v => custom('b', v)} min={30} step={5} />
+          <Num label="Web tw" value={it.steel.tw} onChange={v => custom('tw', v)} min={2} step={0.5} />
+          <Num label="Flange tf" value={it.steel.tf} onChange={v => custom('tf', v)} min={2} step={0.5} />
+        </>}
+        <Info label="Size" value={`${Math.round(it.steel.h)} deep × ${Math.round(it.steel.b)} wide`} />
+        <Info label="Weight" value={`${it.steel.kg} kg/m · ${Math.round(it.steel.kg * length / 1000)} kg`} />
+      </>}
+    </>
   )
 }
 
@@ -257,22 +316,32 @@ export default function Inspector({ plan, sel, setSel, picked = [], update, tool
       </>
     )
   } else if (it.type === 'column') {
+    const steel = isSteel(it)
     body = (
       <>
-        <label style={S.field}>
-          <span style={S.lab}>Shape</span>
-          <select value={it.shape} onChange={e => set({ shape: e.target.value })} style={S.input}>
-            <option value="rect">Rectangular</option>
-            <option value="round">Round</option>
-          </select>
-        </label>
-        {it.shape === 'round'
-          ? <Num label="Diameter" value={it.w} onChange={v => set({ w: v, d: v })} min={10} />
-          : <>
-              <Num label="Width (X)" value={it.w} onChange={v => set({ w: v })} min={10} />
-              <Num label="Depth (Y)" value={it.d} onChange={v => set({ d: v })} min={10} />
-            </>}
+        <Material it={it} set={setSynced} length={it.height} />
+        {!steel && <>
+          <label style={S.field}>
+            <span style={S.lab}>Shape</span>
+            <select value={it.shape} onChange={e => set({ shape: e.target.value })} style={S.input}>
+              <option value="rect">Rectangular</option>
+              <option value="round">Round</option>
+            </select>
+          </label>
+          {it.shape === 'round'
+            ? <Num label="Diameter" value={it.w} onChange={v => set({ w: v, d: v })} min={10} />
+            : <>
+                <Num label="Width (X)" value={it.w} onChange={v => set({ w: v })} min={10} />
+                <Num label="Depth (Y)" value={it.d} onChange={v => set({ d: v })} min={10} />
+              </>}
+        </>}
         <Num label="Height" value={it.height} onChange={v => set({ height: v })} min={10} step={50} />
+        {it.shape !== 'round' && (
+          <button style={S.btn} title="Turn the column a quarter turn (e.g. which way the I faces)"
+            onClick={() => (it.grid ? setSynced({ turn: ((it.turn || 0) + 90) % 180 || undefined }) : set({ rot: ((it.rot || 0) + 90) % 360 }))}>
+            ⟳ Turn 90°
+          </button>
+        )}
         {it.grid
           ? <>
               <Info label="On grid" value={nodeName(it.grid, grids)} />
@@ -292,11 +361,15 @@ export default function Inspector({ plan, sel, setSel, picked = [], update, tool
     const end = r => (r ? nodeName(r, grids) : 'free')
     const above = levelAbove(plan, level)
     const slabAbove = above ? above.slab : 0
+    const steel = isSteel(it)
     body = (
       <>
-        <Num label="Width" value={it.width} onChange={v => set({ width: v })} min={10} step={25} />
-        <Num label="Depth (overall)" value={it.depth} onChange={v => set({ depth: v })} min={10} step={25} />
-        {slabAbove > 0 && <Num label="Below slab" value={Math.max(0, it.depth - slabAbove)} onChange={v => set({ depth: v + slabAbove })} min={0} step={25} />}
+        <Material it={it} set={set} length={dist(it.a, it.b)} />
+        {!steel && <>
+          <Num label="Width" value={it.width} onChange={v => set({ width: v })} min={10} step={25} />
+          <Num label="Depth (overall)" value={it.depth} onChange={v => set({ depth: v })} min={10} step={25} />
+          {slabAbove > 0 && <Num label="Below slab" value={Math.max(0, it.depth - slabAbove)} onChange={v => set({ depth: v + slabAbove })} min={0} step={25} />}
+        </>}
         <Num label="Shift sideways" value={it.off || 0} onChange={v => set({ off: v || undefined })} min={-1e5} step={25} />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px' }}>
           <button style={S.btn} title="Line up one face of the beam with its line (edge beam)" onClick={() => set({ off: it.width / 2 })}>Flush ◀</button>
@@ -305,7 +378,9 @@ export default function Inspector({ plan, sel, setSel, picked = [], update, tool
         </div>
         <Info label="Length (c/c)" value={`${fmtMm(dist(it.a, it.b))} mm`} />
         <Info label="Ends" value={`${end(it.ga)} → ${end(it.gb)}`} />
-        <p style={S.hint}>Depth is overall, from the top of the slab above.{slabAbove > 0 ? ` On site you usually measure the drop below the slab soffit; type it in "Below slab" (slab above is ${slabAbove} mm).` : ''} Ends on a gridline intersection move with the grid.</p>
+        <p style={S.hint}>{steel
+          ? 'The top of the steel sits at the next floor level.'
+          : <>Depth is overall, from the top of the slab above.{slabAbove > 0 ? ` On site you usually measure the drop below the slab soffit; type it in "Below slab" (slab above is ${slabAbove} mm).` : ''}</>} Ends on a gridline intersection move with the grid.</p>
       </>
     )
   } else if (it.type === 'grid') {
@@ -644,12 +719,23 @@ function LevelPanel({ plan, level, update, tool, setTool, onImport, importing, s
       <div style={{ ...S.head, marginTop: '10px' }}><b>Plan</b></div>
       <Num label="Grid" value={plan.grid} onChange={v => update(p => ({ ...p, grid: v }))} min={10} step={50} />
       <Num label="New wall thickness" value={plan.wallThickness || 200} onChange={v => update(p => ({ ...p, wallThickness: v }))} min={10} />
-      <Num label="New beam width" value={plan.beamWidth || 300} onChange={v => update(p => ({ ...p, beamWidth: v }))} min={10} step={25} />
-      <Num label="New beam depth" value={plan.beamDepth || 600} onChange={v => update(p => ({ ...p, beamDepth: v }))} min={10} step={25} />
+      <NewMember label="New columns" k="newColumnSteel" plan={plan} update={update} />
+      <NewMember label="New beams" k="newBeamSteel" plan={plan} update={update} />
+      {!plan.newBeamSteel && <>
+        <Num label="New beam width" value={plan.beamWidth || 300} onChange={v => update(p => ({ ...p, beamWidth: v }))} min={10} step={25} />
+        <Num label="New beam depth" value={plan.beamDepth || 600} onChange={v => update(p => ({ ...p, beamDepth: v }))} min={10} step={25} />
+      </>}
       <label style={{ ...S.field, cursor: 'pointer' }}>
+        <span style={S.lab}>Free placement</span>
+        <input type="checkbox" checked={!!plan.free} onChange={e => update(p => ({ ...p, free: e.target.checked || undefined }))} />
+      </label>
+      {!plan.free && <label style={{ ...S.field, cursor: 'pointer' }}>
         <span style={S.lab}>Snap to grid</span>
         <input type="checkbox" checked={plan.snap} onChange={e => update(p => ({ ...p, snap: e.target.checked }))} />
-      </label>
+      </label>}
+      <p style={S.hint}>{plan.free
+        ? 'Free: everything goes exactly where you click, with no snapping to the grid, gridlines or other items. Hold Shift to keep a line straight.'
+        : 'Clicks catch on gridline crossings, item corners and the grid. Hold Alt while clicking or dragging to place freely just that once.'}</p>
       <p style={S.hint}>{stats.levels} level{stats.levels === 1 ? '' : 's'} · {stats.slabArea.toFixed(1)} m² of slab · {stats.walls} wall{stats.walls === 1 ? '' : 's'}</p>
     </div>
   )
@@ -662,6 +748,9 @@ const S = {
   lab: { fontSize: '12.5px', color: '#475569' },
   input: { width: '110px', boxSizing: 'border-box', padding: '5px 7px', fontSize: '13px', border: '1px solid #cbd5e1', borderRadius: '6px', color: '#0f172a', background: '#fff' },
   suffix: { fontSize: '11px', color: '#94a3b8', width: '22px' },
+  seg: { display: 'grid', gridTemplateColumns: '1fr 1fr', border: '1px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden', background: '#fff' },
+  segBtn: { padding: '6px 8px', fontSize: '12.5px', fontWeight: 700, border: 0, background: 'transparent', color: '#475569', cursor: 'pointer' },
+  segOn: { background: '#2563eb', color: '#fff' },
   sub: { fontSize: '12px', fontWeight: 700, color: '#334155', marginTop: '6px', paddingTop: '8px', borderTop: '1px solid #f1f5f9' },
   hint: { margin: 0, fontSize: '12px', color: '#64748b', lineHeight: 1.45 },
   btn: { display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 9px', fontSize: '12.5px', fontWeight: 600, borderRadius: '7px',
