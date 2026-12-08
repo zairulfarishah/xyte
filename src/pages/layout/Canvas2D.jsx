@@ -421,7 +421,8 @@ export default function Canvas2D({ plan, tool, setTool, sel, setSel, picked = []
       // on a column: centred under it (and on its grid point); sized for its load when loads are on
       const col = items.find(c => c.type === 'column' && (c.shape === 'round' ? dist(c, raw) <= c.w / 2 : pointInPoly(raw, columnCorners(c))))
       const at = col || p
-      const base = { h: 500, top: 1000 }
+      // on a foundation level the floor is the top of the footings; else they sit 1 m down
+      const base = { h: 500, top: level.kind === 'foundation' ? 0 : 1000 }
       const N = col && td?.cols[col.id]?.NSLS
       const side = (N && footingSide(N, base, td.set)) || 1500
       const id = uid()

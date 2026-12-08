@@ -9,7 +9,7 @@ import { STEEL_SECTIONS, DEFAULT_STEEL, isSteel, findSection, steelFields, concr
 import {
   activeLevel, updateItems, updateLevel, removeItem, dist, same, wallAxes, clampOpening,
   polyArea, polyPerimeter, fmtMm, fmtArea, planStats, syncGrid, gridMembers, nodeName, bayName,
-  gridLabels, setGrid, removeGrid, insertLine, deleteLine, levelAbove, schedule, slabNetArea, centroid, circlePts,
+  gridLabels, setGrid, removeGrid, insertLine, deleteLine, slabOver, schedule, slabNetArea, centroid, circlePts,
 } from './geometry'
 
 // Number box that only applies on Enter or when it loses focus, so one edit is one undo step.
@@ -361,8 +361,7 @@ export default function Inspector({ plan, sel, setSel, picked = [], update, tool
     )
   } else if (it.type === 'beam') {
     const end = r => (r ? nodeName(r, grids) : 'free')
-    const above = levelAbove(plan, level)
-    const slabAbove = above ? above.slab : 0
+    const slabAbove = slabOver(plan, level)
     const steel = isSteel(it)
     body = (
       <>
@@ -599,8 +598,7 @@ function LevelPanel({ plan, level, update, tool, setTool, onImport, importing, s
   const stats = planStats(plan)
   const lvArea = level.items.filter(i => i.type === 'room').reduce((s, r) => s + polyArea(r.pts), 0)
   const bg = level.bg
-  const above = levelAbove(plan, level)
-  const sch = schedule(level, above ? above.slab : 0)
+  const sch = schedule(level, slabOver(plan, level))
   const row = (k, a, b) => (
     <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '12.5px', color: '#334155' }}>
       <span>{a}</span><span style={{ color: '#0f172a', fontWeight: 600, whiteSpace: 'nowrap' }}>{b}</span>
@@ -613,7 +611,7 @@ function LevelPanel({ plan, level, update, tool, setTool, onImport, importing, s
       <Text label="Name" value={level.name} onChange={v => setLv({ name: v || level.name })} />
       <Num label="Floor level" value={level.elevation} onChange={v => setLv({ elevation: v })} min={-1e6} step={100} />
       <Num label="Floor to floor" value={level.wallHeight} onChange={setHeight} min={100} step={50} />
-      <Num label="Slab thickness" value={level.slab} onChange={setSlab} />
+      <Num label={plan.slabTop ? 'Slab on top' : 'Slab thickness'} value={level.slab} onChange={setSlab} />
       {lvArea > 0 && <Info label="Room area" value={fmtArea(lvArea)} />}
 
       <div style={{ ...S.head, marginTop: '10px' }}><b>Structure on this level</b></div>

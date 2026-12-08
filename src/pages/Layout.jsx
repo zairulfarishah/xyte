@@ -1,14 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AppWindow, BrickWall, Copy, Download, DoorOpen, FilePlus2, FolderOpen, Hand, Maximize, MousePointer2, Plus, Redo2, Ruler, Save,
-  Square, SquareDashed, Trash2, Type, Undo2, Grid3x3, RectangleHorizontal, Box, Layers, SquareX, Slice, History, MapPin, StickyNote, Weight, Calculator, SquareDashedBottom, Magnet, CircleDashed,
+  Square, SquareDashed, Trash2, Type, Undo2, Grid3x3, RectangleHorizontal, Box, Layers, SquareX, Slice, History, MapPin, StickyNote, Weight, Calculator, SquareDashedBottom, Magnet, CircleDashed, Spline,
 } from 'lucide-react'
 import { supabase } from '../supabase'
 import { useAuth } from '../context/AuthContext'
 import { toast } from '../utils/toast'
 import Canvas2D from './layout/Canvas2D'
 import Inspector from './layout/Inspector'
-import { AskDialog, ExportDialog, GridDialog, NameDialog, ProjectList, ScanProjectPicker } from './layout/Dialogs'
+import { AskDialog, ExportDialog, GridDialog, NameDialog, ProjectList, ScanProjectPicker, StartDialog } from './layout/Dialogs'
 import { downloadDxf } from './layout/dxf'
 import { STEEL_SECTIONS, DEFAULT_STEEL } from './layout/steel'
 import { useScanPoints, fetchScanPoints } from './layout/scan'
@@ -17,7 +17,7 @@ import LoadsDialog, { LoadItemDialog } from './layout/LoadsDialog'
 import { ExportMenu, PrintDialog, RevisionsDialog, ScheduleDialog, SitePicker } from './layout/Output'
 import { useSearchParams } from 'react-router-dom'
 import { TABLE, BUCKET, SELECT, who, when } from './layout/store'
-import { newPlan, newLevel, activeLevel, updateLevel, updateItems, uid, planStats, gridMembers, migratePlan } from './layout/geometry'
+import { newPlan, newLevel, newFoundation, nextLevelName, floorView, activeLevel, updateLevel, updateItems, uid, planStats, gridMembers, migratePlan } from './layout/geometry'
 
 // Layout: draw an existing building's structure (gridlines, columns, beams, slabs) and
 // its floor plan (walls, rooms, doors, windows, dimensions, labels), level by level, over a
@@ -25,6 +25,7 @@ import { newPlan, newLevel, activeLevel, updateLevel, updateItems, uid, planStat
 // is kept in this browser; Save puts it in Xyte for the team (sql/setup-layouts.sql).
 const View3D = lazy(() => import('./layout/View3D'))   // three.js loads only when 3D is opened
 const SectionView = lazy(() => import('./layout/SectionView'))
+const SteelFrame = lazy(() => import('./layout/SteelFrame'))   // steel frame of any shape, in 3D
 const DRAFT_KEY = 'xyte.layout.draft'   // { plan, link } — the layout open in this browser
 
 const readDraft = () => {
@@ -33,7 +34,7 @@ const readDraft = () => {
     return d && { ...d, plan: migratePlan(d.plan) }
   } catch { return null }
 }
-const hasWork = p => p.grids?.length || p.levels.some(l => l.items.length || l.bg || l.cad)
+const hasWork = p => p.grids?.length || p.frame?.members?.length || p.levels.some(l => l.items.length || l.bg || l.cad)
 
 // I-section icons for the steel tools (same size and stroke as the lucide icons)
 function SteelColumnIcon({ size = 16 }) {
@@ -58,8 +59,8 @@ const TOOLS = [
   { id: 'grid', label: 'Grid', key: 'G', Icon: Grid3x3, hint: 'Click where the first gridlines cross (e.g. A/1), then enter the spacings. The grid is shared by every level.' },
   { id: 'column', label: 'Column', key: 'C', Icon: Square, hint: 'Click anywhere to place a column (hold Alt to place it off the snap points). Change its size, or make it a steel I, on the right.' },
   { id: 'beam', label: 'Beam', key: 'B', Icon: RectangleHorizontal, hint: 'Click where it starts and where it ends: any point, not only columns (hold Alt to place freely). Keeps going from the last point; Esc or right-click to stop. Type a length + Enter for exact. Steel I beams: pick on the right.' },
-  { id: 'footing', label: 'Footing', key: 'F', Icon: SquareDashedBottom, hint: 'Click on a column of the lowest level to put a footing under it (sized for its load when Loads is on). Pile caps: change the type on the right.' },
-  { id: 'slab', label: 'Slab', key: 'S', Icon: Layers, hint: 'Click each corner of the slab, then the first corner (or Enter) to close. For a grid, select it and use "Slabs in all bays".' },
+  { id: 'footing', label: 'Footing', key: 'F', Icon: SquareDashedBottom, hint: 'Click on a column of the lowest level (the Foundation level, if you have one) to put a footing under it, sized for its load when Loads is on. Pile caps: change the type on the right.' },
+  { id: 'slab', label: 'Slab', key: 'S', Icon: Layers, hint: 'The slab on top of this level, with its beams (on Foundation: the ground slab). Click each corner, then the first corner (or Enter) to close. For a grid, select it and use "Slabs in all bays".' },
   { id: 'void', label: 'Opening', key: 'O', Icon: SquareX, hint: 'Slab opening (lift, stair, shaft): click each corner, then the first corner (or Enter) to close.' },
   { id: 'scolumn', label: 'Steel col.', key: 'K', Icon: SteelColumnIcon, hint: 'Click to place a steel column (I-section). Pick the size at the top; turn it with ⟳ on the right.' },
   { id: 'sbeam', label: 'Steel beam', key: 'I', Icon: SteelBeamIcon, hint: 'Click where the steel beam starts and ends. Keeps going from the last point; Esc or right-click to stop. Type a length + Enter for exact. Pick the size at the top.' },
@@ -124,6 +125,7 @@ export default function Layout() {
   const [loadAt, setLoadAt] = useState(null)                   // where new equipment / debris goes
   const [loadsOn, setLoadsOn] = useState(false)                // show loads on the plan
   const [loadsDlg, setLoadsDlg] = useState(false)
+  const [startAsk, setStartAsk] = useState(() => !start?.plan)   // foundation or ground floor, for a new layout
   const boxRef = useRef(null)
   const [height, setHeight] = useState(null)
 
@@ -131,7 +133,9 @@ export default function Layout() {
   const scan = useScanPoints(level.scan?.id)
   const scanPts = level.scan && level.bg?.ptScale ? scan.points.filter(p => p.page === level.scan.page) : []
   // load takedown, worked out only while loads are shown
-  const td = useMemo(() => (loadsOn || loadsDlg ? takedown(plan) : null), [loadsOn, loadsDlg, plan])
+  // 3D, sections and loads see slabs at the floor they carry (see floorView)
+  const floors = useMemo(() => floorView(plan), [plan])
+  const td = useMemo(() => (loadsOn || loadsDlg ? takedown(floors) : null), [loadsOn, loadsDlg, floors])
 
   // ── history ──────────────────────────────────────────────
   const update = useCallback((fn, push = true) => setHist(h => {
@@ -184,7 +188,7 @@ export default function Layout() {
   const top = () => plan.levels.reduce((a, b) => (b.elevation > a.elevation ? b : a))
   function addLevel(copy) {
     const t = top()
-    const lv = newLevel(`Level ${plan.levels.length + 1}`, t.elevation + t.wallHeight)
+    const lv = newLevel(nextLevelName(plan), t.elevation + t.wallHeight)
     if (copy) {
       // new ids, keeping doors on their walls; columns, beams and slabs stay on the shared grid
       const ids = new Map(level.items.filter(i => i.type === 'wall').map(w => [w.id, uid()]))
@@ -192,9 +196,17 @@ export default function Layout() {
         ...i, id: ids.get(i.id) || uid(),
         ...(i.wallId ? { wallId: ids.get(i.wallId) } : null),
       }))
-      lv.wallHeight = level.wallHeight
+      lv.wallHeight = level.kind === 'foundation' ? 3000 : level.wallHeight     // a copied foundation becomes a storey
       lv.slab = level.slab
     }
+    update(p => ({ ...p, levels: [...p.levels, lv], levelId: lv.id }))
+    setSel(null)
+  }
+  // a foundation level under the lowest level: footings, stumps, ground beams and ground slab
+  const hasFoundation = plan.levels.some(l => l.kind === 'foundation')
+  function addFoundation() {
+    const low = plan.levels.reduce((a, b) => (b.elevation < a.elevation ? b : a))
+    const lv = newFoundation(low.elevation)
     update(p => ({ ...p, levels: [...p.levels, lv], levelId: lv.id }))
     setSel(null)
   }
@@ -474,7 +486,7 @@ export default function Layout() {
     setBusy(true)
     try {
       const { downloadExcel } = await import('./layout/excel')
-      await downloadExcel(plan, `${baseName()} - schedule`, await gatherScan(plan.levels.map(l => l.id)), takedown(plan))
+      await downloadExcel(plan, `${baseName()} - schedule`, await gatherScan(plan.levels.map(l => l.id)), takedown(floors))
       toast('Excel schedule downloaded.')
     } catch (err) { toast(`Couldn't make the Excel file: ${err.message}`, { tone: 'err', ms: 7000 }) } finally { setBusy(false) }
   }
@@ -519,6 +531,7 @@ export default function Layout() {
     if (unsaved && !confirm('Start a new layout? Changes not saved to Xyte will be lost.')) return
     reset(newPlan())
     setLink(null)
+    setStartAsk(true)
   }
 
   const status = !link ? 'Not saved to Xyte' : link.dirty ? 'Unsaved changes' : `Saved ${when(link.updated_at)}`
@@ -559,6 +572,7 @@ export default function Layout() {
         </select>
         <button style={S.btn} onClick={() => addLevel(false)} title="Add an empty level on top"><Plus size={14} /> Level</button>
         <button style={S.btn} onClick={() => addLevel(true)} title="Add a level on top with a copy of everything on this one"><Copy size={14} /> Copy level</button>
+        {plan.slabTop && !hasFoundation && <button style={S.btn} onClick={addFoundation} title="Add a foundation level under the lowest level: footings, stumps, ground beams and ground slab"><Plus size={14} /> Foundation</button>}
         {plan.levels.length > 1 && <button style={{ ...S.iconBtn, color: '#dc2626' }} onClick={deleteLevel} title="Delete this level" aria-label="Delete level"><Trash2 size={15} /></button>}
         <span style={{ flex: 1 }} />
         {/* cross-sections: draw a new one, or open one already drawn */}
@@ -602,10 +616,18 @@ export default function Layout() {
           <button style={{ ...S.segBtn, ...(mode === '3d' ? S.segOn : null) }} aria-pressed={mode === '3d'} onClick={() => { setMode('3d'); setTool('select') }}>
             <Box size={14} /> 3D
           </button>
+          <button style={{ ...S.segBtn, ...(mode === 'steel' ? S.segOn : null) }} aria-pressed={mode === 'steel'} onClick={() => { setMode('steel'); setTool('select'); setSel(null) }}
+            title="Draw a steel frame of any shape: I-beams and C-channels, sloped or straight">
+            <Spline size={14} /> Steel frame
+          </button>
         </div>
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+      {mode === 'steel' ? (
+        <Suspense fallback={<div style={{ flex: 1, padding: '16px', color: '#475569' }}>Loading steel frame…</div>}>
+          <SteelFrame plan={plan} update={update} undo={undo} redo={redo} />
+        </Suspense>
+      ) : <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
         {/* tools */}
         {mode === '2d' && <div style={S.rail}>
           {[...ALWAYS, '|tabs', ...CATS.find(c => c.id === cat).tools].map(id => {
@@ -644,7 +666,7 @@ export default function Layout() {
             </>
           ) : (
             <Suspense fallback={<div style={{ ...S.hint, top: '10px', bottom: 'auto' }}>Loading 3D…</div>}>
-              <View3D plan={plan} />
+              <View3D plan={floors} />
             </Suspense>
           )}
         </div>
@@ -654,7 +676,7 @@ export default function Layout() {
           <Inspector plan={plan} sel={sel} setSel={setSel} picked={picked} update={update} tool={tool} setTool={setTool} onImport={importFile} importing={importing}
             scanPts={scanPts} scanError={scan.error} onLinkScan={() => setScanPick(true)} onViewSection={sc => setSectionId(sc.id)} layoutId={link?.id} td={td} />
         </div>
-      </div>
+      </div>}
 
       {loadAt && <LoadItemDialog presets={PRESETS} onClose={() => setLoadAt(null)} onAdd={o => {
         const id = uid()
@@ -692,9 +714,10 @@ export default function Layout() {
       {output === 'site' && <SitePicker current={plan.site} onPick={pickSite} onClose={() => setOutput(null)} />}
       {sectionShown && (
         <Suspense fallback={null}>
-          <SectionView plan={plan} sec={sectionShown} onClose={() => setSectionId(null)} />
+          <SectionView plan={floors} sec={sectionShown} onClose={() => setSectionId(null)} />
         </Suspense>
       )}
+      {startAsk && <StartDialog onPick={o => { reset(newPlan(o)); setStartAsk(false) }} onClose={() => setStartAsk(false)} />}
       {askState && <AskDialog ask={askState} onDone={v => { askState.resolve(v); setAskState(null) }} />}
       {nameDlg && <NameDialog dlg={nameDlg} busy={busy} onChange={name => setNameDlg({ name, error: '' })} onSave={() => saveNew(nameDlg.name)} onClose={() => setNameDlg(null)} />}
       {listOpen && <ProjectList current={link?.id} busy={busy} onOpen={open} onClose={() => setListOpen(false)}

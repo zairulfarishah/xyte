@@ -26,6 +26,44 @@ export function Modal({ title, onClose, wide, children }) {
   )
 }
 
+// Where a new layout starts: at the foundation (footings, stumps, ground beams, ground slab)
+// or straight at the ground floor.
+export function StartDialog({ onPick, onClose }) {
+  const [depth, setDepth] = useState('1500')
+  const [error, setError] = useState('')
+  const card = { display: 'grid', gap: '6px', padding: '12px 14px', border: '1px solid #cbd5e1', borderRadius: '10px', background: '#fff' }
+  const txt = { fontSize: '12.5px', color: '#475569', margin: 0 }
+  const withFoundation = () => {
+    const d = parseFloat(depth)
+    if (!(d >= 300)) { setError('Type a depth of 300 mm or more.'); return }
+    onPick({ foundation: true, depth: d })
+  }
+  return (
+    <Modal title="Start the layout" onClose={onClose} wide>
+      <p style={S.note}>Draw from the bottom up. On each level you place its columns, then the beams and slab on top of them.</p>
+      <div style={card}>
+        <b style={{ color: '#0f172a' }}>Start from the foundation</b>
+        <p style={txt}>Footings and stumps, with the ground beams and ground slab on top. Then the ground floor above.</p>
+        <label style={S.label}>
+          Top of footing to ground floor (mm)
+          <input value={depth} inputMode="decimal" onChange={e => { setDepth(e.target.value); setError('') }} onKeyDown={e => e.key === 'Enter' && withFoundation()} style={{ ...S.input, maxWidth: '140px' }} />
+        </label>
+        <div style={{ ...S.actions, marginTop: 0 }}>
+          {error && <span style={S.err}>{error}</span>}
+          <button style={{ ...S.btn, ...S.primary }} onClick={withFoundation}>Start with foundation</button>
+        </div>
+      </div>
+      <div style={card}>
+        <b style={{ color: '#0f172a' }}>Start at the ground floor</b>
+        <p style={txt}>No foundation level. Ground floor columns, with the beams and slab above. You can add a foundation later.</p>
+        <div style={{ ...S.actions, marginTop: 0 }}>
+          <button style={S.btn} onClick={() => onPick({ foundation: false })}>Start at ground floor</button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 // A one-field question, e.g. the real distance when setting a drawing's scale.
 export function AskDialog({ ask, onDone }) {
   const [value, setValue] = useState(ask.value || '')

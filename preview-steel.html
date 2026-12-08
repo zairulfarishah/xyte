@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Preview: Steel frame module</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Poppins, system-ui, sans-serif; background: #f3f5f9; color: #13213d; }
+  .top { display: flex; align-items: center; gap: 14px; padding: 12px 18px; background: #141c2e; color: #fff; flex-wrap: wrap; }
+  .top h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  .top small { color: #c7d0e0; font-size: 12px; }
+  .tabs { display: flex; gap: 6px; margin-left: auto; }
+  .tabs button { font: 600 12.5px Poppins, sans-serif; padding: 7px 14px; border-radius: 999px; border: 1px solid #3a4660; background: transparent; color: #e5eaf3; cursor: pointer; }
+  .tabs button.on { background: #f07c1e; border-color: #f07c1e; color: #fff; }
+  .note { padding: 8px 18px; font-size: 12px; color: #3c4a66; background: #fff; border-bottom: 1px solid #e2e8f0; }
+
+  .app { height: calc(100vh - 92px); min-height: 520px; display: flex; flex-direction: column; background: #fff; margin: 12px; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; font: 600 12.5px Poppins, sans-serif; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer; white-space: nowrap; }
+  .btn.pri { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .btn.on { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+  .sep { width: 1px; height: 20px; background: #e2e8f0; margin: 0 4px; }
+  .grow { flex: 1; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .rail { width: 66px; flex-shrink: 0; border-right: 1px solid #e2e8f0; background: #f8fafc; display: flex; flex-direction: column; gap: 3px; padding: 6px 4px; }
+  .tool { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #475569; cursor: pointer; font: 600 10px Poppins, sans-serif; }
+  .tool.on { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+  .tool svg { width: 18px; height: 18px; }
+  .grp { font-size: 8.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; text-align: center; padding: 6px 0 1px; border-top: 1px solid #e2e8f0; }
+  .view { flex: 1; min-width: 0; position: relative; background: #eef2f7; }
+  .view canvas { display: block; }
+  .hint { position: absolute; left: 10px; bottom: 10px; padding: 6px 10px; font-size: 12px; color: #334155; background: rgba(255,255,255,.95); border: 1px solid #e2e8f0; border-radius: 8px; }
+  .side { width: 290px; flex-shrink: 0; border-left: 1px solid #e2e8f0; background: #fff; overflow-y: auto; padding: 12px; }
+  .side h3 { font-size: 13px; margin: 0 0 8px; }
+  .f { display: grid; grid-template-columns: 1fr 120px; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 12.5px; color: #3c4a66; }
+  .f input, .f select { width: 100%; padding: 5px 7px; font: 12.5px Poppins, sans-serif; border: 1px solid #cbd5e1; border-radius: 7px; color: #13213d; background: #fff; }
+  .info { display: flex; justify-content: space-between; font-size: 12.5px; color: #3c4a66; padding: 3px 0; }
+  .info b { color: #13213d; font-weight: 600; }
+  .hr { height: 1px; background: #e7ecf3; margin: 10px 0; }
+  .p { font-size: 12px; color: #5d6b85; margin: 4px 0 8px; line-height: 1.45; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; color: #5d6b85; font-weight: 500; padding: 4px 6px; border-bottom: 1px solid #e7ecf3; }
+  td { padding: 4px 6px; border-bottom: 1px solid #f1f4f8; color: #13213d; }
+  tr.sel td { background: #eef5ff; }
+  .list { height: 150px; overflow: auto; border-top: 1px solid #e2e8f0; background: #fff; }
+
+  /* B: template first */
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; background: #fff; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .card.on { border-color: #2563eb; box-shadow: 0 0 0 2px #bfdbfe; }
+  .card svg { width: 100%; height: 70px; display: block; }
+  .card b { font-size: 12.5px; font-weight: 600; display: block; margin-top: 4px; }
+  .card span { font-size: 11px; color: #5d6b85; }
+  .bleft { width: 360px; flex-shrink: 0; border-right: 1px solid #e2e8f0; overflow-y: auto; padding: 14px; }
+
+  /* C: four views */
+  .quad { flex: 1; display: grid; grid-template-columns: 1.4fr 1fr; grid-template-rows: 1fr 1fr; gap: 1px; background: #e2e8f0; min-width: 0; }
+  .pane { position: relative; background: #fff; min-height: 0; overflow: hidden; }
+  .pane.v3 { grid-row: span 2; background: #eef2f7; }
+  .pane .lab { position: absolute; top: 8px; left: 10px; font-size: 11px; font-weight: 600; color: #3c4a66; background: rgba(255,255,255,.9); padding: 2px 8px; border-radius: 999px; border: 1px solid #e2e8f0; z-index: 2; }
+  .two { display: grid; grid-template-rows: 1fr 1fr; gap: 1px; background: #e2e8f0; }
+  .pane svg { width: 100%; height: 100%; display: block; }
+  @media (max-width: 900px) { .side, .bleft { display: none; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Steel frame module</h1><small>Preview: three ways to lay out the screen. Sample frame and numbers are made up.</small>
+  <div class="tabs">
+    <button data-t="A" class="on">A · Workbench</button>
+    <button data-t="B">B · Template first</button>
+    <button data-t="C">C · 3D + plan &amp; elevations</button>
+  </div>
+</div>
+<div class="note" id="note"></div>
+<div id="root"></div>
+
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+
+// ── sections (mm, kg/m) ─────────────────────────────────
+const SEC = {
+  'UC 203x203x46': { k: 'I', h: 203, b: 204, tw: 7.2, tf: 11, kg: 46.1 },
+  'UC 152x152x23': { k: 'I', h: 152, b: 152, tw: 5.8, tf: 6.8, kg: 23 },
+  'UB 254x146x31': { k: 'I', h: 251, b: 146, tw: 6, tf: 8.6, kg: 31.1 },
+  'UB 203x133x25': { k: 'I', h: 203, b: 133, tw: 5.7, tf: 7.8, kg: 25.1 },
+  'PFC 150x75': { k: 'C', h: 150, b: 75, tw: 5.5, tf: 10, kg: 17.9 },
+  'PFC 100x50': { k: 'C', h: 100, b: 50, tw: 5, tf: 8.5, kg: 10.2 },
+}
+const ROLE_SEC = { column: 'UC 203x203x46', beam: 'UB 254x146x31', rafter: 'UB 203x133x25', purlin: 'PFC 100x50', brace: 'PFC 100x50' }
+
+// ── templates → { joints: [{id,x,y,z}], members: [{id,a,b,sec,role}] }  (mm; y up) ──
+function build(kind, P) {
+  const J = [], M = []
+  const j = (x, y, z) => { const id = 'J' + (J.length + 1); J.push({ id, x: Math.round(x), y: Math.round(y), z: Math.round(z) }); return id }
+  const m = (a, b, role) => M.push({ id: 'M' + (M.length + 1), a, b, role, sec: P[role] || ROLE_SEC[role] })
+  const L = P.L, W = P.W, H = P.H, R = P.R
+  if (kind === 'pyramid') {
+    const base = [[0, 0], [L, 0], [L, W], [0, W]]
+    const foot = base.map(([x, z]) => j(x, 0, z)), eave = base.map(([x, z]) => j(x, H, z))
+    const apex = j(L / 2, H + R, W / 2)
+    for (let i = 0; i < 4; i++) { m(foot[i], eave[i], 'column'); m(eave[i], eave[(i + 1) % 4], 'beam'); m(eave[i], apex, 'rafter') }
+    for (let k = 1; k <= P.n; k++) {
+      const t = k / (P.n + 1)
+      const ring = base.map(([x, z]) => j(x + (L / 2 - x) * t, H + R * t, z + (W / 2 - z) * t))
+      for (let i = 0; i < 4; i++) m(ring[i], ring[(i + 1) % 4], 'purlin')
+    }
+  } else if (kind === 'gable' || kind === 'portal') {
+    const bays = P.bays, s = L / bays
+    let prev = null
+    for (let i = 0; i <= bays; i++) {
+      const x = i * s
+      const f0 = j(x, 0, 0), f1 = j(x, 0, W), e0 = j(x, H, 0), e1 = j(x, H, W), r = j(x, H + R, W / 2)
+      m(f0, e0, 'column'); m(f1, e1, 'column'); m(e0, r, 'rafter'); m(r, e1, 'rafter')
+      if (kind === 'gable' && (i === 0 || i === bays)) m(e0, e1, 'beam')
+      if (prev) {
+        m(prev.e0, e0, 'beam'); m(prev.e1, e1, 'beam')
+        for (let k = 1; k <= P.n; k++) {
+          const t = k / (P.n + 1)
+          const p = (a, b, c) => j(a.x + (b.x - a.x) * c, a.y + (b.y - a.y) * c, a.z + (b.z - a.z) * c)
+          const g = id => J.find(q => q.id === id)
+          m(p(g(prev.e0), g(prev.r), t), p(g(e0), g(r), t), 'purlin')
+          m(p(g(prev.e1), g(prev.r), t), p(g(e1), g(r), t), 'purlin')
+        }
+        if (i === 1) { m(prev.f0, e0, 'brace'); m(prev.f1, e1, 'brace') }
+      }
+      prev = { f0, f1, e0, e1, r }
+    }
+  } else if (kind === 'canopy') {
+    const bays = P.bays, s = L / bays
+    let prev = null
+    for (let i = 0; i <= bays; i++) {
+      const x = i * s
+      const f = j(x, 0, 0), t0 = j(x, H + R, 0), t1 = j(x, H, W)
+      m(f, t0, 'column'); m(t0, t1, 'rafter')
+      if (prev) {
+        m(prev.t0, t0, 'beam'); m(prev.t1, t1, 'purlin')
+        for (let k = 1; k <= P.n; k++) {
+          const c = k / (P.n + 1), g = id => J.find(q => q.id === id)
+          const p = (a, b) => j(a.x + (b.x - a.x) * c, a.y + (b.y - a.y) * c, a.z + (b.z - a.z) * c)
+          m(p(g(prev.t0), g(prev.t1)), p(g(t0), g(t1)), 'purlin')
+        }
+      }
+      prev = { t0, t1 }
+    }
+  }
+  return { joints: J, members: M }
+}
+
+const TEMPLATES = [
+  { id: 'pyramid', name: 'Pyramid roof', sub: '4 hips to an apex', P: { L: 8000, W: 8000, H: 4000, R: 3000, n: 3 } },
+  { id: 'gable', name: 'Gable roof', sub: 'Two slopes, ridge', P: { L: 12000, W: 8000, H: 4500, R: 1800, n: 2, bays: 3 } },
+  { id: 'portal', name: 'Portal frame', sub: 'Shed / warehouse', P: { L: 18000, W: 12000, H: 6000, R: 1500, n: 3, bays: 3 } },
+  { id: 'canopy', name: 'Mono-pitch canopy', sub: 'Single slope', P: { L: 10000, W: 5000, H: 3000, R: 800, n: 2, bays: 2 } },
+]
+
+// ── geometry helpers ────────────────────────────────────
+const byId = (model, id) => model.joints.find(q => q.id === id)
+const len = (model, mb) => { const a = byId(model, mb.a), b = byId(model, mb.b); return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) }
+const slope = (model, mb) => { const a = byId(model, mb.a), b = byId(model, mb.b); const h = Math.hypot(b.x - a.x, b.z - a.z); return Math.round(Math.atan2(Math.abs(b.y - a.y), h) * 180 / Math.PI) }
+const totals = model => {
+  const by = {}
+  for (const mb of model.members) { const s = mb.sec, L = len(model, mb) / 1000; (by[s] ||= { n: 0, L: 0, kg: 0 }); by[s].n++; by[s].L += L; by[s].kg += L * SEC[s].kg }
+  return by
+}
+
+function profile(s) {
+  const { h, b, tw, tf } = s, x = b / 2, y = h / 2
+  const pts = s.k === 'I'
+    ? [[-x, -y], [x, -y], [x, -y + tf], [tw / 2, -y + tf], [tw / 2, y - tf], [x, y - tf], [x, y], [-x, y], [-x, y - tf], [-tw / 2, y - tf], [-tw / 2, -y + tf], [-x, -y + tf]]
+    : [[-x, -y], [x, -y], [x, -y + tf], [-x + tw, -y + tf], [-x + tw, y - tf], [x, y - tf], [x, y], [-x, y]]
+  return new THREE.Shape(pts.map(([a, c]) => new THREE.Vector2(a / 1000, c / 1000)))
+}
+
+// 3D viewer: members as real I / C sections. onPick(memberId) when a member is clicked.
+function viewer(el, getModel, onPick) {
+  const r = new THREE.WebGLRenderer({ antialias: true })
+  r.setPixelRatio(Math.min(2, devicePixelRatio))
+  el.prepend(r.domElement)
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#eef2f7')
+  const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 500)
+  const ctl = new OrbitControls(cam, r.domElement); ctl.enableDamping = true
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8796ad', 1.6))
+  const sun = new THREE.DirectionalLight('#ffffff', 1.4); sun.position.set(10, 20, 8); scene.add(sun)
+  const grid = new THREE.GridHelper(60, 60, '#b8c4d6', '#d5dde8'); scene.add(grid)
+  const group = new THREE.Group(); scene.add(group)
+  const mat = { column: '#64748b', beam: '#4b6a9b', rafter: '#c2410c', purlin: '#0f766e', brace: '#7c3aed' }
+  const mats = Object.fromEntries(Object.entries(mat).map(([k, c]) => [k, new THREE.MeshStandardMaterial({ color: c, metalness: .35, roughness: .55 })]))
+  const selMat = new THREE.MeshStandardMaterial({ color: '#2563eb', emissive: '#1d4ed8', emissiveIntensity: .5 })
+  let sel = null, fitted = false
+  function rebuild() {
+    group.clear()
+    const model = getModel()
+    for (const mb of model.members) {
+      const a = byId(model, mb.a), b = byId(model, mb.b)
+      const A = new THREE.Vector3(a.x, a.y, a.z).multiplyScalar(.001), B = new THREE.Vector3(b.x, b.y, b.z).multiplyScalar(.001)
+      const d = B.clone().sub(A), L = d.length(); if (L < 1e-3) continue
+      const geo = new THREE.ExtrudeGeometry(profile(SEC[mb.sec]), { depth: L, bevelEnabled: false })
+      const z = d.normalize()
+      let x = new THREE.Vector3(0, 1, 0).cross(z); if (x.lengthSq() < 1e-6) x = new THREE.Vector3(1, 0, 0); x.normalize()
+      const y = z.clone().cross(x)
+      const mesh = new THREE.Mesh(geo, mb.id === sel ? selMat : mats[mb.role])
+      mesh.matrixAutoUpdate = false
+      mesh.matrix.makeBasis(x, y, z).setPosition(A)
+      mesh.userData.id = mb.id
+      group.add(mesh)
+    }
+    for (const q of model.joints) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(.06, 10, 8), new THREE.MeshBasicMaterial({ color: '#13213d' }))
+      s.position.set(q.x / 1000, q.y / 1000, q.z / 1000); group.add(s)
+    }
+    if (!fitted) fit()
+  }
+  function fit() {
+    fitted = true
+    const box = new THREE.Box3().setFromObject(group), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()).length()
+    ctl.target.copy(c); cam.position.copy(c).add(new THREE.Vector3(.9, .6, 1.1).multiplyScalar(s * .95)); ctl.update()
+  }
+  const ray = new THREE.Raycaster(), ms = new THREE.Vector2(); let down = null
+  r.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY] })
+  r.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return
+    const rc = r.domElement.getBoundingClientRect()
+    ms.set((e.clientX - rc.left) / rc.width * 2 - 1, -(e.clientY - rc.top) / rc.height * 2 + 1)
+    ray.setFromCamera(ms, cam)
+    const hit = ray.intersectObjects(group.children.filter(o => o.userData.id))[0]
+    onPick && onPick(hit ? hit.object.userData.id : null)
+  })
+  const size = () => { const w = el.clientWidth, h = el.clientHeight; r.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix() }
+  const ro = new ResizeObserver(size); ro.observe(el); size()
+  let live = true
+  const loop = () => { if (!live) return; ctl.update(); r.render(scene, cam); requestAnimationFrame(loop) }
+  loop(); rebuild()
+  return { rebuild, select: id => { sel = id; rebuild() }, refit: () => { fitted = false; rebuild() }, dispose: () => { live = false; ro.disconnect(); r.dispose() } }
+}
+
+// ── icons ───────────────────────────────────────────────
+const I = {
+  sel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l7 17 2.5-7.5L21 11z"/></svg>',
+  joint: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
+  mem: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5l11-11"/></svg>',
+  tpl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 20V11l7-7 7 7v9"/></svg>',
+  move: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20M5 9l-3 3 3 3M19 9l3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+  mirror: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M9 7L3 17h6zM15 7l6 10h-6z"/></svg>',
+  del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
+  dim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 8v8M21 8v8"/></svg>',
+}
+const rail = on => `<div class="rail">
+  <div class="tool ${on === 'sel' ? 'on' : ''}">${I.sel}Select</div>
+  <div class="grp">Draw</div>
+  <div class="tool">${I.tpl}Template</div>
+  <div class="tool">${I.joint}Joint</div>
+  <div class="tool">${I.mem}Member</div>
+  <div class="grp">Edit</div>
+  <div class="tool">${I.move}Move</div>
+  <div class="tool">${I.copy}Copy</div>
+  <div class="tool">${I.mirror}Mirror</div>
+  <div class="tool">${I.dim}Measure</div>
+  <div class="tool">${I.del}Delete</div>
+</div>`
+const secOpts = v => Object.keys(SEC).map(k => `<option ${k === v ? 'selected' : ''}>${k}</option>`).join('')
+const tplIcon = id => ({
+  pyramid: '<svg viewBox="0 0 120 70"><g fill="none" stroke="#13213d" stroke-width="2"><path d="M20 62V38M100 62V38M20 38h80M20 38L60 10l40 28M45 38l15-28 15 28" /><path d="M34 28h52" stroke="#0f766e"/></g></svg>',
+  gable: '<svg viewBox="0 0 120 70"><g fill="none" stroke="#13213d" stroke-width="2"><path d="M15 62V36M105 62V36M15 36l45-22 45 22M15 36h90"/><path d="M38 25h44" stroke="#0f766e"/></g></svg>',
+  portal: '<svg viewBox="0 0 120 70"><g fill="none" stroke="#13213d" stroke-width="2"><path d="M10 64V30M110 64V30M10 30l50-14 50 14"/><path d="M10 64l25-34" stroke="#7c3aed"/></g></svg>',
+  canopy: '<svg viewBox="0 0 120 70"><g fill="none" stroke="#13213d" stroke-width="2"><path d="M20 64V18M20 18l85 18"/><path d="M50 24v0M75 29v0" stroke="#0f766e" stroke-width="6" stroke-linecap="round"/></g></svg>',
+}[id])
+
+// ── state ───────────────────────────────────────────────
+let tpl = TEMPLATES[0], P = { ...tpl.P }, model = build(tpl.id, P), selId = 'M3', V = null
+
+const totalsHtml = () => {
+  const t = totals(model); let kg = 0
+  const rows = Object.entries(t).map(([s, v]) => { kg += v.kg; return `<tr><td>${s}</td><td>${v.n}</td><td>${v.L.toFixed(1)} m</td><td>${Math.round(v.kg)} kg</td></tr>` }).join('')
+  return `<table><tr><th>Section</th><th>No.</th><th>Length</th><th>Weight</th></tr>${rows}<tr><td><b>Total</b></td><td>${model.members.length}</td><td></td><td><b>${(kg / 1000).toFixed(2)} t</b></td></tr></table>`
+}
+const memberHtml = () => {
+  const mb = model.members.find(m => m.id === selId)
+  if (!mb) return `<h3>Frame</h3><p class="p">Click a member in 3D to see and change it.</p>${totalsHtml()}`
+  const a = byId(model, mb.a), b = byId(model, mb.b), L = len(model, mb)
+  return `<h3>Member ${mb.id} <span style="font-weight:500;color:#5d6b85">· ${mb.role}</span></h3>
+    <div class="f">Section<select id="secSel">${secOpts(mb.sec)}</select></div>
+    <div class="f">Roll (turn on its axis)<input value="0°" /></div>
+    <div class="hr"></div>
+    <div class="f">Start ${a.id} X / Y / H<input value="${a.x}, ${a.z}, ${a.y}" /></div>
+    <div class="f">End ${b.id} X / Y / H<input value="${b.x}, ${b.z}, ${b.y}" /></div>
+    <div class="hr"></div>
+    <div class="info"><span>Length</span><b>${(L / 1000).toFixed(3)} m</b></div>
+    <div class="info"><span>Slope</span><b>${slope(model, mb)}°</b></div>
+    <div class="info"><span>Weight</span><b>${Math.round(L / 1000 * SEC[mb.sec].kg)} kg</b></div>
+    <div class="info"><span>Measured on site</span><b><input type="checkbox" /></b></div>
+    <div class="hr"></div><h3>Whole frame</h3>${totalsHtml()}`
+}
+function bindSide(side) {
+  side.innerHTML = memberHtml()
+  const s = side.querySelector('#secSel')
+  if (s) s.onchange = () => { model.members.find(m => m.id === selId).sec = s.value; V.rebuild(); bindSide(side) }
+}
+
+// ── A: workbench ────────────────────────────────────────
+function A(root) {
+  document.getElementById('note').textContent = 'A: like the Layout module. Tools on the left, the 3D frame in the middle, the picked member on the right, member list below. Click a member to pick it; drag to orbit.'
+  root.innerHTML = `<div class="app">
+    <div class="bar"><b style="font-size:13.5px">Hangar roof frame</b><span class="sep"></span>
+      <button class="btn">Undo</button><button class="btn">Redo</button><span class="sep"></span>
+      <button class="btn on">3D</button><button class="btn">Plan</button><button class="btn">Front</button><button class="btn">Side</button>
+      <span class="grow"></span><button class="btn">Members list</button><button class="btn">Export</button><button class="btn pri">Save</button></div>
+    <div class="body">${rail('sel')}<div class="view" id="v"><div class="hint">Member: click a joint (or type X, Y, H), then the next joint. Hold Shift to lock to vertical.</div></div><div class="side" id="side"></div></div>
+    <div class="list" id="list"></div></div>`
+  const side = root.querySelector('#side'), list = root.querySelector('#list')
+  const drawList = () => { list.innerHTML = `<table><tr><th>Mark</th><th>Role</th><th>Section</th><th>From</th><th>To</th><th>Length</th><th>Slope</th><th>kg</th></tr>${model.members.map(m => `<tr data-id="${m.id}" class="${m.id === selId ? 'sel' : ''}"><td>${m.id}</td><td>${m.role}</td><td>${m.sec}</td><td>${m.a}</td><td>${m.b}</td><td>${(len(model, m) / 1000).toFixed(2)} m</td><td>${slope(model, m)}°</td><td>${Math.round(len(model, m) / 1000 * SEC[m.sec].kg)}</td></tr>`).join('')}</table>`
+    list.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => pick(tr.dataset.id)) }
+  const pick = id => { selId = id; V.select(id); bindSide(side); drawList() }
+  V = viewer(root.querySelector('#v'), () => model, pick)
+  V.select(selId); bindSide(side); drawList()
+}
+
+// ── B: template first ───────────────────────────────────
+function B(root) {
+  document.getElementById('note').textContent = 'B: start from a shape. Pick a template, type its sizes and sections, watch it in 3D, then "Open in editor" to move joints and add members freely (editor as in A).'
+  root.innerHTML = `<div class="app"><div class="bar"><b style="font-size:13.5px">New steel frame</b><span class="grow"></span><button class="btn">Start blank (joints &amp; members)</button><button class="btn pri">Open in editor</button></div>
+    <div class="body"><div class="bleft" id="bl"></div><div class="view" id="v"><div class="hint" id="tot"></div></div></div></div>`
+  const bl = root.querySelector('#bl'), tot = root.querySelector('#tot')
+  const f = (k, label, unit = 'mm') => `<div class="f">${label}<input data-k="${k}" value="${P[k]}" inputmode="decimal" ${unit ? `title="${unit}"` : ''}/></div>`
+  const draw = () => {
+    bl.innerHTML = `<h3>1 · Shape</h3><div class="gallery">${TEMPLATES.map(t => `<button class="card ${t.id === tpl.id ? 'on' : ''}" data-id="${t.id}">${tplIcon(t.id)}<b>${t.name}</b><span>${t.sub}</span></button>`).join('')}</div>
+      <div class="hr"></div><h3>2 · Sizes (mm)</h3>
+      ${f('L', 'Length')}${f('W', 'Width')}${f('H', 'Eave height')}${f('R', tpl.id === 'canopy' ? 'High side extra' : 'Rise to apex / ridge')}
+      ${P.bays != null ? f('bays', 'Bays', '') : ''}${f('n', 'Purlins per slope', '')}
+      <div class="hr"></div><h3>3 · Sections</h3>
+      ${['column', 'beam', 'rafter', 'purlin'].map(r => `<div class="f">${r[0].toUpperCase() + r.slice(1)}s<select data-r="${r}">${secOpts(P[r] || ROLE_SEC[r])}</select></div>`).join('')}
+      <p class="p">Members can be changed one by one in the editor afterwards.</p>`
+    bl.querySelectorAll('.card').forEach(c => c.onclick = () => { tpl = TEMPLATES.find(t => t.id === c.dataset.id); P = { ...tpl.P }; regen(true) })
+    bl.querySelectorAll('input[data-k]').forEach(i => i.onchange = () => { const v = parseFloat(i.value); if (v > 0) { P[i.dataset.k] = i.dataset.k === 'n' || i.dataset.k === 'bays' ? Math.min(12, Math.round(v)) : v; regen(false) } })
+    bl.querySelectorAll('select[data-r]').forEach(s => s.onchange = () => { P[s.dataset.r] = s.value; regen(false) })
+    const t = totals(model); const kg = Object.values(t).reduce((s, v) => s + v.kg, 0)
+    tot.textContent = `${model.members.length} members · ${model.joints.length} joints · ${(kg / 1000).toFixed(2)} t of steel`
+  }
+  const regen = refit => { model = build(tpl.id, P); selId = null; refit ? V.refit() : V.rebuild(); draw() }
+  V = viewer(root.querySelector('#v'), () => model, () => {})
+  draw()
+}
+
+// ── C: 3D + plan and elevations ─────────────────────────
+function C(root) {
+  document.getElementById('note').textContent = 'C: 3D on the left, plan / front / side drawings on the right, all live. Picking a member lights it in every view; joints can be dragged in the 2D views to set exact positions and heights.'
+  root.innerHTML = `<div class="app"><div class="bar"><b style="font-size:13.5px">Hangar roof frame</b><span class="sep"></span><button class="btn">Undo</button><button class="btn">Redo</button><span class="sep"></span>
+    <button class="btn on">Select</button><button class="btn">Joint</button><button class="btn">Member</button><button class="btn">Template</button><span class="grow"></span><button class="btn">Export</button><button class="btn pri">Save</button></div>
+    <div class="body"><div class="quad"><div class="pane v3" id="v"><span class="lab">3D</span></div><div class="pane" id="plan"><span class="lab">Plan</span></div><div class="pane two" style="padding:0"><div class="pane" id="front"><span class="lab">Front (X–H)</span></div><div class="pane" id="sideel"><span class="lab">Side (Y–H)</span></div></div></div><div class="side" id="side"></div></div></div>`
+  const side = root.querySelector('#side')
+  const svg = (el, px, py) => {
+    const pts = model.joints.map(q => [px(q), py(q)])
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1])
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
+    const pad = Math.max(x1 - x0, y1 - y0) * .12 + 400
+    const vb = `${x0 - pad} ${-(y1 + pad)} ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}`
+    const sw = (x1 - x0 + pad * 2) / 300
+    const lines = model.members.map(m => { const a = byId(model, m.a), b = byId(model, m.b); const on = m.id === selId
+      return `<line data-id="${m.id}" x1="${px(a)}" y1="${-py(a)}" x2="${px(b)}" y2="${-py(b)}" stroke="${on ? '#2563eb' : '#334155'}" stroke-width="${sw * (on ? 2.6 : 1.3)}" stroke-linecap="round" style="cursor:pointer"/>` }).join('')
+    const dots = model.joints.map(q => `<circle cx="${px(q)}" cy="${-py(q)}" r="${sw * 2.2}" fill="#fff" stroke="#13213d" stroke-width="${sw}"/>`).join('')
+    const dim = `<g font-size="${sw * 11}" fill="#3c4a66" text-anchor="middle"><line x1="${x0}" y1="${-(y0 - pad * .5)}" x2="${x1}" y2="${-(y0 - pad * .5)}" stroke="#94a3b8" stroke-width="${sw}"/><text x="${(x0 + x1) / 2}" y="${-(y0 - pad * .5) - sw * 4}">${Math.round(x1 - x0)}</text></g>`
+    el.querySelector('svg')?.remove()
+    el.insertAdjacentHTML('beforeend', `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet">${lines}${dots}${dim}</svg>`)
+    el.querySelectorAll('line[data-id]').forEach(l => l.onclick = () => pick(l.dataset.id))
+  }
+  const views = () => { svg(root.querySelector('#plan'), q => q.x, q => -q.z); svg(root.querySelector('#front'), q => q.x, q => q.y); svg(root.querySelector('#sideel'), q => q.z, q => q.y) }
+  const pick = id => { selId = id; V.select(id); bindSide(side); views() }
+  V = viewer(root.querySelector('#v'), () => model, pick)
+  V.select(selId); bindSide(side); views()
+}
+
+const PAGES = { A, B, C }
+function show(t) {
+  V && V.dispose(); V = null
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t))
+  if (t !== 'B') { tpl = TEMPLATES[0]; P = { ...tpl.P }; model = build('pyramid', P); selId = 'M3' }
+  PAGES[t](document.getElementById('root'))
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.t))
+show('A')
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 // Excel schedule of the structure, level by level, from the same data as the drawing.
-import { dist, polyArea, nodeName, bayName, slabNetArea, schedule, levelAbove } from './geometry'
+import { dist, polyArea, nodeName, bayName, slabNetArea, schedule, slabOver } from './geometry'
 import { SCAN_STATUS } from './scan'
 import { isSteel, steelName } from './steel'
 import { DISCLAIMER } from './loads'
@@ -42,8 +42,7 @@ export async function downloadExcel(plan, fileName, scanBy = {}, td = null) {
   head(sum, [['Level', 'level', 18], ['FFL (mm)', 'ffl', 10], ['Floor to floor (mm)', 'f2f', 16], ['Columns', 'cols', 10], ['Beams', 'beams', 9], ['Beam length (m)', 'blen', 15],
     ['Slab area, net (m²)', 'slab', 18], ['Openings (m²)', 'voids', 13], ['RC walls (m)', 'rc', 12], ['Concrete approx. (m³)', 'vol', 20], ['Measured on site', 'ver', 16]])
   for (const lv of levels) {
-    const above = levelAbove(plan, lv)
-    const s = schedule(lv, above ? above.slab : 0)
+    const s = schedule(lv, slabOver(plan, lv))
     const st = lv.items.filter(i => ['column', 'beam', 'slab', 'wall'].includes(i.type))
     sum.addRow({
       level: lv.name, ffl: lv.elevation, f2f: lv.wallHeight,
@@ -82,10 +81,10 @@ export async function downloadExcel(plan, fileName, scanBy = {}, td = null) {
   head(bs, [['Level', 'level', 16], ['From', 'from', 10], ['To', 'to', 10], ['Mark', 'mk', 8], ['Section', 'sec', 16], ['Width (mm)', 'w', 11], ['Depth overall (mm)', 'd', 17], ['Below slab (mm)', 'bs', 15], ['Length c/c (m)', 'len', 14],
     ['Top bars', 'top', 10], ['Bottom bars', 'bottom', 12], ['Links', 'links', 14], ['Shifted (mm)', 'off', 12], ['Measured on site', 'ver', 16]])
   for (const lv of levels) {
-    const above = levelAbove(plan, lv)
+    const hs = slabOver(plan, lv)
     for (const b of lv.items.filter(i => i.type === 'beam')) {
       bs.addRow({ level: lv.name, from: b.ga ? nodeName(b.ga, plan.grids) : 'Free', to: b.gb ? nodeName(b.gb, plan.grids) : 'Free', mk: markOf(b, plan), sec: isSteel(b) ? steelName(b.steel) : 'Concrete', w: b.width, d: b.depth, ...(isSteel(b) ? {} : barCells('beam', rebarOf(b, plan))),
-        bs: above ? Math.max(0, b.depth - above.slab) : '', len: +(dist(b.a, b.b) / 1000).toFixed(3), off: b.off || 0, ver: yes(b.verified) })
+        bs: hs ? Math.max(0, b.depth - hs) : '', len: +(dist(b.a, b.b) / 1000).toFixed(3), off: b.off || 0, ver: yes(b.verified) })
     }
   }
 

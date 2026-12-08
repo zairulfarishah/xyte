@@ -1,8 +1,10 @@
 // Layout plan model and geometry. All lengths are millimetres, plan coordinates
 // have x to the right and y downwards (same as the screen).
 //
-// plan = { v, name, grid, snap, levelId, levels: [level], grids: [grid] }
-// level = { id, name, elevation, wallHeight (floor to floor), slab, items: [item], bg }
+// plan = { v, name, grid, snap, levelId, levels: [level], grids: [grid], slabTop? }
+//   slabTop (new layouts): a level's slabs and slab openings sit on top of it, with its beams.
+//   Older layouts have them at the level's floor. See floorView.
+// level = { id, name, elevation, wallHeight (floor to floor), slab, items: [item], bg, kind? }  kind 'foundation'
 // grids are building-wide: the same gridlines on every level (see syncGrid).
 //   grid    { x, y, xs, ys, xl?, yl? }  structural gridlines; xl / yl are the line names
 // item types:
@@ -31,9 +33,48 @@ export function newLevel(name = 'Level 1', elevation = 0) {
   return { id: uid(), name, elevation, wallHeight: 3000, slab: 150, items: [], bg: null }
 }
 
-export function newPlan() {
-  const level = newLevel()
-  return { v: 2, name: 'Untitled layout', grid: 100, snap: true, levelId: level.id, levels: [level], grids: [] }
+// A foundation level sits under the ground floor: its floor is the top of the footings,
+// its columns are the stumps, and its beams and slab (on top) are the ground beams and ground slab.
+export function newFoundation(groundElevation = 0, depth = 1500) {
+  return { ...newLevel('Foundation', groundElevation - depth), wallHeight: depth, kind: 'foundation' }
+}
+
+// New layouts build upwards: a level holds its columns and, on top of them, its beams and
+// slab (slabTop). Start at the foundation, or at the ground floor.
+export function newPlan({ foundation = false, depth = 1500 } = {}) {
+  const ground = newLevel('Ground', 0)
+  const levels = foundation ? [newFoundation(0, depth), ground] : [ground]
+  return { v: 3, slabTop: true, name: 'Untitled layout', grid: 100, snap: true, levelId: levels[0].id, levels, grids: [] }
+}
+
+// Name for the next level up: Ground, Level 1, Level 2 ... (older layouts: Level n)
+export function nextLevelName(plan) {
+  if (!plan.slabTop) return `Level ${plan.levels.length + 1}`
+  const n = plan.levels.filter(l => l.kind !== 'foundation').length
+  return n ? `Level ${n}` : 'Ground'
+}
+
+// In slabTop plans a level's slabs and slab openings sit on top of it, with its beams.
+// The 3D view, sections and load takedown think in floors (a slab at the floor of its
+// level), so they get this view of the plan: slabs and openings moved up to the floor of
+// the level above, or onto a roof level made for them when there is none.
+const ON_TOP = new Set(['slab', 'void'])
+export function floorView(plan) {
+  if (!plan.slabTop) return plan
+  const tol = 60
+  const levels = plan.levels.map(l => ({ ...l, items: l.items.filter(i => !ON_TOP.has(i.type)) }))
+  for (const lv of plan.levels) {
+    const up = lv.items.filter(i => ON_TOP.has(i.type))
+    if (!up.length) continue
+    const topE = lv.elevation + lv.wallHeight
+    let dest = levels.find(o => o.id !== lv.id && Math.abs(o.elevation - topE) <= tol)
+    if (!dest) {
+      dest = { ...newLevel(`${lv.name} roof`, topE), id: `${lv.id}~roof`, wallHeight: 0, slab: lv.slab, virtual: true }
+      levels.push(dest)
+    }
+    dest.items = [...dest.items, ...up]
+  }
+  return { ...plan, levels }
 }
 
 // Older saves kept a copy of the grid on each level. Move them to plan.grids,
@@ -506,6 +547,14 @@ export function planStats(plan) {
 export const levelAbove = (plan, level) => plan.levels
   .filter(l => l.elevation > level.elevation)
   .reduce((a, b) => (!a || b.elevation < a.elevation ? b : a), null)
+export const levelBelow = (plan, level) => plan.levels
+  .filter(l => l.elevation < level.elevation)
+  .reduce((a, b) => (!a || b.elevation > a.elevation ? b : a), null)
+
+// Default thickness of the slab the level's beams sit under (on top of the level in slabTop
+// plans, else the next level's floor), and of the slab its columns stand on.
+export const slabOver = (plan, level) => (plan.slabTop ? level.slab : levelAbove(plan, level)?.slab ?? 0)
+export const slabUnder = (plan, level) => (plan.slabTop ? levelBelow(plan, level)?.slab ?? 0 : level.slab || 0)
 
 // Structure on one level grouped by size, with rough concrete volumes (m³).
 // Beam volume counts only the part below the slab above (slabAbove mm thick).

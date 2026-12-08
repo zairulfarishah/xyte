@@ -6,7 +6,7 @@
 //   slab    section across the short span + plan of the bar layout
 //   footing plan with both layers of bars + section A-A (side view) with the column starters
 // sink.disc(layer, c, r), if there, draws a filled bar; otherwise a circle is drawn.
-import { dist, beamAxis, levelAbove, pointInPoly, columnCorners, pileLayout, nodeName, bayName, polyArea } from './geometry'
+import { dist, beamAxis, slabOver, slabUnder, pointInPoly, columnCorners, pileLayout, nodeName, bayName, polyArea } from './geometry'
 import { rebarOf, designOf, barText, DESIGN_KINDS, COVER } from './rebar'
 
 const CON = 'S-DETAIL', HID = 'S-DETAIL-HID', BAR = 'S-REBAR', BAR2 = 'S-REBAR-TOP', TXT = 'S-DETAIL-TEXT', DIM = 'A-DIMS', TTL = 'TITLE', CUT = 'S-SECTION'
@@ -109,7 +109,7 @@ function beamDetail(K, plan, g) {
   const { it, lv } = g.items.reduce((m, x) => (dist(x.it.a, x.it.b) > dist(m.it.a, m.it.b) ? x : m))
   const r = g.r, b = it.width, D = it.depth
   const ax = beamAxis(it), L = Math.round(dist(ax.a, ax.b))
-  const hs = Math.min(levelAbove(plan, lv)?.slab ?? 0, D)
+  const hs = Math.min(slabOver(plan, lv), D)
   const sup = p => { const c = lv.items.find(o => o.type === 'column' && dist(o, p) <= Math.max(300, Math.max(o.w, o.d) / 2 + 50)); return c ? Math.max(c.w, c.d) : 300 }
   const swa = sup(ax.a), swb = sup(ax.b)
   const cover = r.cover ?? COVER.beam, lk = r.ln > 0 ? r.ln : 0
@@ -208,7 +208,7 @@ export function columnBars(w, d, n, inset, round) {
 function columnDetail(K, plan, g) {
   const { it, lv } = g.items.reduce((m, x) => (x.it.height > m.it.height ? x : m))
   const r = g.r, round = it.shape === 'round', w = it.w, dd = round ? it.w : it.d, H = it.height
-  const hs = levelAbove(plan, lv)?.slab ?? 0, hb = lv.slab || 0
+  const hs = slabOver(plan, lv), hb = slabUnder(plan, lv)
   const cover = r.cover ?? COVER.column, lk = r.ln > 0 ? r.ln : 0, dia = r.dia || 0
   const lap = Math.round(40 * dia / 50) * 50
   const h = clamp((H + lap + 1200) * 0.012, 40, 220)

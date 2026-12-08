@@ -154,7 +154,7 @@ export function takedown(plan) {
   for (const lv of levels) {
     const L = R.levels[lv.id]
     const up = above(lv)
-    const slabAbove = up ? up.slab : 0
+    const slabAbove = plan.slabTop ? lv.slab : up ? up.slab : 0
 
     // ── (a) beams on this level carry the floor above ──
     const lvBeams = lv.items.filter(i => i.type === 'beam')
