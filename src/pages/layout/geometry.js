@@ -47,6 +47,26 @@ export function newPlan({ foundation = false, depth = 1500 } = {}) {
   return { v: 3, slabTop: true, name: 'Untitled layout', grid: 100, snap: true, levelId: levels[0].id, levels, grids: [] }
 }
 
+// Turn an older layout (each level's slab at its floor) into the build-upward kind (slabTop:
+// a level's slab sits on top of it, on its beams). Nothing moves in 3D: each level's slabs and
+// slab openings, and its slab thickness, go to the level below. The lowest level's slabs (the
+// ground slab) go to a foundation level, made for them if there is none.
+export function toSlabTop(plan) {
+  if (plan.slabTop) return plan
+  const ON = i => i.type === 'slab' || i.type === 'void'
+  let levels = [...plan.levels].sort((a, b) => a.elevation - b.elevation)
+  if (levels[0].kind !== 'foundation' && levels[0].items.some(ON)) levels = [newFoundation(levels[0].elevation), ...levels]
+  const out = levels.map((l, k) => {
+    const up = levels[k + 1]
+    return {
+      ...l,
+      items: [...l.items.filter(i => !ON(i)), ...(up ? up.items.filter(ON) : [])],
+      slab: up ? up.slab : l.slab,
+    }
+  })
+  return { ...plan, v: 3, slabTop: true, levels: out }
+}
+
 // Name for the next level up: Ground, Level 1, Level 2 ... (older layouts: Level n)
 export function nextLevelName(plan) {
   if (!plan.slabTop) return `Level ${plan.levels.length + 1}`

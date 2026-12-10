@@ -17,7 +17,7 @@ import LoadsDialog, { LoadItemDialog } from './layout/LoadsDialog'
 import { ExportMenu, PrintDialog, RevisionsDialog, ScheduleDialog, SitePicker } from './layout/Output'
 import { useSearchParams } from 'react-router-dom'
 import { TABLE, BUCKET, SELECT, who, when } from './layout/store'
-import { newPlan, newLevel, newFoundation, nextLevelName, floorView, activeLevel, updateLevel, updateItems, uid, planStats, gridMembers, migratePlan } from './layout/geometry'
+import { newPlan, newLevel, newFoundation, nextLevelName, floorView, activeLevel, updateLevel, updateItems, uid, planStats, gridMembers, migratePlan, toSlabTop } from './layout/geometry'
 
 // Layout: draw an existing building's structure (gridlines, columns, beams, slabs) and
 // its floor plan (walls, rooms, doors, windows, dimensions, labels), level by level, over a
@@ -208,6 +208,12 @@ export default function Layout() {
     const low = plan.levels.reduce((a, b) => (b.elevation < a.elevation ? b : a))
     const lv = newFoundation(low.elevation)
     update(p => ({ ...p, levels: [...p.levels, lv], levelId: lv.id }))
+    setSel(null)
+  }
+  // older layouts: move each slab onto the beams of the level below (nothing moves in 3D)
+  function slabsOnTop() {
+    if (!confirm('Put each level\'s slab on top of the level, on its beams?\n\nNothing moves in 3D: each slab is moved to the level below it, where its beams are, and the ground slab goes to a Foundation level. New slabs you draw will then sit on top of their level. You can undo this.')) return
+    update(p => toSlabTop(p))
     setSel(null)
   }
   function deleteLevel() {
@@ -572,6 +578,7 @@ export default function Layout() {
         </select>
         <button style={S.btn} onClick={() => addLevel(false)} title="Add an empty level on top"><Plus size={14} /> Level</button>
         <button style={S.btn} onClick={() => addLevel(true)} title="Add a level on top with a copy of everything on this one"><Copy size={14} /> Copy level</button>
+        {!plan.slabTop && <button style={{ ...S.btn, background: '#fff7ed', border: '1px solid #fdba74', color: '#c2410c' }} onClick={slabsOnTop} title="This layout is an older kind: a level's slab sits at its floor. Click to put slabs on top of each level, on its beams.">Slabs on top</button>}
         {plan.slabTop && !hasFoundation && <button style={S.btn} onClick={addFoundation} title="Add a foundation level under the lowest level: footings, stumps, ground beams and ground slab"><Plus size={14} /> Foundation</button>}
         {plan.levels.length > 1 && <button style={{ ...S.iconBtn, color: '#dc2626' }} onClick={deleteLevel} title="Delete this level" aria-label="Delete level"><Trash2 size={15} /></button>}
         <span style={{ flex: 1 }} />
